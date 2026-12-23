@@ -1,0 +1,28 @@
+// 最小的畫面工具：不用框架，直接建節點。
+export function h(tag, props, ...kids) {
+  const el = document.createElement(tag)
+  if (props) {
+    for (const [k, v] of Object.entries(props)) {
+      if (v == null || v === false) continue
+      if (k === 'class') el.className = v
+      else if (k === 'style') for (const [p, s] of Object.entries(v)) el.style.setProperty(p, s)
+      else if (k === 'data') Object.assign(el.dataset, v)
+      else if (k.startsWith('on')) el.addEventListener(k.slice(2).toLowerCase(), v)
+      else if (k in el && typeof v !== 'string') el[k] = v
+      else el.setAttribute(k, v === true ? '' : v)
+    }
+  }
+  append(el, kids)
+  return el
+}
+export function append(el, kids) {
+  for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) el.append(kid)
+  return el
+}
+export const $ = (sel, root = document) => root.querySelector(sel)
+
+// 資料網站的圖都走本機快取。對局中不連網，沒存過的會拿不到：換成透明的，留下外框和底色，不要露出破圖
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='
+const clear = e => { if (e.target.src !== BLANK) e.target.src = BLANK }
+export const img = (asset, size, alt = '') =>
+  h('img', { src: `/api/img/${asset}`, width: String(size), height: String(size), alt, loading: 'lazy', decoding: 'async', draggable: 'false', onError: clear })

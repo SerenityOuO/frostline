@@ -1,0 +1,127 @@
+import { h } from '../core/dom.js'
+import { RATINGS } from '../core/features.js'
+import { api, state, set, onChange } from '../core/data.js'
+import { host, send, hear, openOutside } from '../core/host.js'
+import { segmented, section, toggle } from '../ui/controls.js'
+import { play } from '../core/motion.js'
+import { tooltip } from '../ui/tooltip.js'
+import { big, day } from '../core/format.js'
+
+// 每一列只寫名稱，怎麼運作滑過名稱才出現。marks 是接在名稱後面的標籤
+const row = (name, why, control, key, ...marks) => {
+  const title = h('strong', null, name)
+  if (why) tooltip(title, () => h('p', null, why))
+  return h('div', { class: 'set-row', id: key ? `set-${key}` : null }, h('div', null, title, marks), control)
+}
+// 中：Riot 不准工具做、或可能算替玩家操作，不保證沒事。自動接受標中、最配隊友不標是使用者決定的
+const risk = (level, why) => tooltip(h('span', { class: `risk ${level}`, tabindex: '0' }, level === 'high' ? '高風險' : '中風險'), () => h('p', null, why))
+
+const out = (label, url) => h('a', { class: 'credit', href: url, target: '_blank', rel: 'noopener', onClick: e => openOutside(e, url) }, label)
+
+// 每一站現在是哪一版、有沒有算進平均
+const SITE = { aramkit: 'https://aramkit.com/zh-TW', aramhex: 'https://github.com/czgreat/aramhex-data', arammeta: 'https://arammeta.com/?ref=frostline' }
+const LEFT = { version: '版本不同，沒算', missing: '目前拿不到', old: '看舊版本時不算', bracket: '不分高低分段，沒算' }
+const siteTable = list => h('table', { class: 'plain sites' },
+  h('thead', null, h('tr', null, ['網站', '哪裡的玩家', '版本', '更新', '對局', '算進平均'].map(t => h('th', { scope: 'col' }, t)))),
+  h('tbody', null, list.map(s => h('tr', null, h('td', null, out(s.name, SITE[s.id])), h('td', null, s.server), h('td', { class: 'num' }, s.version ?? '—'),
+    h('td', { class: 'num' }, s.date ? day(s.date) : '—'), h('td', { class: 'num' }, s.matches ? `${big(s.matches)}場` : '—'), h('td', null, s.used ? '有' : LEFT[s.reason])))))
+
+// 直播開關和聲音清單。有哪些由主程式決定，和右鍵選單同一份。
+// 打開頁面時勾著的和遊戲排在上面，其他開著的程式收起來；之後勾來勾去都不搬家
+function broadcast(first) {
+  const ask = (what, body) => api(`broadcast/${what}`, { method: 'POST', body: JSON.stringify(body) }).then(draw, refresh)
+  const refresh = () => api('broadcast').then(draw, () => {})
+  const live = toggle({ label: '直播模式', value: first.running, onChange: on => ask('live', { on }) })
+  const group = () => h('div', { class: 'sounds', role: 'group', 'aria-label': '直播帶哪些聲音' })
+  const title = row('直播帶哪些聲音', null, null, 'sounds'), list = group(), others = group()
+  const more = h('details', { class: 'fold others' }, h('summary', null, '其他開著的程式'), others)
+  const kept = new Map()
+  function sound(s) {
+    const n = { name: h('span'), box: toggle({ label: s.label, value: s.on, onChange: on => ask('sound', { ...n.s, on }) }) }
+    n.el = h('label', null, n.name, n.box)
+    ;(s.on || s.name === 'League of Legends' ? list : others).append(n.el)
+    return n
+  }
+  function draw({ running, sounds }) {
+    live.set(running)
+    const now = new Map((sounds ?? []).map(s => [`${s.name}|${s.process}|${s.only}`, s]))
+    for (const [key, n] of kept) if (!now.has(key)) { n.el.remove(); kept.delete(key) }
+    for (const [key, s] of now) {
+      if (!kept.has(key)) kept.set(key, sound(s))
+      const n = kept.get(key)
+      n.s = s
+      n.name.textContent = s.label
+      n.box.set(s.on)
+    }
+    title.hidden = list.hidden = !sounds
+    more.hidden = !others.children.length
+  }
+  draw(first)
+  const forget = hear('broadcast', refresh)
+  addEventListener('focus', refresh) // 切出去開了別的程式，回來清單要是新的
+  return { rows: [row('直播模式（DC 選 720P 也清楚）', null, live, 'live'), title, list, more], dispose: () => { forget(); removeEventListener('focus', refresh) } }
+}
+
+export default async function settings() {
+  const [about, sites, live, cast] = await Promise.all(['about', 'sources', 'live', 'broadcast'].map(p => api(p).catch(() => null)))
+  const controls = {} // 設定名稱 → 畫面上的開關
+  const flag = (key, name, why, ...marks) => row(name, why, controls[key] = toggle({ label: name, value: !!state[key], onChange: v => set({ [key]: v }) }), key, ...marks)
+  const pick = (key, name, why, options) => row(name, why, controls[key] = segmented({ label: name, value: state[key] ?? options[0].value, options, onChange: v => set({ [key]: v }) }), key)
+  const stream = cast && broadcast(cast)
+  const el = h('div', { class: 'page settings' },
+    h('h1', null, '設定'),
+    section('game', '遊戲中', null,
+      flag('autoAccept', '自動接受對戰', '找到對局約 1 秒後，代替你按客戶端的「接受」，人不在也會按。想拒絕可以自己先按。',
+        risk('mid', '它會替你按客戶端的按鈕。Riot 的服務條款寫明，用自動化程式可能停權；沒有點名自動接受，也沒有說可以。')),
+      flag('overlaySelect', '選角顯示英雄評級', '選角時直接畫在英雄聯盟客戶端的選角畫面上，每張英雄卡片、候補席和你手上的英雄都標出 T0～T4 和勝率。只顯示，不會幫你選。'),
+      flag('fitMine', '標出最配隊友的英雄', '選完卡之後，照隊友缺什麼和英雄勝率，標出你該拿候補席的哪一位；手上這位最配就標在手上。照 AramMeta 的台服陣容資料推估，不分高低分段，也不知道你會不會玩，所以不寫數字。'),
+      flag('fitMates', '隊友換誰比較好', '選完卡之後，滑鼠移到隊友那一列才出現：換成誰、那位的 T 級和勝率。不用換的寫「最配隊友」。客戶端不會說他有沒有那位英雄，只能當參考。'),
+      flag('writeBuilds', '把出裝放進商店', '選好英雄後，在遊戲商店多一個「霜線」分頁。只會動自己建立的那一份，你原本的配置不會改。'),
+      flag('overlayAugments', '選海克斯時顯示評價', '三個選項出現時，標出哪個比較適合這位英雄。', risk('mid', 'Riot 不准工具顯示海克斯的勝率。服務條款也寫了，用未授權的第三方程式可能被處分。')),
+      pick('augmentStyle', '評價怎麼顯示', '數字是跟這位英雄平常勝率的差距。', [{ value: 'tier', label: '只看等級' }, { value: 'number', label: '等級和數字' }]),
+      pick('tierNames', '評級叫法', '浮窗和這裡的排行榜都會一起換，英雄固定寫 T0～T4。', [{ value: 'words', label: '夯～拉完了' }, { value: 'letters', label: 'S～D' }]),
+      flag('foeDamage', '跟著對面換防禦裝', '對面大多打物理、或大多打魔法時，推薦的防禦裝會換成擋得住的。照每位英雄平常打的傷害估的，不是統計出來的，所以寫的勝率不會變。',
+        risk('mid', 'Riot 不喜歡工具在對局中替玩家下結論。服務條款也寫了，用未授權的第三方程式可能被處分。')),
+      RATINGS && flag('overlayRatings', '開局顯示每個人的隱藏分', '載入畫面時出現，進場後自動收起。按 Alt+` 可以再叫出來。', h('kbd', null, 'Alt+`'), risk('mid', 'Riot 不准工具推算隱藏分，但沒有寫會罰玩家。'))),
+    section('tools', '複製 ID 與直播', null,
+      flag('convertId', '自動轉換 ID'),
+      flag('idTwoLines', '名稱和 # 分成兩行'),
+      stream?.rows),
+    RATINGS && section('rating', '隱藏分', null,
+      flag('idleFill', '閒時補資料', '沒在打的時候，慢慢查以前同場玩家的紀錄，分數會更準。打遊戲時一定不會跑。', risk('mid', '會用你的登入去查很多玩家的戰績，這不是 Riot 公開的介面。')),
+      row('清掉存下來的對戰紀錄', '分數會重新從零開始算。統計資料不受影響。', h('button', { type: 'button', class: 'btn quiet danger', onClick: e => wipe(e.currentTarget) }, '清掉'), 'wipe')),
+    section('look', '畫面', null,
+      pick('theme', '顏色', null, [{ value: 'system', label: '跟著系統' }, { value: 'dark', label: '深色' }, { value: 'light', label: '淺色' }]),
+      pick('motion', '動畫', '系統關掉動畫時，這裡也會跟著關。', [{ value: 'on', label: '開' }, { value: 'off', label: '關' }])),
+    section('app', '程式', null,
+      flag('startWithWindows', '開機自動啟動', '會待在右下角，不會跳出視窗。'),
+      flag('sleepInGame', '遊戲時收起視窗', '和遊戲在同一個螢幕才會收，打完自己回來。放在另一個螢幕的會留著。')),
+    section('data', '資料', null,
+      row('看哪個版本的統計', null, segmented({ label: '版本', value: state.info.version, options: state.versions.map((v, i) => ({ value: v.version, label: v.version })), onChange: v => set({ version: v === state.versions[0].version ? 'latest' : v }) }), 'version'),
+      pick('bracket', '看哪些分段的統計', '高分段只有國服兩站分得出來。', [{ value: 'all', label: '全分段' }, { value: 'high', label: '高分段' }]),
+      h('div', { id: 'set-sources' }, sites ? siteTable(sites.sources) : null,
+      h('details', { class: 'fold' }, h('summary', null, h('strong', null, '來源與聲明')), h('div', { class: 'sources' },
+        h('p', null, `勝率和海克斯是這幾站的平均：國服兩站按場數合成一份，再和台服平均。出裝、技能、選取率和藍紅方只有 ARAMKit 有。${live?.gameVersion ? `你的英雄聯盟是 ${live.gameVersion} 版。` : ''}`),
+        h('p', null, out('海克斯大亂鬥統計資料（github.com/czgreat/aramhex-data）', SITE.aramhex), '，CC BY-NC 4.0。　', out('Data: AramMeta', SITE.arammeta), '，只收台港澳伺服器。'),
+        RATINGS && h('p', null, '隱藏分是這台電腦自己推估的，不是 Riot 的真實數字，也不會上傳到任何地方。'),
+        h('p', null, `霜線不是 Riot Games 的產品，也沒有得到 Riot 認可。Riot 的規定不允許第三方工具顯示海克斯勝率${RATINGS ? '或推算隱藏分' : ''}，請自己衡量帳號風險。`),
+        h('p', null, '想看別人怎麼說：', out('OP.GG', 'https://op.gg/zh-tw/lol/modes/aram-mayhem'), '　', out('Blitz', 'https://blitz.gg/lol/aram-mayhem'), '　', out('ARAMKit 部落格', 'https://aramkit.com/zh-TW/blog')),
+        about ? h('p', { class: 'num' }, `霜線 ${about.version}　統計快取 ${about.cacheMB} MB　記憶體 ${about.memoryMB} MB`) : null)))))
+  // 從搜尋點某個開關進來：直接捲到那一項，亮一下
+  const entered = () => {
+    const at = history.state?.focus && el.querySelector(`#set-${history.state.focus}`)
+    if (!at) return
+    history.replaceState({ ...history.state, focus: null }, '')   // 用過就清掉，不然在這頁改設定重畫時又會跳回來
+    at.scrollIntoView({ block: 'center' })
+    play(at, [{ background: 'var(--raise)' }, { background: 'var(--raise)', offset: .6 }, { background: 'transparent' }], 1600)
+  }
+  const forget = onChange(patch => { for (const key in patch) controls[key]?.set(patch[key]) })
+  return { el, entered, dispose: () => { forget(); stream?.dispose() } }
+}
+// 清除不能復原：第一下只是改成確認，再按一次才真的清
+function wipe(button) {
+  if (button.dataset.sure) { send('wipeRatings'); if (!host) api('rating/wipe', { method: 'POST' }).catch(() => {}); button.textContent = '已清掉'; button.disabled = true; return }
+  button.dataset.sure = '1'
+  button.textContent = '確定清掉，不能復原'
+  setTimeout(() => { if (!button.disabled) { delete button.dataset.sure; button.textContent = '清掉' } }, 5000)
+}

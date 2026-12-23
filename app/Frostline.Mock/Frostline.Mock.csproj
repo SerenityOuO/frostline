@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 模擬的遊戲客戶端與戰績伺服器，只給測試與開發用，不會跟著成品出去。 -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Frostline.Mock</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Frostline.Core\Frostline.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,697 @@
+{
+ "activePlayer": {
+  "abilities": {
+   "Passive": {
+    "displayName": "技能 Passive",
+    "id": "YasuoPassive",
+    "rawDescription": "",
+    "rawDisplayName": ""
+   },
+   "Q": {
+    "abilityLevel": 5,
+    "displayName": "技能 Q",
+    "id": "YasuoQ",
+    "rawDescription": "",
+    "rawDisplayName": ""
+   },
+   "W": {
+    "abilityLevel": 1,
+    "displayName": "技能 W",
+    "id": "YasuoW",
+    "rawDescription": "",
+    "rawDisplayName": ""
+   },
+   "E": {
+    "abilityLevel": 3,
+    "displayName": "技能 E",
+    "id": "YasuoE",
+    "rawDescription": "",
+    "rawDisplayName": ""
+   },
+   "R": {
+    "abilityLevel": 1,
+    "displayName": "技能 R",
+    "id": "YasuoR",
+    "rawDescription": "",
+    "rawDisplayName": ""
+   }
+  },
+  "championStats": {
+   "abilityHaste": 0.0,
+   "abilityPower": 0.0,
+   "armor": 62.0,
+   "attackDamage": 148.0,
+   "attackSpeed": 1.31,
+   "critChance": 0.5,
+   "currentHealth": 1210.0,
+   "magicResist": 41.0,
+   "maxHealth": 1690.0,
+   "moveSpeed": 390.0,
+   "resourceMax": 100.0,
+   "resourceType": "SHIELD",
+   "resourceValue": 40.0,
+   "tenacity": 0.0
+  },
+  "currentGold": 734.0,
+  "fullRunes": {
+   "generalRunes": [],
+   "statRunes": []
+  },
+  "level": 10,
+  "riotId": "霜線測試員#FAKE1",
+  "riotIdGameName": "霜線測試員",
+  "riotIdTagLine": "FAKE1",
+  "summonerName": "霜線測試員#FAKE1",
+  "teamRelativeColors": true
+ },
+ "allPlayers": [
+  {
+   "championName": "犽宿",
+   "isBot": false,
+   "isDead": false,
+   "items": [
+    {
+     "canUse": false,
+     "consumable": false,
+     "count": 1,
+     "displayName": "狂戰士護脛",
+     "itemID": 3006,
+     "price": 1100,
+     "rawDescription": "GeneratedTip_Item_3006_Description",
+     "rawDisplayName": "Item_3006_Name",
+     "slot": 0
+    },
+    {
+     "canUse": false,
+     "consumable": false,
+     "count": 1,
+     "displayName": "時光之杖",
+     "itemID": 6657,
+     "price": 2600,
+     "rawDescription": "GeneratedTip_Item_6657_Description",
+     "rawDisplayName": "Item_6657_Name",
+     "slot": 1
+    }
+   ],
+   "level": 10,
+   "position": "",
+   "rawChampionName": "game_character_displayname_Yasuo",
+   "rawSkinName": "",
+   "respawnTimer": 0.0,
+   "riotId": "霜線測試員#FAKE1",
+   "riotIdGameName": "霜線測試員",
+   "riotIdTagLine": "FAKE1",
+   "runes": {},
+   "scores": {
+    "assists": 7,
+    "creepScore": 11,
+    "deaths": 4,
+    "kills": 3,
+    "wardScore": 0.0
+   },
+   "skinID": 0,
+   "summonerName": "霜線測試員#FAKE1",
+   "summonerSpells": {
+    "summonerSpellOne": {
+     "displayName": "閃現",
+     "rawDescription": "GeneratedTip_SummonerSpell_SummonerFlash_Description",
+     "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName"
+    },
+    "summonerSpellTwo": {
+     "displayName": "標記",
+     "rawDescription": "GeneratedTip_SummonerSpell_SummonerSnowball_Description",
+     "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerSnowball_DisplayName"
+    }
+   },
+   "team": "ORDER"
+  },
+  {
+   "championName": "拉克絲",
+   "isBot": false,
+   "isDead": false,
+   "items": [
+    {
+     "canUse": false,
+     "consumable": false,
+     "count": 1,
+     "displayName": "鍍板鋼蓋",
+     "itemID": 3047,
+     "price": 1200,
+     "rawDescription": "GeneratedTip_Item_3047_Description",
+     "rawDisplayName": "Item_3047_Name",
+     "slot": 0
+    },
+    {
+     "canUse": false,
+     "consumable": false,
+     "count": 1,
+     "displayName": "史提克彈簧刀",
+     "itemID": 3087,
+     "price": 3000,
+     "rawDescription": "GeneratedTip_Item_3087_Description",
+     "rawDisplayName": "Item_3087_Name",
+     "slot": 1
+    }
+   ],
+   "level": 11,
+   "position": "",
+   "rawChampionName": "game_character_displayname_Lux",
+   "rawSkinName": "",
+   "respawnTimer": 0.0,
+   "riotId": "雪球不長眼#FAKE2",
+   "riotIdGameName": "雪球不長眼",
+   "riotIdTagLine": "FAKE2",
+   "runes": {},
+   "scores": {
+    "assists": 8,
+    "creepScore": 12,
+    "deaths": 5,
+    "kills": 4,
+    "wardScore": 0.0
+   },
+   "skinID": 0,
+   "summonerName": "雪球不長眼#FAKE2",
+   "summonerSpells": {
+    "summonerSpellOne": {
+     "displayName": "閃現",
+     "rawDescription": "GeneratedTip_SummonerSpell_SummonerFlash_Description",
+     "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName"
+    },
+    "summonerSpellTwo": {
+     "displayName": "標記",
+     "rawDescription": "GeneratedTip_SummonerSpell_SummonerSnowball_Description",
+     "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerSnowball_DisplayName"
+    }
+   },
+   "team": "ORDER"
+  },
+  {
+   "championName": "墨菲特",
+   "isBot": false,
+   "isDead": false,
+   "items": [
+    {
+     "canUse": false,
+     "consumable": false,
+     "count": 1,
+     "displayName": "水星之靴",
+     "itemID": 3111,
+     "price": 1250,
+     "rawDescription": "GeneratedTip_Item_3111_Description",
+     "rawDisplayName": "Item_3111_Name",
+     "slot": 0
+    },
+    {
+     "canUse": false,
+     "consumable": false,
+     "count": 1,
+     "displayName": "虛偽光彩",
+     "itemID": 6664,
+     "price": 2800,
+     "rawDescription": "GeneratedTip_Item_6664_Description",
+     "rawDisplayName": "Item_6664_Name",
+     "slot": 1
+    }
+   ],
+   "level": 9,
+   "position": "",
+   "rawChampionName": "game_character_displayname_Malphite",
+   "rawSkinName": "",
+   "respawnTimer": 0.0,
+   "riotId": "Frost Mock Playr#FAKE3",
+   "riotIdGameName": "Frost Mock Playr",
+   "riotIdTagLine": "FAKE3",
+   "runes": {},
+   "scores": {
+    "assists": 9,
+    "creepScore": 13,
+    "deaths": 3,
+    "kills": 5,
+    "wardScore": 0.0
+   },
+   "skinID": 0,
+   "summonerName": "Frost Mock Playr#FAKE3",
+   "summonerSpells": {
+    "summonerSpellOne": {
+     "displayName": "閃現",
+     "rawDescription": "GeneratedTip_SummonerSpell_SummonerFlash_Description",
+     "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName"
+    },
+    "summonerSpellTwo": {
+     "displayName": "標記",
+     "rawDescription": "GeneratedTip_SummonerSpell_SummonerSnowball_Description",
+     "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerSnowball_DisplayName"
+    }
+   },
+   "team": "ORDER"
+  },
+  {
+   "championName": "安妮",
+   "isBot": false,
+   "isDead": false,
+   "items": [
+    {
+     "canUse": false,
+     "consumable": false,
+     "count": 1,
+     "displayName": "水星之靴",
+     "itemID": 3111,
+     "price": 1250,
+     "rawDescription": "GeneratedTip_Item_3111_Description",
+     "rawDisplayName": "Item_3111_Name",
+     "slot": 0
+    },
+    {
+     "canUse": false,
+     "consumable": false,
+     "count": 1,
+     "displayName": "海妖殺手",
+     "itemID": 6672,
+     "price": 3000,
+     "rawDescription": "GeneratedTip_Item_6672_Description",
+     "rawDisplayName": "Item_6672_Name",
+     "slot": 1
+    }
+   ],
+   "level": 10,
+   "position": "",
+   "rawChampionName": "game_character_displayname_Annie",
+   "rawSkinName": "",
+   "respawnTimer": 0.0,
+   "riotId": "假人安妮研究社#FAKE4",
+   "riotIdGameName": "假人安妮研究社",
+   "riotIdTagLine": "FAKE4",
+   "runes": {},
+   "scores": {
+    "assists": 6,
+    "creepScore": 14,
+    "deaths": 4,
+    "kills": 6,
+    "wardScore": 0.0
+   },
+   "skinID": 0,
+   "summonerName": "假人安妮研究社#FAKE4",
+   "summonerSpells": {
+    "summonerSpellOne": {
+     "displayName": "閃現",
+     "rawDescription": "GeneratedTip_SummonerSpell_SummonerFlash_Description",
+     "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName"
+    },
+    "summonerSpellTwo": {
+     "displayName": "標記",
+     "rawDescription": "GeneratedTip_SummonerSpell_SummonerSnowball_Description",
+     "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerSnowball_DisplayName"
+    }
+   },
+   "team": "ORDER"
+  },
+  {
+   "championName": "艾希",
+   "isBot": false,
+   "isDead": false,
+   "items": [
+    {
+     "canUse": false,
+     "consumable": false,
+     "count": 1,
+     "displayName": "輕靈之靴",
+     "itemID": 3009,
+     "price": 1000,
+     "rawDescription": "GeneratedTip_Item_3009_Description",
+     "rawDisplayName": "Item_3009_Name",
+     "slot": 0
+    },
+    {
+     "canUse": false,
+     "consumable": false,
+     "count": 1,
+     "displayName": "狂暴利刃",
+     "itemID": 3095,
+     "price": 3200,
+     "rawDescription": "GeneratedTip_Item_3095_Description",
+     "rawDisplayName": "Item_3095_Name",
+     "slot": 1
+    }
+   ],
+   "level": 11,
+   "position": "",
+   "rawChampionName": "game_character_displayname_Ashe",
+   "rawSkinName": "",
+   "respawnTimer": 0.0,
+   "riotId": "艾希",
+   "riotIdGameName": "艾希",
+   "riotIdTagLine": "",
+   "runes": {},
+   "scores": {
+    "assists": 7,
+    "creepScore": 15,
+    "deaths": 5,
+    "kills": 2,
+    "wardScore": 0.0
+   },
+   "skinID": 0,
+   "summonerName": "艾希",
+   "summonerSpells": {
+    "summonerSpellOne": {
+     "displayName": "閃現",
+     "rawDescription": "GeneratedTip_SummonerSpell_SummonerFlash_Description",
+     "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName"
+    },
+    "summonerSpellTwo": {
+     "displayName": "標記",
+     "rawDescription": "GeneratedTip_SummonerSpell_SummonerSnowball_Description",
+     "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerSnowball_DisplayName"
+    }
+   },
+   "team": "ORDER"
+  },
+  {
+   "championName": "吉茵珂絲",
+   "isBot": false,
+   "isDead": false,
+   "items": [
+    {
+     "canUse": false,
+     "consumable": false,
+     "count": 1,
+     "displayName": "鍍板鋼蓋",
+     "itemID": 3047,
+     "price": 1200,
+     "rawDescription": "GeneratedTip_Item_3047_Description",
+     "rawDisplayName": "Item_3047_Name",
+     "slot": 0
+    },
+    {
+     "canUse": false,
+     "consumable": false,
+     "count": 1,
+     "displayName": "泰坦九頭蛇",
+     "itemID": 3748,
+     "price": 3300,
+     "rawDescription": "GeneratedTip_Item_3748_Description",
+     "rawDisplayName": "Item_3748_Name",
+     "slot": 1
+    }
+   ],
+   "level": 9,
+   "position": "",
+   "rawChampionName": "game_character_displayname_Jinx",
+   "rawSkinName": "",
+   "respawnTimer": 0.0,
+   "riotId": "三連骰大師傅#FAKE6",
+   "riotIdGameName": "三連骰大師傅",
+   "riotIdTagLine": "FAKE6",
+   "runes": {},
+   "scores": {
+    "assists": 8,
+    "creepScore": 16,
+    "deaths": 3,
+    "kills": 3,
+    "wardScore": 0.0
+   },
+   "skinID": 0,
+   "summonerName": "三連骰大師傅#FAKE6",
+   "summonerSpells": {
+    "summonerSpellOne": {
+     "displayName": "閃現",
+     "rawDescription": "GeneratedTip_SummonerSpell_SummonerFlash_Description",
+     "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName"
+    },
+    "summonerSpellTwo": {
+     "displayName": "標記",
+     "rawDescription": "GeneratedTip_SummonerSpell_SummonerSnowball_Description",
+     "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerSnowball_DisplayName"
+    }
+   },
+   "team": "CHAOS"
+  },
+  {
+   "championName": "瑟雷西",
+   "isBot": false,
+   "isDead": false,
+   "items": [
+    {
+     "canUse": false,
+     "consumable": false,
+     "count": 1,
+     "displayName": "愛歐尼亞之靴",
+     "itemID": 3158,
+     "price": 900,
+     "rawDescription": "GeneratedTip_Item_3158_Description",
+     "rawDisplayName": "Item_3158_Name",
+     "slot": 0
+    },
+    {
+     "canUse": false,
+     "consumable": false,
+     "count": 1,
+     "displayName": "黯影之炎",
+     "itemID": 4645,
+     "price": 3200,
+     "rawDescription": "GeneratedTip_Item_4645_Description",
+     "rawDisplayName": "Item_4645_Name",
+     "slot": 1
+    }
+   ],
+   "level": 10,
+   "position": "",
+   "rawChampionName": "game_character_displayname_Thresh",
+   "rawSkinName": "",
+   "respawnTimer": 0.0,
+   "riotId": "ゆきだるま試験#FAKE7",
+   "riotIdGameName": "ゆきだるま試験",
+   "riotIdTagLine": "FAKE7",
+   "runes": {},
+   "scores": {
+    "assists": 9,
+    "creepScore": 17,
+    "deaths": 4,
+    "kills": 4,
+    "wardScore": 0.0
+   },
+   "skinID": 0,
+   "summonerName": "ゆきだるま試験#FAKE7",
+   "summonerSpells": {
+    "summonerSpellOne": {
+     "displayName": "閃現",
+     "rawDescription": "GeneratedTip_SummonerSpell_SummonerFlash_Description",
+     "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName"
+    },
+    "summonerSpellTwo": {
+     "displayName": "標記",
+     "rawDescription": "GeneratedTip_SummonerSpell_SummonerSnowball_Description",
+     "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerSnowball_DisplayName"
+    }
+   },
+   "team": "CHAOS"
+  },
+  {
+   "championName": "提摩",
+   "isBot": false,
+   "isDead": true,
+   "items": [
+    {
+     "canUse": false,
+     "consumable": false,
+     "count": 1,
+     "displayName": "愛歐尼亞之靴",
+     "itemID": 3158,
+     "price": 900,
+     "rawDescription": "GeneratedTip_Item_3158_Description",
+     "rawDisplayName": "Item_3158_Name",
+     "slot": 0
+    },
+    {
+     "canUse": false,
+     "consumable": false,
+     "count": 1,
+     "displayName": "死者肩甲",
+     "itemID": 3742,
+     "price": 2900,
+     "rawDescription": "GeneratedTip_Item_3742_Description",
+     "rawDisplayName": "Item_3742_Name",
+     "slot": 1
+    }
+   ],
+   "level": 11,
+   "position": "",
+   "rawChampionName": "game_character_displayname_Teemo",
+   "rawSkinName": "",
+   "respawnTimer": 11.2,
+   "riotId": "a b#FAKE8",
+   "riotIdGameName": "a b",
+   "riotIdTagLine": "FAKE8",
+   "runes": {},
+   "scores": {
+    "assists": 6,
+    "creepScore": 18,
+    "deaths": 5,
+    "kills": 5,
+    "wardScore": 0.0
+   },
+   "skinID": 0,
+   "summonerName": "a b#FAKE8",
+   "summonerSpells": {
+    "summonerSpellOne": {
+     "displayName": "閃現",
+     "rawDescription": "GeneratedTip_SummonerSpell_SummonerFlash_Description",
+     "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName"
+    },
+    "summonerSpellTwo": {
+     "displayName": "標記",
+     "rawDescription": "GeneratedTip_SummonerSpell_SummonerSnowball_Description",
+     "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerSnowball_DisplayName"
+    }
+   },
+   "team": "CHAOS"
+  },
+  {
+   "championName": "阿璃",
+   "isBot": false,
+   "isDead": false,
+   "items": [
+    {
+     "canUse": false,
+     "consumable": false,
+     "count": 1,
+     "displayName": "水星之靴",
+     "itemID": 3111,
+     "price": 1250,
+     "rawDescription": "GeneratedTip_Item_3111_Description",
+     "rawDisplayName": "Item_3111_Name",
+     "slot": 0
+    },
+    {
+     "canUse": false,
+     "consumable": false,
+     "count": 1,
+     "displayName": "黎安卓的折磨",
+     "itemID": 6653,
+     "price": 3000,
+     "rawDescription": "GeneratedTip_Item_6653_Description",
+     "rawDisplayName": "Item_6653_Name",
+     "slot": 1
+    }
+   ],
+   "level": 9,
+   "position": "",
+   "rawChampionName": "game_character_displayname_Ahri",
+   "rawSkinName": "",
+   "respawnTimer": 0.0,
+   "riotId": "橋上釣魚的虛構人#FAKE9",
+   "riotIdGameName": "橋上釣魚的虛構人",
+   "riotIdTagLine": "FAKE9",
+   "runes": {},
+   "scores": {
+    "assists": 7,
+    "creepScore": 19,
+    "deaths": 3,
+    "kills": 6,
+    "wardScore": 0.0
+   },
+   "skinID": 0,
+   "summonerName": "橋上釣魚的虛構人#FAKE9",
+   "summonerSpells": {
+    "summonerSpellOne": {
+     "displayName": "閃現",
+     "rawDescription": "GeneratedTip_SummonerSpell_SummonerFlash_Description",
+     "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName"
+    },
+    "summonerSpellTwo": {
+     "displayName": "標記",
+     "rawDescription": "GeneratedTip_SummonerSpell_SummonerSnowball_Description",
+     "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerSnowball_DisplayName"
+    }
+   },
+   "team": "CHAOS"
+  },
+  {
+   "championName": "蓋倫",
+   "isBot": false,
+   "isDead": false,
+   "items": [
+    {
+     "canUse": false,
+     "consumable": false,
+     "count": 1,
+     "displayName": "愛歐尼亞之靴",
+     "itemID": 3158,
+     "price": 900,
+     "rawDescription": "GeneratedTip_Item_3158_Description",
+     "rawDisplayName": "Item_3158_Name",
+     "slot": 0
+    },
+    {
+     "canUse": false,
+     "consumable": false,
+     "count": 1,
+     "displayName": "鬼索的狂暴之刃",
+     "itemID": 3124,
+     "price": 3000,
+     "rawDescription": "GeneratedTip_Item_3124_Description",
+     "rawDisplayName": "Item_3124_Name",
+     "slot": 1
+    }
+   ],
+   "level": 10,
+   "position": "",
+   "rawChampionName": "game_character_displayname_Garen",
+   "rawSkinName": "",
+   "respawnTimer": 0.0,
+   "riotId": "剛裝好遊戲#FAK10",
+   "riotIdGameName": "剛裝好遊戲",
+   "riotIdTagLine": "FAK10",
+   "runes": {},
+   "scores": {
+    "assists": 8,
+    "creepScore": 20,
+    "deaths": 4,
+    "kills": 2,
+    "wardScore": 0.0
+   },
+   "skinID": 0,
+   "summonerName": "剛裝好遊戲#FAK10",
+   "summonerSpells": {
+    "summonerSpellOne": {
+     "displayName": "閃現",
+     "rawDescription": "GeneratedTip_SummonerSpell_SummonerFlash_Description",
+     "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName"
+    },
+    "summonerSpellTwo": {
+     "displayName": "標記",
+     "rawDescription": "GeneratedTip_SummonerSpell_SummonerSnowball_Description",
+     "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerSnowball_DisplayName"
+    }
+   },
+   "team": "CHAOS"
+  }
+ ],
+ "events": {
+  "Events": [
+   {
+    "EventID": 0,
+    "EventName": "GameStart",
+    "EventTime": 0.02
+   },
+   {
+    "EventID": 1,
+    "EventName": "MinionsSpawning",
+    "EventTime": 65.0
+   },
+   {
+    "Acer": "霜線測試員",
+    "AcingTeam": "ORDER",
+    "EventID": 2,
+    "EventName": "Ace",
+    "EventTime": 301.4
+   }
+  ]
+ },
+ "gameData": {
+  "gameMode": "KIWI",
+  "gameTime": 412.5,
+  "mapName": "Map12",
+  "mapNumber": 12,
+  "mapTerrain": "Default"
+ }
+}

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 132" role="img" aria-label="立即下載 Windows 版">
+<defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#1f8fb8"/><stop offset=".5" stop-color="#5a6fe0"/><stop offset="1" stop-color="#9a45ea"/></linearGradient>
+<linearGradient id="s" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".38"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<filter id="f" x="-10%" y="-40%" width="120%" height="180%"><feGaussianBlur stdDeviation="9"/></filter><clipPath id="c"><rect x="20" y="16" width="600" height="96" rx="48"/></clipPath></defs>
+<style>.s{animation:sweep 3.6s ease-in-out infinite}.h{animation:halo 3.6s ease-in-out infinite}.d{animation:drop 1.8s ease-in-out infinite}
+@keyframes sweep{0%,35%{transform:translateX(-260px)}85%,100%{transform:translateX(700px)}}@keyframes halo{0%,100%{opacity:.35}50%{opacity:.8}}@keyframes drop{0%,100%{transform:translateY(-3px)}50%{transform:translateY(4px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.s{display:none}}</style>
+<rect class="h" x="20" y="18" width="600" height="96" rx="48" fill="url(#g)" filter="url(#f)"/>
+<rect x="20" y="16" width="600" height="96" rx="48" fill="url(#g)"/>
+<g clip-path="url(#c)"><rect class="s" x="0" y="16" width="200" height="96" fill="url(#s)"/></g>
+<g class="d" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M92 40V74M76 60L92 76L108 60"/></g><path d="M70 90H114" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
+<text x="148" y="66" font-family="'Microsoft JhengHei','PingFang TC','Noto Sans TC',sans-serif" font-size="36" font-weight="700" fill="#fff" letter-spacing="2">立即下載霜線</text>
+<text x="150" y="95" font-family="'Microsoft JhengHei','PingFang TC','Noto Sans TC',sans-serif" font-size="18" fill="#e6ecff">Windows 10／11・77 MB・不用再裝別的東西</text></svg>

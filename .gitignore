@@ -1,0 +1,28 @@
+bin/
+obj/
+.build/
+.devcache/
+dist/
+__pycache__/
+*.user
+.vs/
+data/
+data-dev/
+serve.pid
+CLAUDE.local.md
+
+# 別人的東西，不能放進公開的儲存庫：統計網站的原始資料、遊戲客戶端的截圖
+tests/fixtures/aramkit/
+tests/fixtures/select/
+tests/fixtures/accept/
+tests/fixtures/ui/avg_*.json
+tests/fixtures/ui/styles.json
+tests/fixtures/rating/weights-*.json
+
+# 只留在自己電腦的工作紀錄與草圖
+docs/交接_*.md
+docs/還缺什麼.md
+docs/其他資料來源.md
+樣子/
+截圖/
+霜線圖示/

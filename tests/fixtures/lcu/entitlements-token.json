@@ -1,0 +1,7 @@
+{
+ "accessToken": "FAKE-ACCESS-TOKEN",
+ "entitlements": [],
+ "issuer": "https://example.invalid",
+ "subject": "f057c0de-0001-4000-8000-000000000001",
+ "token": "FAKE-ENTITLEMENTS-TOKEN"
+}

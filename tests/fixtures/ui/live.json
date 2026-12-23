@@ -1,0 +1,332 @@
+{
+ "phase": "game",
+ "supported": true,
+ "mapId": 1,
+ "teams": [
+  {
+   "side": "blue",
+   "mine": true,
+   "rating": {
+    "score": 1581,
+    "error": 40
+   },
+   "players": [
+    {
+     "key": "p1",
+     "name": "霜降時分",
+     "hidden": false,
+     "me": true,
+     "championId": 22,
+     "party": 1,
+     "partySure": true,
+     "ratingState": "ready",
+     "rating": {
+      "score": 1612,
+      "error": 58,
+      "percentile": 0.69,
+      "coverage": "high"
+     },
+     "record": {
+      "games": 212,
+      "recent": [1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 0, 0, 1],
+      "winRate": 0.57,
+      "championGames": 14,
+      "championWinRate": 0.57
+     }
+    },
+    {
+     "key": "p2",
+     "name": "半糖去冰",
+     "hidden": false,
+     "me": false,
+     "championId": 99,
+     "party": 1,
+     "partySure": true,
+     "ratingState": "ready",
+     "rating": {
+      "score": 1574,
+      "error": 72,
+      "percentile": 0.62,
+      "coverage": "mid"
+     },
+     "record": {
+      "games": 143,
+      "recent": [0, 1, 0, 1, 1, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 1, 0, 1, 1, 0],
+      "winRate": 0.546,
+      "championGames": 6,
+      "championWinRate": 0.5
+     }
+    },
+    {
+     "key": "p3",
+     "name": "夜市老闆",
+     "hidden": false,
+     "me": false,
+     "championId": 54,
+     "party": null,
+     "partySure": false,
+     "ratingState": "ready",
+     "rating": {
+      "score": 1438,
+      "error": 95,
+      "percentile": 0.4,
+      "coverage": "mid"
+     },
+     "record": {
+      "games": 61,
+      "recent": [1, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 0, 0],
+      "winRate": 0.461,
+      "championGames": 2,
+      "championWinRate": 0.5
+     }
+    },
+    {
+     "key": "p4",
+     "name": null,
+     "hidden": true,
+     "me": false,
+     "championId": 86,
+     "party": null,
+     "partySure": false,
+     "ratingState": "hidden",
+     "rating": null,
+     "record": null
+    },
+    {
+     "key": "p5",
+     "name": "週三不加班",
+     "hidden": false,
+     "me": false,
+     "championId": 157,
+     "party": null,
+     "partySure": false,
+     "ratingState": "ready",
+     "rating": {
+      "score": 1701,
+      "error": 64,
+      "percentile": 0.83,
+      "coverage": "high"
+     },
+     "record": {
+      "games": 188,
+      "recent": [0, 1, 0, 1, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 1, 0, 1, 1],
+      "winRate": 0.626,
+      "championGames": 33,
+      "championWinRate": 0.61
+     }
+    }
+   ]
+  },
+  {
+   "side": "red",
+   "mine": false,
+   "rating": {
+    "score": 1575,
+    "error": 45
+   },
+   "players": [
+    {
+     "key": "p6",
+     "name": "晚安瑪卡巴卡",
+     "hidden": false,
+     "me": false,
+     "championId": 1,
+     "party": 2,
+     "partySure": false,
+     "ratingState": "ready",
+     "rating": {
+      "score": 1490,
+      "error": 88,
+      "percentile": 0.48,
+      "coverage": "mid"
+     },
+     "record": {
+      "games": 74,
+      "recent": [1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 1, 1, 1, 0, 0, 1],
+      "winRate": 0.494,
+      "championGames": 9,
+      "championWinRate": 0.44
+     }
+    },
+    {
+     "key": "p7",
+     "name": "便當加滷蛋",
+     "hidden": false,
+     "me": false,
+     "championId": 412,
+     "party": 2,
+     "partySure": false,
+     "ratingState": "ready",
+     "rating": {
+      "score": 1533,
+      "error": 102,
+      "percentile": 0.56,
+      "coverage": "low"
+     },
+     "record": {
+      "games": 49,
+      "recent": [1, 1, 1, 1, 0, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0],
+      "winRate": 0.521,
+      "championGames": 3,
+      "championWinRate": 0.67
+     }
+    },
+    {
+     "key": "p8",
+     "name": "河堤慢跑",
+     "hidden": false,
+     "me": false,
+     "championId": 145,
+     "party": null,
+     "partySure": false,
+     "ratingState": "ready",
+     "rating": {
+      "score": 1822,
+      "error": 81,
+      "percentile": 0.99,
+      "coverage": "mid"
+     },
+     "record": {
+      "games": 167,
+      "recent": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1],
+      "winRate": 0.701,
+      "championGames": 41,
+      "championWinRate": 0.63
+     }
+    },
+    {
+     "key": "p9",
+     "name": "新手上路中",
+     "hidden": false,
+     "me": false,
+     "championId": 11,
+     "party": null,
+     "partySure": false,
+     "ratingState": "few",
+     "rating": null,
+     "record": {
+      "games": 8,
+      "recent": [0, 1, 0, 0, 1, 0, 1, 0],
+      "winRate": 0.375,
+      "championGames": 1,
+      "championWinRate": 0
+     }
+    },
+    {
+     "key": "p10",
+     "name": "雨天備案",
+     "hidden": false,
+     "me": false,
+     "championId": 201,
+     "party": null,
+     "partySure": false,
+     "ratingState": "ready",
+     "rating": {
+      "score": 1455,
+      "error": 69,
+      "percentile": 0.42,
+      "coverage": "mid"
+     },
+     "record": {
+      "games": 155,
+      "recent": [1, 1, 0, 0, 1, 0, 1, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0],
+      "winRate": 0.472,
+      "championGames": 11,
+      "championWinRate": 0.45
+     }
+    }
+   ]
+  }
+ ],
+ "cards": [],
+ "bench": [],
+ "lacks": [],
+ "build": {
+  "written": true,
+  "problem": null,
+  "key": "crit",
+  "core": [3032, 3085, 3031],
+  "icons": ["assets/item/3032-967dee8ea4ca.webp", "assets/item/3085-03fd570c615c.webp", "assets/item/3031-1dd45a28b705.webp"],
+  "items": [3032, 3085, 3031, 3008, 6672, 3036],
+  "bought": [3032, 3008],
+  "next": 3085
+ },
+ "ways": [
+  {"key": "crit", "name": "暴擊", "rate": 0.4825, "core": [3032, 3085, 3031], "items": [3032, 3085, 3031, 3008, 6672, 3036], "bought": [3032, 3008], "next": 3085, "guards": []},
+  {"key": "ap", "name": "AP", "rate": 0.4295, "core": [3118, 4005, 4628], "items": [3118, 4005, 4628, 3008, 3032], "bought": [3008, 3032], "next": 3118, "guards": []}
+ ],
+ "foes": {"physical": 0.52, "guards": [], "icons": []},
+ "suited": [
+  {"id": 1134, "tier": "S", "gain": 0.0667, "styles": [{"key": "ap", "name": "AP", "rate": 0.423, "fits": false}, {"key": "crit", "name": "暴擊", "rate": 0.5443, "fits": true}, {"key": "on_hit", "name": "特效", "rate": 0.4894, "fits": false}, {"key": "bruiser", "name": "戰士", "rate": 0.5226, "fits": true}]},
+  {"id": 3079, "tier": "S", "gain": 0.0543, "styles": [{"key": "ap", "name": "AP", "rate": 0.3877, "fits": false}, {"key": "crit", "name": "暴擊", "rate": 0.5259, "fits": true}]},
+  {"id": 3081, "tier": "S", "gain": 0.0474, "styles": [{"key": "ap", "name": "AP", "rate": 0.4137, "fits": false}, {"key": "crit", "name": "暴擊", "rate": 0.5524, "fits": true}, {"key": "on_hit", "name": "特效", "rate": 0.5434, "fits": true}]},
+  {"id": 1154, "tier": "A", "gain": 0.0435, "styles": [{"key": "ap", "name": "AP", "rate": 0.4172, "fits": false}, {"key": "crit", "name": "暴擊", "rate": 0.5232, "fits": false}, {"key": "on_hit", "name": "特效", "rate": 0.527, "fits": true}]},
+  {"id": 1389, "tier": "A", "gain": 0.0423, "styles": [{"key": "ap", "name": "AP", "rate": 0.4172, "fits": false}, {"key": "crit", "name": "暴擊", "rate": 0.5278, "fits": true}]},
+  {"id": 3131, "tier": "A", "gain": 0.0367, "styles": [{"key": "crit", "name": "暴擊", "rate": 0.5063, "fits": true}, {"key": "on_hit", "name": "特效", "rate": 0.4858, "fits": true}, {"key": "ap", "name": "AP", "rate": 0.3991, "fits": false}]},
+  {"id": 2107, "tier": "A", "gain": 0.0365, "styles": [{"key": "ap", "name": "AP", "rate": 0.4036, "fits": false}, {"key": "crit", "name": "暴擊", "rate": 0.5164, "fits": true}]},
+  {"id": 1080, "tier": "A", "gain": 0.0253, "styles": [{"key": "crit", "name": "暴擊", "rate": 0.501, "fits": true}, {"key": "ap", "name": "AP", "rate": 0.3964, "fits": false}, {"key": "on_hit", "name": "特效", "rate": 0.4905, "fits": true}]},
+  {"id": 1053, "tier": "A", "gain": 0.0242, "styles": [{"key": "ap", "name": "AP", "rate": 0.416, "fits": false}, {"key": "crit", "name": "暴擊", "rate": 0.502, "fits": true}, {"key": "on_hit", "name": "特效", "rate": 0.4802, "fits": true}, {"key": "hybrid", "name": "混傷", "rate": 0.4135, "fits": false}, {"key": "ad", "name": "AD", "rate": 0.4379, "fits": true}]},
+  {"id": 1195, "tier": "A", "gain": 0.024, "styles": [{"key": "ap", "name": "AP", "rate": 0.4146, "fits": false}, {"key": "crit", "name": "暴擊", "rate": 0.5002, "fits": true}, {"key": "on_hit", "name": "特效", "rate": 0.4801, "fits": true}, {"key": "hybrid", "name": "混傷", "rate": 0.385, "fits": false}, {"key": "ad", "name": "AD", "rate": 0.4232, "fits": true}]},
+  {"id": 1077, "tier": "A", "gain": 0.0236, "styles": [{"key": "crit", "name": "暴擊", "rate": 0.4932, "fits": true}, {"key": "ap", "name": "AP", "rate": 0.3876, "fits": false}, {"key": "on_hit", "name": "特效", "rate": 0.4753, "fits": true}]},
+  {"id": 3039, "tier": "A", "gain": 0.0223, "styles": [{"key": "ap", "name": "AP", "rate": 0.4143, "fits": false}, {"key": "crit", "name": "暴擊", "rate": 0.4946, "fits": true}, {"key": "on_hit", "name": "特效", "rate": 0.4941, "fits": true}]},
+  {"id": 1115, "tier": "B", "gain": 0.0218, "styles": [{"key": "crit", "name": "暴擊", "rate": 0.4942, "fits": true}, {"key": "ap", "name": "AP", "rate": 0.3867, "fits": false}, {"key": "on_hit", "name": "特效", "rate": 0.4792, "fits": true}]},
+  {"id": 1026, "tier": "B", "gain": 0.0193, "styles": [{"key": "ap", "name": "AP", "rate": 0.407, "fits": false}, {"key": "crit", "name": "暴擊", "rate": 0.5004, "fits": true}, {"key": "on_hit", "name": "特效", "rate": 0.4842, "fits": true}]},
+  {"id": 1007, "tier": "B", "gain": 0.018, "styles": [{"key": "crit", "name": "暴擊", "rate": 0.4916, "fits": true}, {"key": "ap", "name": "AP", "rate": 0.3868, "fits": false}, {"key": "on_hit", "name": "特效", "rate": 0.4732, "fits": true}, {"key": "hybrid", "name": "混傷", "rate": 0.3631, "fits": false}]},
+  {"id": 1071, "tier": "B", "gain": 0.017, "styles": [{"key": "crit", "name": "暴擊", "rate": 0.4897, "fits": true}, {"key": "on_hit", "name": "特效", "rate": 0.478, "fits": true}, {"key": "ap", "name": "AP", "rate": 0.3907, "fits": false}]},
+  {"id": 1028, "tier": "B", "gain": 0.0161, "styles": [{"key": "ap", "name": "AP", "rate": 0.4115, "fits": false}, {"key": "crit", "name": "暴擊", "rate": 0.5038, "fits": true}, {"key": "on_hit", "name": "特效", "rate": 0.4923, "fits": true}, {"key": "hybrid", "name": "混傷", "rate": 0.3582, "fits": false}, {"key": "ad", "name": "AD", "rate": 0.4007, "fits": false}]},
+  {"id": 1105, "tier": "B", "gain": 0.0134, "styles": [{"key": "ap", "name": "AP", "rate": 0.4215, "fits": false}, {"key": "crit", "name": "暴擊", "rate": 0.4875, "fits": true}, {"key": "on_hit", "name": "特效", "rate": 0.4687, "fits": true}, {"key": "hybrid", "name": "混傷", "rate": 0.4303, "fits": true}, {"key": "ad", "name": "AD", "rate": 0.4117, "fits": false}]},
+  {"id": 1206, "tier": "B", "gain": 0.0132, "styles": [{"key": "ap", "name": "AP", "rate": 0.3762, "fits": false}, {"key": "crit", "name": "暴擊", "rate": 0.4998, "fits": true}, {"key": "on_hit", "name": "特效", "rate": 0.4718, "fits": false}]},
+  {"id": 1403, "tier": "B", "gain": 0.0127, "styles": [{"key": "ap", "name": "AP", "rate": 0.4111, "fits": false}, {"key": "crit", "name": "暴擊", "rate": 0.4836, "fits": false}, {"key": "on_hit", "name": "特效", "rate": 0.4904, "fits": true}, {"key": "hybrid", "name": "混傷", "rate": 0.3911, "fits": false}, {"key": "ad", "name": "AD", "rate": 0.4026, "fits": false}]},
+  {"id": 1328, "tier": "B", "gain": 0.0124, "styles": [{"key": "crit", "name": "暴擊", "rate": 0.486, "fits": true}, {"key": "on_hit", "name": "特效", "rate": 0.4709, "fits": true}, {"key": "ap", "name": "AP", "rate": 0.3938, "fits": false}]},
+  {"id": 1305, "tier": "B", "gain": 0.012, "styles": [{"key": "ap", "name": "AP", "rate": 0.405, "fits": false}, {"key": "crit", "name": "暴擊", "rate": 0.4899, "fits": true}, {"key": "on_hit", "name": "特效", "rate": 0.4744, "fits": true}, {"key": "hybrid", "name": "混傷", "rate": 0.3981, "fits": false}]},
+  {"id": 1336, "tier": "C", "gain": 0.0111, "styles": [{"key": "crit", "name": "暴擊", "rate": 0.4785, "fits": true}, {"key": "ap", "name": "AP", "rate": 0.388, "fits": false}, {"key": "on_hit", "name": "特效", "rate": 0.4604, "fits": true}, {"key": "ad", "name": "AD", "rate": 0.396, "fits": true}]},
+  {"id": 1051, "tier": "C", "gain": 0.011, "styles": [{"key": "ap", "name": "AP", "rate": 0.3873, "fits": false}, {"key": "crit", "name": "暴擊", "rate": 0.4847, "fits": true}, {"key": "on_hit", "name": "特效", "rate": 0.4658, "fits": true}]}
+ ],
+ "augments": {
+  "stage": 2,
+  "offers": [
+   {
+    "id": 1134,
+    "name": "拔劍吧",
+    "tier": "S",
+    "gain": 0.034,
+    "taiwanGain": null,
+    "best": true,
+    "left": 866,
+    "top": 389,
+    "width": 639,
+    "height": 1041,
+    "styles": [{"key": "ap", "name": "AP", "rate": 0.423, "fits": false}, {"key": "crit", "name": "暴擊", "rate": 0.5443, "fits": true}, {"key": "on_hit", "name": "特效", "rate": 0.4894, "fits": false}, {"key": "bruiser", "name": "戰士", "rate": 0.5226, "fits": true}]
+   },
+   {
+    "id": 1001,
+    "name": "泰坦的決意",
+    "tier": "C",
+    "gain": -0.012,
+    "taiwanGain": null,
+    "best": false,
+    "left": 1600,
+    "top": 389,
+    "width": 639,
+    "height": 1041,
+    "styles": []
+   },
+   {
+    "id": 3048,
+    "name": "彈跳蜜蜂",
+    "tier": "A",
+    "gain": 0.018,
+    "taiwanGain": null,
+    "best": false,
+    "left": 2334,
+    "top": 389,
+    "width": 639,
+    "height": 1041,
+    "styles": [{"key": "ap", "name": "AP", "rate": 0.3902, "fits": false}, {"key": "crit", "name": "暴擊", "rate": 0.4607, "fits": true}, {"key": "on_hit", "name": "特效", "rate": 0.4554, "fits": true}]
+   }
+  ]
+ },
+ "picked": [],
+ "trust": "trial",
+ "gameVersion": "16.24"
+}

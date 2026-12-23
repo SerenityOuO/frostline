@@ -1,0 +1,166 @@
+{
+ "player": {
+  "key": "p9",
+  "name": "新手上路中",
+  "tag": "TW2",
+  "me": false,
+  "rating": null,
+  "record": {
+   "games": 8,
+   "recent": [
+    0,
+    1,
+    0,
+    0,
+    1,
+    0,
+    1,
+    0
+   ],
+   "winRate": 0.375,
+   "championGames": 1,
+   "championWinRate": 0
+  },
+  "ratingState": "few",
+  "seen": 2,
+  "lastSeen": 1797412569996
+ },
+ "matches": [
+  {
+   "gameId": 9900000000,
+   "at": 1797930969996,
+   "duration": 982,
+   "championId": 236,
+   "win": true,
+   "kills": 7,
+   "deaths": 2,
+   "assists": 28,
+   "augments": [
+    1205,
+    1022,
+    1134,
+    1110
+   ],
+   "score": null
+  },
+  {
+   "gameId": 9900000001,
+   "at": 1797898569996,
+   "duration": 1343,
+   "championId": 21,
+   "win": false,
+   "kills": 16,
+   "deaths": 12,
+   "assists": 21,
+   "augments": [
+    1134,
+    1205,
+    1110,
+    1091
+   ],
+   "score": null
+  },
+  {
+   "gameId": 9900000002,
+   "at": 1797866169996,
+   "duration": 715,
+   "championId": 236,
+   "win": true,
+   "kills": 11,
+   "deaths": 6,
+   "assists": 15,
+   "augments": [
+    1091,
+    1110,
+    1134,
+    1022
+   ],
+   "score": null
+  },
+  {
+   "gameId": 9900000003,
+   "at": 1797833769996,
+   "duration": 1076,
+   "championId": 236,
+   "win": false,
+   "kills": 17,
+   "deaths": 12,
+   "assists": 15,
+   "augments": [
+    1022,
+    1134,
+    1045,
+    1091
+   ],
+   "score": null
+  },
+  {
+   "gameId": 9900000004,
+   "at": 1797801369996,
+   "duration": 867,
+   "championId": 64,
+   "win": true,
+   "kills": 16,
+   "deaths": 6,
+   "assists": 26,
+   "augments": [
+    1045,
+    1205,
+    1134,
+    1110
+   ],
+   "score": null
+  },
+  {
+   "gameId": 9900000005,
+   "at": 1797768969996,
+   "duration": 1366,
+   "championId": 236,
+   "win": true,
+   "kills": 21,
+   "deaths": 13,
+   "assists": 5,
+   "augments": [
+    1022,
+    1110,
+    1045,
+    1091
+   ],
+   "score": null
+  },
+  {
+   "gameId": 9900000006,
+   "at": 1797736569996,
+   "duration": 1138,
+   "championId": 157,
+   "win": true,
+   "kills": 14,
+   "deaths": 11,
+   "assists": 19,
+   "augments": [
+    1091,
+    1045,
+    1134,
+    1022
+   ],
+   "score": null
+  },
+  {
+   "gameId": 9900000007,
+   "at": 1797704169996,
+   "duration": 969,
+   "championId": 81,
+   "win": true,
+   "kills": 20,
+   "deaths": 14,
+   "assists": 7,
+   "augments": [
+    1045,
+    1022,
+    1110,
+    1091
+   ],
+   "score": null
+  }
+ ]
+}

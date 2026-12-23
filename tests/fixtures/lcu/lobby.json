@@ -1,0 +1,73 @@
+{
+ "partyId": "f057c0de-party",
+ "partyType": "closed",
+ "canStartActivity": true,
+ "members": [
+  {
+   "puuid": "f057c0de-0001-4000-8000-000000000001",
+   "summonerId": 990000000001,
+   "summonerIconId": 21,
+   "summonerName": "",
+   "summonerInternalName": "",
+   "summonerLevel": 412,
+   "isLeader": true,
+   "isSpectator": false,
+   "isBot": false,
+   "ready": true,
+   "teamId": 0,
+   "firstPositionPreference": "",
+   "secondPositionPreference": ""
+  },
+  {
+   "puuid": "f057c0de-0001-4000-8000-000000000002",
+   "summonerId": 990000000002,
+   "summonerIconId": 22,
+   "summonerName": "",
+   "summonerInternalName": "",
+   "summonerLevel": 238,
+   "isLeader": false,
+   "isSpectator": false,
+   "isBot": false,
+   "ready": true,
+   "teamId": 0,
+   "firstPositionPreference": "",
+   "secondPositionPreference": ""
+  }
+ ],
+ "localMember": {
+  "puuid": "f057c0de-0001-4000-8000-000000000001",
+  "summonerId": 990000000001,
+  "summonerIconId": 21,
+  "summonerName": "",
+  "summonerInternalName": "",
+  "summonerLevel": 412,
+  "isLeader": true,
+  "isSpectator": false,
+  "isBot": false,
+  "ready": true,
+  "teamId": 0,
+  "firstPositionPreference": "",
+  "secondPositionPreference": ""
+ },
+ "invitations": [],
+ "restrictions": [],
+ "warnings": [],
+ "gameConfig": {
+  "queueId": 2400,
+  "gameMode": "KIWI",
+  "mapId": 12,
+  "isCustom": false,
+  "maxLobbySize": 5,
+  "maxTeamSize": 5,
+  "allowablePremadeSizes": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "premadeSizeAllowed": true,
+  "isLobbyFull": false,
+  "pickType": ""
+ }
+}

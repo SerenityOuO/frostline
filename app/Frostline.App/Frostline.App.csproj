@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 桌面程式：主視窗、浮窗、系統匣。唯一的第三方套件是微軟的 WebView2。 -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>Frostline</AssemblyName>
+    <RootNamespace>Frostline.App</RootNamespace>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>frostline.ico</ApplicationIcon>
+    <!-- 不要把 WebView2 的程式說明檔（.xml）一起放進成品 -->
+    <AllowedReferenceRelatedFileExtensions>.pdb</AllowedReferenceRelatedFileExtensions>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+    <ProjectReference Include="..\Frostline.Core\Frostline.Core.csproj" />
+    <EmbeddedResource Include="frostline.ico" LogicalName="frostline.ico" />
+    <Content Include="..\..\web\**\*" LinkBase="web" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- WebView2 套件會連用不到的 WinForms 版一起帶進來 -->
+  <Target Name="DropWinForms" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.WinForms'" />
+    </ItemGroup>
+  </Target>
+</Project>

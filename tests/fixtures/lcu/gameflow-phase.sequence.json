@@ -1,0 +1,13 @@
+[
+ "None",
+ "Lobby",
+ "Matchmaking",
+ "ReadyCheck",
+ "ChampSelect",
+ "GameStart",
+ "InProgress",
+ "WaitingForStats",
+ "PreEndOfGame",
+ "EndOfGame",
+ "Lobby"
+]

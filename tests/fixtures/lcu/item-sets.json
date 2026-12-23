@@ -1,0 +1,148 @@
+{
+ "accountId": 990000000001,
+ "timestamp": 1797854400000,
+ "itemSets": [
+  {
+   "associatedChampions": [
+    157
+   ],
+   "associatedMaps": [
+    11
+   ],
+   "blocks": [
+    {
+     "hideIfSummonerSpell": "",
+     "items": [
+      {
+       "count": 1,
+       "id": "1055"
+      },
+      {
+       "count": 2,
+       "id": "2003"
+      }
+     ],
+     "showIfSummonerSpell": "",
+     "type": "出門"
+    },
+    {
+     "hideIfSummonerSpell": "",
+     "items": [
+      {
+       "count": 1,
+       "id": "6673"
+      },
+      {
+       "count": 1,
+       "id": "3031"
+      }
+     ],
+     "showIfSummonerSpell": "",
+     "type": "核心"
+    }
+   ],
+   "map": "any",
+   "mode": "any",
+   "preferredItemSlots": [],
+   "sortrank": 3,
+   "startedFrom": "blank",
+   "title": "我自己的犽宿（不准動）",
+   "type": "custom",
+   "uid": "f057c0de-user-0001",
+   "futureUnknownField": {
+    "keep": "me"
+   }
+  },
+  {
+   "associatedChampions": [],
+   "associatedMaps": [],
+   "blocks": [
+    {
+     "hideIfSummonerSpell": "",
+     "items": [
+      {
+       "count": 1,
+       "id": "3143"
+      },
+      {
+       "count": 1,
+       "id": "3075"
+      }
+     ],
+     "showIfSummonerSpell": "",
+     "type": "防禦"
+    }
+   ],
+   "map": "any",
+   "mode": "any",
+   "preferredItemSlots": [],
+   "sortrank": 1,
+   "startedFrom": "blank",
+   "title": "通用防裝",
+   "type": "custom",
+   "uid": "f057c0de-user-0002"
+  },
+  {
+   "associatedChampions": [
+    157
+   ],
+   "associatedMaps": [
+    12
+   ],
+   "blocks": [
+    {
+     "hideIfSummonerSpell": "",
+     "items": [
+      {
+       "count": 1,
+       "id": "6673"
+      }
+     ],
+     "showIfSummonerSpell": "",
+     "type": "核心"
+    }
+   ],
+   "map": "any",
+   "mode": "any",
+   "preferredItemSlots": [],
+   "sortrank": 0,
+   "startedFrom": "blank",
+   "title": "[別的工具] 犽宿",
+   "type": "custom",
+   "uid": "othertool-157-aram"
+  },
+  {
+   "associatedChampions": [
+    157
+   ],
+   "associatedMaps": [
+    12
+   ],
+   "blocks": [
+    {
+     "hideIfSummonerSpell": "",
+     "items": [
+      {
+       "count": 1,
+       "id": "3006"
+      },
+      {
+       "count": 1,
+       "id": "6673"
+      }
+     ],
+     "showIfSummonerSpell": "",
+     "type": "舊推薦"
+    }
+   ],
+   "map": "any",
+   "mode": "any",
+   "preferredItemSlots": [],
+   "sortrank": 0,
+   "startedFrom": "blank",
+   "title": "霜線｜犽宿（舊）",
+   "type": "custom",
+   "uid": "frostline-157-2400"
+  }
+ ]
+}

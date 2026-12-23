@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Frostline.Tests</RootNamespace>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- 開了 WPF 之後，這兩個不再自動匯入 -->
+    <Using Include="System.IO" />
+    <Using Include="System.Net.Http" />
+    <ProjectReference Include="..\Frostline.Core\Frostline.Core.csproj" />
+    <ProjectReference Include="..\Frostline.Mock\Frostline.Mock.csproj" />
+    <ProjectReference Include="..\Frostline.App\Frostline.App.csproj" />
+  </ItemGroup>
+</Project>

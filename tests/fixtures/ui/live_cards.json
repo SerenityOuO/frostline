@@ -1,0 +1,137 @@
+{
+ "phase": "select",
+ "supported": true,
+ "mapId": 1,
+ "teams": [
+  {
+   "side": "blue",
+   "mine": true,
+   "rating": {
+    "score": 1581,
+    "error": 40
+   },
+   "players": [
+    {
+     "key": "p1",
+     "name": "霜降時分",
+     "hidden": false,
+     "me": true,
+     "championId": 0,
+     "party": 1,
+     "partySure": true,
+     "ratingState": "ready",
+     "rating": {
+      "score": 1612,
+      "error": 58,
+      "percentile": 0.69,
+      "coverage": "high"
+     },
+     "record": {
+      "games": 212,
+      "recent": [1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 0, 0, 1],
+      "winRate": 0.57,
+      "championGames": 0,
+      "championWinRate": null
+     },
+     "champion": null,
+     "swap": null
+    },
+    {
+     "key": "p2",
+     "name": "半糖去冰",
+     "hidden": false,
+     "me": false,
+     "championId": 99,
+     "party": 1,
+     "partySure": true,
+     "ratingState": "ready",
+     "rating": {
+      "score": 1574,
+      "error": 72,
+      "percentile": 0.62,
+      "coverage": "mid"
+     },
+     "record": {
+      "games": 143,
+      "recent": [0, 1, 0, 1, 1, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 1, 0, 1, 1, 0],
+      "winRate": 0.546,
+      "championGames": 6,
+      "championWinRate": 0.5
+     },
+     "champion": { "id": 99, "name": "拉克絲", "tier": "T2", "winRate": 0.4886, "rank": 102, "best": false, "fits": false },
+     "swap": null
+    },
+    {
+     "key": "p3",
+     "name": "夜市老闆",
+     "hidden": false,
+     "me": false,
+     "championId": 0,
+     "party": null,
+     "partySure": false,
+     "ratingState": "ready",
+     "rating": {
+      "score": 1438,
+      "error": 95,
+      "percentile": 0.4,
+      "coverage": "mid"
+     },
+     "record": {
+      "games": 61,
+      "recent": [1, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 0, 0],
+      "winRate": 0.461,
+      "championGames": 0,
+      "championWinRate": null
+     },
+     "champion": null,
+     "swap": null
+    },
+    {
+     "key": "p4",
+     "name": null,
+     "hidden": true,
+     "me": false,
+     "championId": 86,
+     "party": null,
+     "partySure": false,
+     "ratingState": "hidden",
+     "rating": null,
+     "record": null,
+     "champion": { "id": 86, "name": "蓋倫", "tier": null, "winRate": null, "rank": null, "best": false, "fits": false },
+     "swap": null
+    },
+    {
+     "key": "p5",
+     "name": "週三不加班",
+     "hidden": false,
+     "me": false,
+     "championId": 888,
+     "party": null,
+     "partySure": false,
+     "ratingState": "loading",
+     "rating": null,
+     "record": {
+      "games": 188,
+      "recent": [0, 1, 0, 1, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 1, 0, 1, 1],
+      "winRate": 0.626,
+      "championGames": 33,
+      "championWinRate": 0.61
+     },
+     "champion": { "id": 888, "name": "睿娜妲．格萊斯克", "tier": "T1", "winRate": 0.5091, "rank": 53, "best": false, "fits": false },
+     "swap": null
+    }
+   ]
+  }
+ ],
+ "cards": [
+  { "id": 222, "name": "吉茵珂絲", "tier": "T3", "winRate": 0.468, "rank": 147, "best": false, "fits": false },
+  { "id": 157, "name": "犽宿", "tier": "T0", "winRate": 0.5934, "rank": 1, "best": true, "fits": false },
+  { "id": 69, "name": "卡莎碧雅", "tier": "T3", "winRate": 0.4556, "rank": 160, "best": false, "fits": false }
+ ],
+ "bench": [],
+ "lacks": [],
+ "build": null,
+ "augments": null,
+ "trust": "trial",
+ "gameVersion": "16.24"
+}

@@ -1,0 +1,144 @@
+/* 對局：主畫面。窄的是擺在遊戲旁邊的小視窗，寬的時候左邊放手上這位、右邊放海克斯與兩隊。
+   隱藏分橫的那條線是平均。 */
+
+/* T0～T4 的金屬色，和選角浮窗同一組。淺色主題的紙面太亮，換成深一階的 */
+:root { --m0: linear-gradient(#E8674B, #B8291E 55%, #7E120D); --m1: linear-gradient(#DDA036, #A8691A 55%, #6E4310); --m2: linear-gradient(#B9AB72, #857748 55%, #5A502E); --m3: linear-gradient(#8E9BA8, #64717E 55%, #414C57); --m4: linear-gradient(#8B8F94, #66696D 55%, #45474A);
+  --c0: #B8291E; --c1: #97600F; --c2: #756838; --c3: #5F6C79; --c4: #66696D; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --m0: linear-gradient(#FFD9C2, #F25A43 48%, #A81E17); --m1: linear-gradient(#FFF4D0, #F0B548 48%, #A8691A); --m2: linear-gradient(#FFFDF0, #E3D6A6 48%, #9A8A5C); --m3: linear-gradient(#FFFFFF, #B4C0CA 48%, #6C7A87); --m4: linear-gradient(#B9BCBF, #84888C 48%, #55595D);
+  --c0: #F4705B; --c1: #F0B548; --c2: #DCCF9F; --c3: #B4C0CA; --c4: #8D9195; } }
+:root[data-theme="dark"], .deal-card { --m0: linear-gradient(#FFD9C2, #F25A43 48%, #A81E17); --m1: linear-gradient(#FFF4D0, #F0B548 48%, #A8691A); --m2: linear-gradient(#FFFDF0, #E3D6A6 48%, #9A8A5C); --m3: linear-gradient(#FFFFFF, #B4C0CA 48%, #6C7A87); --m4: linear-gradient(#B9BCBF, #84888C 48%, #55595D);
+  --c0: #F4705B; --c1: #F0B548; --c2: #DCCF9F; --c3: #B4C0CA; --c4: #8D9195; }
+.m0 { --m: var(--m0); --c: var(--c0); } .m1 { --m: var(--m1); --c: var(--c1); } .m2 { --m: var(--m2); --c: var(--c2); } .m3 { --m: var(--m3); --c: var(--c3); } .m4 { --m: var(--m4); --c: var(--c4); }
+.metal { font: 900 46px/1.05 var(--font-title); letter-spacing: -.01em; background: var(--m); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.rate { font-size: 24px; line-height: 1.2; font-weight: 600; color: var(--ink); } .rate small { font-size: .62em; margin-left: 1px; color: inherit; opacity: .7; }
+
+/* 版面：標題、左右兩欄、貼在最底下的那一列。在打的時候標題只留給讀螢幕用，不佔位子 */
+.live { max-width: 1280px; display: grid; grid-template: auto auto 1fr auto / 360px minmax(0, 1fr); column-gap: 36px; min-height: 100%; padding-bottom: 0; }
+.live-head { grid-area: 1 / 1 / auto / -1; margin-bottom: var(--s5); } .live.busy .live-head { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.live-main, .live-side { grid-area: 2 / 1 / span 2; display: flex; flex-direction: column; gap: var(--s5); min-width: 0; padding-bottom: var(--s5); } .live-side { grid-column: 2; }
+/* 右邊沒東西就整列都給左邊；挑卡片的時候卡片排滿一列，隊友放下面 */
+.live-side:not(:has(> :not([hidden]))) { display: none; } .live:not(:has(> .live-side > :not([hidden]))) .live-main { grid-column: 1 / -1; }
+.live:has(.picking:not([hidden])) .live-main { grid-area: 2 / 1 / auto / -1; } .live:has(.picking:not([hidden])) .live-side { grid-area: 3 / 1 / auto / -1; }
+.live section > header { display: flex; align-items: baseline; gap: var(--s3); min-height: 28px; } .live section > header h2 { font-size: var(--t-m); white-space: nowrap; }
+.live h2 a { transition: opacity var(--d1); } .live h2 a:hover { opacity: .65; }
+.live [hidden] { display: none; }
+
+/* 手上這位 */
+.art { position: absolute; inset: 0; z-index: -1; background: 50% 20% / cover no-repeat; }
+.lead { position: relative; isolation: isolate; display: flex; align-items: last baseline; justify-content: space-between; gap: var(--s3); height: 216px; margin: calc(var(--s5) * -1) 0 0 calc(var(--s6) * -1); padding-left: var(--s6); }
+.lead .art { opacity: var(--splash-opacity); mask: linear-gradient(#000 38%, transparent 96%), linear-gradient(90deg, #000 64%, transparent); mask-composite: intersect; }
+/* --n 是名字幾個字：長名字自己縮到放得下，不用省略號 */
+.lead-name { container-type: inline-size; flex: 1; min-width: 0; } .lead-name strong { font: 700 38px/1.15 var(--font-title); font-size: min(var(--big, 38px), 100cqi / var(--n) / 1.05); letter-spacing: .04em; white-space: nowrap; }
+.lead-rate { display: flex; align-items: baseline; gap: var(--s3); flex: none; }
+
+/* 開局的兩三張卡 */
+.deal { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+.deal-card { container-type: inline-size; position: relative; isolation: isolate; overflow: hidden; display: grid; align-content: end; justify-items: center; height: min(400px, 40vh); padding: 0 var(--s2) var(--s4); border-radius: 10px; color: #F2F5F8; text-align: center; transition: transform var(--d2) var(--ease); }
+.deal-card:hover { transform: translateY(-3px); }
+.deal-card .art { bottom: 12%; background-position: 50% 0; mask: linear-gradient(#000 36%, transparent 92%); } .deal-card { background: #0D1117; }
+.deal-card strong { font: 600 18px/1.35 var(--font-title); font-size: min(clamp(18px, 8cqi, 24px), 100cqi / var(--n)); white-space: nowrap; } .deal-card .metal { font-size: clamp(46px, 18cqi, 58px); } .deal-card .rate { color: inherit; margin-top: 2px; font-size: clamp(22px, 8cqi, 26px); }
+.deal-card:not(:has(.art))::before { content: "？"; position: absolute; inset: 0 0 24%; display: grid; place-items: center; font: 700 72px/1 var(--font-title); color: #38434F; }
+.deal-card.best::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px #EFC56F; pointer-events: none; }
+.deal:has(.best) .deal-card:not(.best) .art { opacity: .72; }
+
+.deal-card .fits { position: absolute; top: 0; left: 50%; translate: -50%; padding: 5px 14px 6px; border-radius: 0 0 8px 8px; background: linear-gradient(#F6D68C, #D9A441); color: #2A1C05; font: 600 15px/1.2 var(--font-body); white-space: nowrap; }
+/* 隊友缺什麼：選角時寫在卡片上面、候補席標題的右邊 */
+.lacks { display: flex; align-items: baseline; gap: var(--s2); color: var(--ink-3); } .lacks[hidden] { display: none; } .lacks b { font-weight: 600; color: var(--ink); } .lineup .lacks { margin-left: auto; } .picking .lacks { margin: var(--s2) 0 var(--s4); }
+
+/* 候補席：越右邊勝率越高，比手上弱的變暗 */
+.seats { position: relative; display: flex; justify-content: center; margin-top: var(--s1); }
+.seat { position: relative; display: grid; justify-items: center; gap: 3px; flex: 0 1 62px; min-width: 0; padding: 4px 0; border-radius: var(--r); }
+.seat-tier { font: 900 14px/17px var(--font-title); color: var(--c, var(--ink-3)); min-height: 17px; }
+.seat-face { width: min(44px, calc(100% - 4px)); aspect-ratio: 1; border-radius: 50%; overflow: hidden; transition: transform var(--d2) var(--ease), opacity var(--d2); } .seat-face img { width: 100%; height: 100%; scale: 1.1; } .seat-face .missing { width: 100%; height: 100%; }
+.seat.low .seat-face { opacity: .4; } .seat:hover .seat-face { transform: scale(1.08); opacity: 1; }
+.seat-rate { font-size: var(--t-xs); color: var(--ink-2); } .seat.low .seat-rate { color: var(--ink-3); }
+.seat.held .seat-face { box-shadow: 0 0 0 3px var(--ground), 0 0 0 4.5px var(--line); } .seat.held .seat-rate { color: var(--ink); }
+.seat.best .seat-rate { color: var(--ink); font-weight: 600; } .seat.best:not(.held) .seat-face { box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px #D9A441; }
+
+/* 帶什麼、先點什麼、怎麼出裝 */
+.kit { display: grid; gap: var(--s3); justify-items: start; }
+.kit-quick { display: flex; align-items: center; gap: var(--s5); flex-wrap: wrap; }
+/* 對面的傷害：平均的時候灰灰的，偏一種時那一邊亮起來 */
+.foes { display: flex; align-items: baseline; gap: 6px; margin-left: auto; font-size: var(--t-m); line-height: 1; color: var(--ink-3); } .foes[hidden] { display: none; } .foes span { margin-right: 4px; } .foes img, .foes i { align-self: center; }
+.foes b { font-weight: 400; } .foes.ad b:first-of-type, .foes.ap b:last-of-type { color: var(--ink); font-weight: 600; } .foes img { width: 18px; height: 18px; } .foes.ad img:last-child, .foes.ap img:first-of-type { opacity: .5; }
+.foes i { width: 72px; height: 4px; margin: 0 2px; border-radius: 2px; background: linear-gradient(90deg, #E08B45 calc(var(--p) - 1px), transparent 0 calc(var(--p) + 1px), #6F8FF0 0); }
+.kit-way .ico:has(.guard) { overflow: visible; } .kit-way .ico:has(.guard) > img { border-radius: var(--r); } .kit-way .guard { position: absolute; right: -7px; top: -7px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--ground); } .lane .kit-way .guard img, .lane.wide .kit-way .guard img, .lane.wide .kit-way .late .guard img { width: 14px; height: 14px; border-radius: 0; }
+.kit > header { width: 100%; } .kit > header .seg { align-self: center; } .kit-note { font-size: var(--t-s); color: var(--loss); }
+.lanes { display: grid; gap: var(--s1); width: 100%; }
+.lane { display: grid; grid-template-columns: 100px minmax(0, 1fr); align-items: center; min-height: 36px; } .lane.wide { min-height: 52px; }
+.lane label { display: flex; align-items: baseline; gap: 10px; color: var(--ink-3); cursor: pointer; transition: color var(--d1); } .lane label:hover, .lane.now label { color: var(--ink); }
+.lane input { position: absolute; opacity: 0; pointer-events: none; } .lane label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r); }
+.lane b { font-weight: 400; min-width: 2em; } .lane.now b { font-weight: 600; } .lane-rate small { font-size: .72em; margin-left: 1px; opacity: .7; } .lane.wide .lane-rate { font-size: 17px; } .lane:not(.wide) .kit-way { opacity: .55; transition: opacity var(--d2); } .lane:not(.wide):hover .kit-way { opacity: 1; }
+.lane .kit-way img { width: 28px; height: 28px; } .lane.wide .kit-way img { width: 38px; height: 38px; } .lane.wide .kit-way .late img { width: 26px; height: 26px; }
+.kit-way { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; } .kit-gap { width: 1px; height: 26px; margin: 0 5px 0 7px; background: var(--hair); } .kit-way .late + .late { margin-left: -2px; }
+.kit-way .got img { opacity: .4; transition: opacity var(--d2); } .kit-way .got:hover img { opacity: 1; } .kit-way .next { box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px #D9A441; }
+
+/* 海克斯 */
+.hexes > header .seg { margin-left: auto; margin-right: -9px; }
+.hex { display: grid; grid-template-columns: 36px minmax(0, 1fr) 50px minmax(70px, .8fr) 44px; align-items: center; column-gap: var(--s3); height: 44px; margin: 0 -8px; padding: 0 8px; border-radius: var(--r); transition: background var(--d1); } .hex:hover { background: var(--raise); }
+.hex-cols { display: grid; height: 20px; column-gap: var(--s3); font-size: var(--t-xs); color: var(--ink-3); text-align: right; } .hex-cols[hidden] { display: none; } .hex-cols > :first-child { grid-column: 4; }
+.by-way .hex, .hex-cols { grid-template-columns: 36px minmax(0, 1fr) 50px repeat(var(--n), 44px) minmax(70px, .8fr) 44px; } .by { color: var(--ink-3); } .by.on { color: var(--ink); }
+.hex > .tier { justify-self: end; } .hex-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .hex > .num { text-align: right; } .hex .dev::before { content: ""; position: absolute; left: calc(50% - .75px); top: 0; bottom: 0; width: 1.5px; background: var(--line); opacity: .8; }
+.hex.best { background: linear-gradient(90deg, rgb(217 164 65 / .2), rgb(217 164 65 / .05) 70%); box-shadow: inset 2px 0 #D9A441; } .hex.best .hex-name { font-weight: 600; } .hex:hover .pt b { box-shadow: 0 0 0 2px var(--raise); }
+
+/* 每個人的隱藏分：頭像浮在平均線上下 */
+.crowd-field { position: relative; }
+.crowd-line { position: absolute; left: 0; right: 0; top: 74px; height: 1.5px; background: var(--line); opacity: .8; } .crowd.flat .crowd-line { display: none; }
+.crowd-row { display: flex; justify-content: center; }
+.who-is { position: relative; flex: 1 1 0; min-width: 0; max-width: 104px; height: 168px; cursor: pointer; }
+.live [aria-disabled="true"] { cursor: default; } .who-is:not([aria-disabled="true"]):hover .who-face { transform: scale(1.08); }
+.who-float { position: absolute; z-index: 1; left: 0; right: 0; top: 54px; display: grid; justify-items: center; gap: 4px; transform: translateY(calc(var(--y, 0) * -36px)); transition: transform var(--d3) var(--ease); }
+.who-face { width: 40px; height: 40px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 3px var(--ground); transition: transform var(--d2) var(--ease); } .who-face img { width: 100%; height: 100%; scale: 1.1; } .who-face .missing { width: 100%; height: 100%; }
+.who-is.me .who-face { box-shadow: 0 0 0 3px var(--ground), 0 0 0 4.5px var(--line); }
+/* 隊友換成誰會更搭：滑鼠或鍵盤移到他身上才出現 */
+.swap { opacity: 0; scale: .5; transition: opacity var(--d1), scale var(--d1) var(--ease); } :is(.who-is, .duel-row, .seat):is(:hover, :focus-visible) .swap { opacity: 1; scale: 1; }
+.swap { position: absolute; z-index: 1; width: 24px; height: 24px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 2px var(--ground), 0 0 0 3.5px #D9A441; } .swap img { width: 100%; height: 100%; scale: 1.1; }
+.who-float .swap { left: calc(50% + 11px); top: 18px; } .seat .swap { left: calc(50% + 7px); top: 46px; } .duel-who { position: relative; } .duel-who .swap { right: -3px; bottom: -4px; width: 20px; height: 20px; }
+.who-float .seat-tier { position: absolute; bottom: calc(100% + 1px); left: 50%; translate: -50%; min-height: 0; padding: 0 3px; border-radius: 3px; background: var(--ground); } .who-float .seat-tier:empty { display: none; }
+.who-float .num { font-size: 14px; line-height: 1.2; background: var(--ground); padding: 0 3px; border-radius: 3px; } .who-is.none .num { font: 400 var(--t-xs)/1.4 var(--font-body); color: var(--ink-3); white-space: nowrap; padding: 0; }
+.who-name { position: absolute; left: 2px; right: 2px; bottom: 2px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
+.who-error { position: absolute; left: calc(50% - 7px); width: 14px; top: 74px; height: calc(var(--e, 0) * 72px); margin-top: calc(var(--e, 0) * -36px); transform: translateY(calc(var(--y, 0) * -36px)); background: var(--ink); opacity: .1; border-radius: 7px; transition: transform var(--d3) var(--ease); }
+.crowd-gap { width: 1px; margin: 10px 6px 10px; background: var(--hair); } .crowd.both .who-is { height: 126px; } .crowd.both .who-name { display: none; } .crowd.both .who-face { width: min(34px, calc(100% - 2px)); height: auto; aspect-ratio: 1; } .crowd.both .who-float { top: 57px; } .crowd.both .who-float .num { font-size: 12px; }
+
+/* 十個人的表：寬度不夠時先收掉最近輸贏那一欄 */
+.duel-box { container-type: inline-size; } .duel-box .duel-row { grid-template-columns: 8px 38px 176px minmax(90px, 1fr) 52px 126px; } .duel-box .no-line .duel-row { grid-template-columns: 8px 38px minmax(0, 1fr) 52px 126px; } .duel-score .none { color: var(--ink-3); font-weight: 400; }
+@container (max-width: 560px) { .duel-row .strip { display: none; } .duel-box .duel-row { grid-template-columns: 8px 38px 176px minmax(90px, 1fr) 52px; } .duel-box .no-line .duel-row { grid-template-columns: 8px 38px minmax(0, 1fr) 52px; } }
+.duel-box .duel { margin-top: var(--s2); } .live .duel-team > header { align-items: center; } .live .trial { margin-left: 0; }
+
+/* 沒在打的時候 */
+.rest-now { display: flex; align-items: baseline; gap: var(--s3); font-size: 24px; } .rest-now b { font-size: 60px; line-height: 1.15; font-weight: 600; letter-spacing: -.01em; } .rest-now .up { color: var(--gain); } .rest-now .down { color: var(--loss); }
+.rest .say { visibility: hidden; } .rest .score-line:is(:hover, :focus-within) .say { visibility: visible; } .rest .middle-tag { display: none; }   /* 指著走勢才說是哪一場 */
+.tops .seats { justify-content: flex-start; } .tops .seat { flex: 1 1 0; max-width: 96px; } .tops .seat-face { width: min(48px, calc(100% - 4px)); }
+.live-foot { grid-area: 4 / 1 / auto / -1; position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; height: 44px; margin: 0 calc(var(--s6) * -1); padding: 0 var(--s6); background: var(--ground); border-top: 1px solid var(--hair); font-size: var(--t-xs); color: var(--ink-3); } .live-foot label { display: flex; align-items: center; gap: var(--s2); color: var(--ink-2); cursor: pointer; }
+
+.tab { font-size: var(--t-s); color: var(--ink-3); height: 26px; white-space: nowrap; transition: color var(--d1); } .tab:hover, body[data-page="/settings"] .tab.at-settings { color: var(--ink); }
+.small-only { display: none; }
+
+/* 小視窗：標題列就是選單 */
+@media (max-width: 899px) {
+  .small-only { display: revert; } .wide-only { display: none !important; }
+  .titlebar .brand { margin: 0; font-size: 17px; letter-spacing: .14em; } .titlebar .seg { display: none; }
+  .outlet { scrollbar-gutter: auto; } body[data-page="/live"] .outlet { scrollbar-width: none; }
+}
+/* 兩欄的時候左邊只有這一位：圖拉高、出裝放大，兩邊才一樣重 */
+@media (min-width: 1200px) {
+  .lead { height: clamp(216px, 42vh, 420px); } .lead-name { --big: 44px; } .lead .metal { font-size: 56px; } .lead .rate { font-size: 28px; }
+  .kit { gap: var(--s4); } .kit-quick img { width: 36px; height: 36px; }
+}
+/* 內容一欄到底 */
+@media (max-width: 1199px) {
+  .live { display: flex; flex-direction: column; gap: 0; max-width: 620px; padding: 0 var(--s4); } .live-main, .live-side { gap: 18px; padding-bottom: 18px; } .live-main { flex: none; }
+  .live-head { padding-top: var(--s5); margin-bottom: var(--s4); } .live h1 { font-size: 28px; }
+  .lead { height: 188px; margin: 0 calc(var(--s4) * -1); padding: 0 var(--s4); } .lead .art { mask: linear-gradient(#000 38%, transparent 96%); } .lead-name { --big: 34px; }
+  .deal { margin-top: var(--s4); } .deal-card { height: min(400px, 56vh); }
+  .hex { height: 38px; } .by-way .hex, .hex-cols { grid-template-columns: 36px minmax(0, 1fr) 36px repeat(var(--n), 40px) 44px; column-gap: var(--s2); } .by-way .dev { display: none; } .hexes > header .seg label { padding: 3px 8px; }
+  .tops .seat:nth-child(n+8) { display: none; }
+  .live-foot { margin: auto calc(var(--s4) * -1) 0; padding: 0 var(--s4); flex: none; }
+}
+@media (max-width: 419px) { .hex { grid-template-columns: 36px minmax(0, 1fr) 50px 48px 44px; column-gap: var(--s2); }
+  .by-way .hex, .hex-cols { grid-template-columns: 36px minmax(0, 1fr) 36px repeat(var(--few), 40px) 44px; } .by-way .more { display: none; }
+  .lane { grid-template-columns: 96px minmax(0, 1fr); } .lane .kit-way { gap: 5px; } .lane.wide .kit-way img { width: 32px; height: 32px; } .lane.wide .kit-way .late img { width: 22px; height: 22px; } .lane .kit-way img { width: 26px; height: 26px; } }
+
+/* 沒有隱藏分的版面：出裝和海克斯在右邊，左邊放選角的東西；開打後左邊只剩英雄，圖就拉高。沒在打時英雄排成好幾排 */
+.plain .tops .seats { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); row-gap: var(--s3); }
+@media (min-width: 1200px) { .plain:not(:has(#mates:not([hidden]))) .lead { height: clamp(360px, 100vh - 180px, 620px); } .plain .tops .seats { grid-template-columns: repeat(14, minmax(0, 1fr)); row-gap: var(--s5); } }

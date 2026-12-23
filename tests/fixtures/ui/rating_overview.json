@@ -1,0 +1,814 @@
+{
+ "me": {
+  "player": {
+   "key": "p1",
+   "name": "霜降時分",
+   "tag": "TW2",
+   "me": true,
+   "rating": {
+    "score": 1612,
+    "error": 58,
+    "percentile": 0.69,
+    "coverage": "high"
+   },
+   "record": {
+    "games": 212,
+    "recent": [
+     1,
+     1,
+     0,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     0,
+     1,
+     1,
+     0,
+     0,
+     0,
+     1
+    ],
+    "winRate": 0.57,
+    "championGames": 14,
+    "championWinRate": 0.57
+   },
+   "ratingState": "ready",
+   "seen": 6,
+   "lastSeen": 1797758169996
+  },
+  "history": [
+   {
+    "at": 1796019369996,
+    "score": 1575,
+    "error": 111.1,
+    "win": true,
+    "championId": 103
+   },
+   {
+    "at": 1796051769996,
+    "score": 1577,
+    "error": 110.2,
+    "win": true,
+    "championId": 236
+   },
+   {
+    "at": 1796084169996,
+    "score": 1572,
+    "error": 109.30000000000001,
+    "win": true,
+    "championId": 22
+   },
+   {
+    "at": 1796116569996,
+    "score": 1564,
+    "error": 108.4,
+    "win": true,
+    "championId": 81
+   },
+   {
+    "at": 1796148969996,
+    "score": 1570,
+    "error": 107.5,
+    "win": true,
+    "championId": 22
+   },
+   {
+    "at": 1796181369996,
+    "score": 1569,
+    "error": 106.6,
+    "win": true,
+    "championId": 157
+   },
+   {
+    "at": 1796213769996,
+    "score": 1557,
+    "error": 105.7,
+    "win": true,
+    "championId": 17
+   },
+   {
+    "at": 1796246169996,
+    "score": 1568,
+    "error": 104.80000000000001,
+    "win": true,
+    "championId": 17
+   },
+   {
+    "at": 1796278569996,
+    "score": 1580,
+    "error": 103.9,
+    "win": true,
+    "championId": 22
+   },
+   {
+    "at": 1796310969996,
+    "score": 1576,
+    "error": 103.0,
+    "win": false,
+    "championId": 103
+   },
+   {
+    "at": 1796343369996,
+    "score": 1586,
+    "error": 102.1,
+    "win": false,
+    "championId": 21
+   },
+   {
+    "at": 1796375769996,
+    "score": 1610,
+    "error": 101.2,
+    "win": false,
+    "championId": 236
+   },
+   {
+    "at": 1796408169996,
+    "score": 1612,
+    "error": 100.30000000000001,
+    "win": false,
+    "championId": 21
+   },
+   {
+    "at": 1796440569996,
+    "score": 1608,
+    "error": 99.4,
+    "win": true,
+    "championId": 54
+   },
+   {
+    "at": 1796472969996,
+    "score": 1615,
+    "error": 98.5,
+    "win": true,
+    "championId": 17
+   },
+   {
+    "at": 1796505369996,
+    "score": 1602,
+    "error": 97.6,
+    "win": true,
+    "championId": 103
+   },
+   {
+    "at": 1796537769996,
+    "score": 1592,
+    "error": 96.7,
+    "win": true,
+    "championId": 22
+   },
+   {
+    "at": 1796570169996,
+    "score": 1587,
+    "error": 95.80000000000001,
+    "win": true,
+    "championId": 81
+   },
+   {
+    "at": 1796602569996,
+    "score": 1580,
+    "error": 94.9,
+    "win": true,
+    "championId": 157
+   },
+   {
+    "at": 1796634969996,
+    "score": 1566,
+    "error": 94.0,
+    "win": false,
+    "championId": 99
+   },
+   {
+    "at": 1796667369996,
+    "score": 1561,
+    "error": 93.1,
+    "win": true,
+    "championId": 81
+   },
+   {
+    "at": 1796699769996,
+    "score": 1581,
+    "error": 92.2,
+    "win": true,
+    "championId": 81
+   },
+   {
+    "at": 1796732169996,
+    "score": 1581,
+    "error": 91.30000000000001,
+    "win": true,
+    "championId": 54
+   },
+   {
+    "at": 1796764569996,
+    "score": 1595,
+    "error": 90.4,
+    "win": true,
+    "championId": 157
+   },
+   {
+    "at": 1796796969996,
+    "score": 1590,
+    "error": 89.5,
+    "win": true,
+    "championId": 54
+   },
+   {
+    "at": 1796829369996,
+    "score": 1581,
+    "error": 88.6,
+    "win": true,
+    "championId": 64
+   },
+   {
+    "at": 1796861769996,
+    "score": 1560,
+    "error": 87.7,
+    "win": true,
+    "championId": 99
+   },
+   {
+    "at": 1796894169996,
+    "score": 1550,
+    "error": 86.8,
+    "win": true,
+    "championId": 22
+   },
+   {
+    "at": 1796926569996,
+    "score": 1543,
+    "error": 85.9,
+    "win": true,
+    "championId": 157
+   },
+   {
+    "at": 1796958969996,
+    "score": 1551,
+    "error": 85.0,
+    "win": true,
+    "championId": 99
+   },
+   {
+    "at": 1796991369996,
+    "score": 1545,
+    "error": 84.1,
+    "win": false,
+    "championId": 81
+   },
+   {
+    "at": 1797023769996,
+    "score": 1577,
+    "error": 83.2,
+    "win": true,
+    "championId": 64
+   },
+   {
+    "at": 1797056169996,
+    "score": 1583,
+    "error": 82.3,
+    "win": true,
+    "championId": 17
+   },
+   {
+    "at": 1797088569996,
+    "score": 1608,
+    "error": 81.4,
+    "win": false,
+    "championId": 103
+   },
+   {
+    "at": 1797120969996,
+    "score": 1620,
+    "error": 80.5,
+    "win": true,
+    "championId": 22
+   },
+   {
+    "at": 1797153369996,
+    "score": 1633,
+    "error": 79.6,
+    "win": false,
+    "championId": 17
+   },
+   {
+    "at": 1797185769996,
+    "score": 1652,
+    "error": 78.7,
+    "win": true,
+    "championId": 21
+   },
+   {
+    "at": 1797218169996,
+    "score": 1657,
+    "error": 77.8,
+    "win": true,
+    "championId": 54
+   },
+   {
+    "at": 1797250569996,
+    "score": 1652,
+    "error": 76.9,
+    "win": true,
+    "championId": 22
+   },
+   {
+    "at": 1797282969996,
+    "score": 1651,
+    "error": 76.0,
+    "win": true,
+    "championId": 54
+   },
+   {
+    "at": 1797315369996,
+    "score": 1641,
+    "error": 75.1,
+    "win": false,
+    "championId": 17
+   },
+   {
+    "at": 1797347769996,
+    "score": 1627,
+    "error": 74.2,
+    "win": true,
+    "championId": 17
+   },
+   {
+    "at": 1797380169996,
+    "score": 1636,
+    "error": 73.3,
+    "win": false,
+    "championId": 64
+   },
+   {
+    "at": 1797412569996,
+    "score": 1657,
+    "error": 72.4,
+    "win": true,
+    "championId": 157
+   },
+   {
+    "at": 1797444969996,
+    "score": 1662,
+    "error": 71.5,
+    "win": false,
+    "championId": 103
+   },
+   {
+    "at": 1797477369996,
+    "score": 1681,
+    "error": 70.6,
+    "win": false,
+    "championId": 22
+   },
+   {
+    "at": 1797509769996,
+    "score": 1671,
+    "error": 69.7,
+    "win": false,
+    "championId": 157
+   },
+   {
+    "at": 1797542169996,
+    "score": 1662,
+    "error": 68.8,
+    "win": true,
+    "championId": 54
+   },
+   {
+    "at": 1797574569996,
+    "score": 1646,
+    "error": 67.9,
+    "win": false,
+    "championId": 54
+   },
+   {
+    "at": 1797606969996,
+    "score": 1643,
+    "error": 67.0,
+    "win": false,
+    "championId": 103
+   },
+   {
+    "at": 1797639369996,
+    "score": 1647,
+    "error": 66.1,
+    "win": true,
+    "championId": 17
+   },
+   {
+    "at": 1797671769996,
+    "score": 1652,
+    "error": 65.2,
+    "win": false,
+    "championId": 103
+   },
+   {
+    "at": 1797704169996,
+    "score": 1655,
+    "error": 64.3,
+    "win": true,
+    "championId": 157
+   },
+   {
+    "at": 1797736569996,
+    "score": 1660,
+    "error": 63.4,
+    "win": true,
+    "championId": 64
+   },
+   {
+    "at": 1797768969996,
+    "score": 1668,
+    "error": 62.5,
+    "win": false,
+    "championId": 103
+   },
+   {
+    "at": 1797801369996,
+    "score": 1650,
+    "error": 61.6,
+    "win": true,
+    "championId": 157
+   },
+   {
+    "at": 1797833769996,
+    "score": 1645,
+    "error": 60.7,
+    "win": false,
+    "championId": 64
+   },
+   {
+    "at": 1797866169996,
+    "score": 1629,
+    "error": 59.8,
+    "win": true,
+    "championId": 17
+   },
+   {
+    "at": 1797898569996,
+    "score": 1612,
+    "error": 58.9,
+    "win": false,
+    "championId": 54
+   },
+   {
+    "at": 1797930969996,
+    "score": 1612,
+    "error": 58.0,
+    "win": false,
+    "championId": 81
+   }
+  ]
+ },
+ "recent": [
+  {
+   "key": "p8",
+   "name": "河堤慢跑",
+   "tag": "TW2",
+   "me": false,
+   "rating": {
+    "score": 1822,
+    "error": 81,
+    "percentile": 0.99,
+    "coverage": "mid"
+   },
+   "record": {
+    "games": 167,
+    "recent": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     0,
+     1,
+     1,
+     1,
+     1
+    ],
+    "winRate": 0.701,
+    "championGames": 41,
+    "championWinRate": 0.63
+   },
+   "ratingState": "ready",
+   "seen": 4,
+   "lastSeen": 1797930969996
+  },
+  {
+   "key": "p3",
+   "name": "夜市老闆",
+   "tag": "TW2",
+   "me": false,
+   "rating": {
+    "score": 1438,
+    "error": 95,
+    "percentile": 0.4,
+    "coverage": "mid"
+   },
+   "record": {
+    "games": 61,
+    "recent": [
+     1,
+     1,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     1,
+     0,
+     1,
+     1,
+     0,
+     1,
+     0,
+     1,
+     0,
+     0,
+     0
+    ],
+    "winRate": 0.461,
+    "championGames": 2,
+    "championWinRate": 0.5
+   },
+   "ratingState": "ready",
+   "seen": 1,
+   "lastSeen": 1797844569996
+  },
+  {
+   "key": "p5",
+   "name": "週三不加班",
+   "tag": "TW2",
+   "me": false,
+   "rating": {
+    "score": 1701,
+    "error": 64,
+    "percentile": 0.83,
+    "coverage": "high"
+   },
+   "record": {
+    "games": 188,
+    "recent": [
+     0,
+     1,
+     0,
+     1,
+     1,
+     1,
+     0,
+     0,
+     1,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     1,
+     1,
+     0,
+     1,
+     1
+    ],
+    "winRate": 0.626,
+    "championGames": 33,
+    "championWinRate": 0.61
+   },
+   "ratingState": "ready",
+   "seen": 9,
+   "lastSeen": 1797844569996
+  },
+  {
+   "key": "p10",
+   "name": "雨天備案",
+   "tag": "TW2",
+   "me": false,
+   "rating": {
+    "score": 1455,
+    "error": 69,
+    "percentile": 0.42,
+    "coverage": "mid"
+   },
+   "record": {
+    "games": 155,
+    "recent": [
+     1,
+     1,
+     0,
+     0,
+     1,
+     0,
+     1,
+     1,
+     1,
+     1,
+     0,
+     1,
+     1,
+     0,
+     0,
+     1,
+     0,
+     1,
+     0,
+     0
+    ],
+    "winRate": 0.472,
+    "championGames": 11,
+    "championWinRate": 0.45
+   },
+   "ratingState": "ready",
+   "seen": 7,
+   "lastSeen": 1797844569996
+  },
+  {
+   "key": "p9",
+   "name": "新手上路中",
+   "tag": "TW2",
+   "me": false,
+   "rating": null,
+   "record": {
+    "games": 8,
+    "recent": [
+     0,
+     1,
+     0,
+     0,
+     1,
+     0,
+     1,
+     0
+    ],
+    "winRate": 0.375,
+    "championGames": 1,
+    "championWinRate": 0
+   },
+   "ratingState": "few",
+   "seen": 2,
+   "lastSeen": 1797412569996
+  },
+  {
+   "key": "p7",
+   "name": "便當加滷蛋",
+   "tag": "TW2",
+   "me": false,
+   "rating": {
+    "score": 1533,
+    "error": 102,
+    "percentile": 0.56,
+    "coverage": "low"
+   },
+   "record": {
+    "games": 49,
+    "recent": [
+     1,
+     1,
+     1,
+     1,
+     0,
+     1,
+     1,
+     1,
+     1,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0
+    ],
+    "winRate": 0.521,
+    "championGames": 3,
+    "championWinRate": 0.67
+   },
+   "ratingState": "ready",
+   "seen": 1,
+   "lastSeen": 1797239769996
+  },
+  {
+   "key": "p6",
+   "name": "晚安瑪卡巴卡",
+   "tag": "TW2",
+   "me": false,
+   "rating": {
+    "score": 1490,
+    "error": 88,
+    "percentile": 0.48,
+    "coverage": "mid"
+   },
+   "record": {
+    "games": 74,
+    "recent": [
+     1,
+     1,
+     1,
+     0,
+     1,
+     1,
+     1,
+     0,
+     1,
+     1,
+     0,
+     0,
+     0,
+     0,
+     1,
+     1,
+     1,
+     0,
+     0,
+     1
+    ],
+    "winRate": 0.494,
+    "championGames": 9,
+    "championWinRate": 0.44
+   },
+   "ratingState": "ready",
+   "seen": 6,
+   "lastSeen": 1797153369996
+  },
+  {
+   "key": "p2",
+   "name": "半糖去冰",
+   "tag": "TW2",
+   "me": false,
+   "rating": {
+    "score": 1574,
+    "error": 72,
+    "percentile": 0.62,
+    "coverage": "mid"
+   },
+   "record": {
+    "games": 143,
+    "recent": [
+     0,
+     1,
+     0,
+     1,
+     1,
+     1,
+     1,
+     0,
+     1,
+     0,
+     0,
+     1,
+     0,
+     1,
+     1,
+     1,
+     0,
+     1,
+     1,
+     0
+    ],
+    "winRate": 0.546,
+    "championGames": 6,
+    "championWinRate": 0.5
+   },
+   "ratingState": "ready",
+   "seen": 7,
+   "lastSeen": 1797066969996
+  }
+ ],
+ "check": {
+  "status": "few",
+  "pairs": 18,
+  "days": 6,
+  "correlation": null,
+  "strongerWins": null
+ },
+ "stored": {
+  "players": 5210,
+  "matches": 3188
+ },
+ "fill": {
+  "enabled": false,
+  "running": false,
+  "today": 0
+ }
+}

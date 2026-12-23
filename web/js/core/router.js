@@ -1,0 +1,97 @@
+// 網址形式：#/champions/157。上一頁的去處依「從哪裡來」決定：
+//   從搜尋點內容（英雄、海克斯、裝備）→ 返回時回到搜尋，打過的字還在
+//   從搜尋點功能（頁面、設定）→ 直接過去，返回到它平常的上一層
+import { transition } from './motion.js'
+
+const HOME = '/live'   // 打開程式第一個看到的，也是最上層
+const routes = []
+let outlet, current = null, token = 0, now = null   // now：現在這一頁是怎麼來的
+export const hooks = { onRoute: () => {}, reopenSearch: () => {} }
+
+export function route(pattern, meta, load) {
+  const keys = []
+  const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, k) => { keys.push(k); return '([^/]+)' }) + '$')
+  routes.push({ re, keys, meta, load })
+}
+const here = () => location.hash.replace(/^#/, '') || HOME
+const parse = () => {
+  const path = here()
+  for (const r of routes) {
+    const m = path.match(r.re)
+    if (m) return { path, route: r, params: Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])])) }
+  }
+  return { path: HOME, route: routes.find(r => r.re.test(HOME)), params: {} }
+}
+
+const scrolls = new Map()
+const keyOf = () => history.state?.key ?? 0
+let seq = Date.now()
+
+// focus：到了那一頁之後要直接看到哪一項（例如設定頁的某個開關）
+export function go(path, { shared = null, from = null, focus = null } = {}) {
+  if (path === here()) {
+    if (focus) { history.replaceState({ ...history.state, focus }, ''); current?.entered?.() }
+    return
+  }
+  scrolls.set(keyOf(), outlet.scrollTop)
+  history.pushState(now = { key: ++seq, from, focus, parent: here() }, '', '#' + path)
+  return show(shared, 0)
+}
+export function back() {
+  if (history.state?.parent) return history.back()
+  go(parse().route.meta.parent || HOME)
+}
+export const backLabel = () => {
+  const s = history.state
+  if (s?.from?.kind === 'search') return '返回搜尋'
+  const parent = s?.parent && [...routes].find(r => r.re.test(s.parent))
+  return parent ? `返回${parent.meta.title}` : `返回${routes.find(r => r.re.test(parse().route.meta.parent || HOME)).meta.title}`
+}
+
+async function show(shared, scrollTo) {
+  const mine = ++token
+  const target = parse()
+  const page = (await target.route.load()).default
+  let view
+  try { view = await page(target.params) } catch (e) { view = failure(e) }
+  if (mine !== token) return
+  await transition(() => {
+    current?.dispose?.()
+    current = view
+    outlet.replaceChildren(view.el)
+    outlet.scrollTop = scrollTo
+    document.title = `${view.title ?? target.route.meta.title} · 霜線`
+    hooks.onRoute(target)
+  }, shared)
+  view.entered?.()
+}
+function failure(e) {
+  const el = document.createElement('section')
+  el.className = 'page empty'
+  el.innerHTML = '<h1>資料沒有載入</h1><p></p><button class="btn">再試一次</button>'
+  el.querySelector('p').textContent = `${e.message}。請確認網路連線後再試。`
+  el.querySelector('button').onclick = () => show(null, 0)
+  return { el, title: '載入失敗' }
+}
+export const refresh = () => show(null, outlet.scrollTop)
+export function start(el) {
+  outlet = el
+  now = history.state
+  addEventListener('popstate', () => {
+    const left = now
+    now = history.state
+    if (left?.from?.kind === 'search' && keyOf() < left.key) hooks.reopenSearch(left.from.q)   // 返回鈕、滑鼠側鍵都會走到這裡；往前一頁不算
+    show(null, scrolls.get(keyOf()) ?? 0)
+  })
+  return show(null, 0)
+}
+// 站內連結共用：點下去時把頭像當成換頁的銜接點
+export function link(el, path, portrait) {
+  el.setAttribute('href', '#' + path)
+  el.addEventListener('click', e => {
+    if (e.ctrlKey || e.metaKey || e.button) return
+    e.preventDefault()
+    go(path, { shared: portrait || null })
+  })
+  return el
+}

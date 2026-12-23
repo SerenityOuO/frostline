@@ -1,0 +1,99 @@
+{
+ "phase": "ChampSelect",
+ "gameData": {
+  "gameId": 9900000500,
+  "gameName": "",
+  "isCustomGame": false,
+  "password": "",
+  "playerChampionSelections": [],
+  "queue": {
+   "id": 2400,
+   "mapId": 12,
+   "name": "隨機單中：大混戰",
+   "shortName": "隨機單中：大混戰",
+   "description": "隨機單中：大混戰",
+   "detailedDescription": "",
+   "type": "KIWI",
+   "gameMode": "KIWI",
+   "assetMutator": "",
+   "category": "PvP",
+   "gameTypeConfig": {
+    "id": 0,
+    "name": "",
+    "allowTrades": true,
+    "maxAllowableBans": 0,
+    "pickMode": "AllRandomPickStrategy",
+    "reroll": false,
+    "teamChampionPool": false,
+    "mainPickTimerDuration": 0,
+    "postPickTimerDuration": 0
+   },
+   "numPlayersPerTeam": 5,
+   "minimumParticipantListSize": 1,
+   "maximumParticipantListSize": 5,
+   "minLevel": 0,
+   "isRanked": false,
+   "areFreeChampionsAllowed": true,
+   "isTeamBuilderManaged": true,
+   "queueAvailability": "Available",
+   "queueRewards": {
+    "isChampionPointsEnabled": true,
+    "isIpEnabled": true,
+    "isXpEnabled": true,
+    "partySizeIpRewards": []
+   },
+   "spectatorEnabled": true,
+   "championsRequiredToPlay": 0,
+   "allowablePremadeSizes": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "showPositionSelector": false,
+   "lastToggledOffTime": 0,
+   "lastToggledOnTime": 0,
+   "removalFromGameAllowed": false,
+   "removalFromGameDelayMinutes": 0,
+   "isCustom": false,
+   "isBotHonoringAllowed": false,
+   "pickMode": "AllRandomPickStrategy"
+  },
+  "spectatorKey": "",
+  "spectatorsAllowed": true,
+  "teamOne": [],
+  "teamTwo": []
+ },
+ "gameClient": {
+  "observerServerIp": "",
+  "observerServerPort": 0,
+  "running": false,
+  "serverIp": "",
+  "serverPort": 0,
+  "visible": false
+ },
+ "map": {
+  "id": 12,
+  "name": "隨機地圖",
+  "mapStringId": "HA",
+  "gameMode": "KIWI",
+  "gameModeName": "隨機單中：大混戰",
+  "gameModeShortName": "大混戰",
+  "gameMutator": "mapskin_map12_bloom",
+  "isRGM": false,
+  "description": "",
+  "platformId": "",
+  "platformName": "",
+  "assets": {},
+  "categorizedContentBundles": {},
+  "properties": {},
+  "perPositionRequiredSummonerSpells": {},
+  "perPositionDisallowedSummonerSpells": {}
+ },
+ "gameDodge": {
+  "dodgeIds": [],
+  "phase": "None",
+  "state": "Invalid"
+ }
+}

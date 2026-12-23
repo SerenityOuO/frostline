@@ -1,0 +1,125 @@
+{
+ "_說明": "虛構名冊。mockSkill 是產生勝負時用的虛構實力；每人只有約 20 局、運氣成分很大，不能拿來驗證推估準不準。partyId 是本局一起排的答案。",
+ "players": [
+  {
+   "n": 1,
+   "puuid": "f057c0de-0001-4000-8000-000000000001",
+   "gameName": "霜線測試員",
+   "tagLine": "FAKE1",
+   "mockSkill": 1500,
+   "team": 100,
+   "championId": 157,
+   "partyId": 1,
+   "hidden": false,
+   "gamesInWorld": 28
+  },
+  {
+   "n": 2,
+   "puuid": "f057c0de-0001-4000-8000-000000000002",
+   "gameName": "雪球不長眼",
+   "tagLine": "FAKE2",
+   "mockSkill": 1620,
+   "team": 100,
+   "championId": 99,
+   "partyId": 1,
+   "hidden": false,
+   "gamesInWorld": 22
+  },
+  {
+   "n": 3,
+   "puuid": "f057c0de-0001-4000-8000-000000000003",
+   "gameName": "Frost Mock Playr",
+   "tagLine": "FAKE3",
+   "mockSkill": 1380,
+   "team": 100,
+   "championId": 54,
+   "partyId": 2,
+   "hidden": false,
+   "gamesInWorld": 23
+  },
+  {
+   "n": 4,
+   "puuid": "f057c0de-0001-4000-8000-000000000004",
+   "gameName": "假人安妮研究社",
+   "tagLine": "FAKE4",
+   "mockSkill": 1450,
+   "team": 100,
+   "championId": 1,
+   "partyId": 2,
+   "hidden": false,
+   "gamesInWorld": 20
+  },
+  {
+   "n": 5,
+   "puuid": "f057c0de-0001-4000-8000-000000000005",
+   "gameName": "不該出現的名字",
+   "tagLine": "HIDE5",
+   "mockSkill": 1550,
+   "team": 100,
+   "championId": 22,
+   "partyId": 3,
+   "hidden": true,
+   "gamesInWorld": 0
+  },
+  {
+   "n": 6,
+   "puuid": "f057c0de-0001-4000-8000-000000000006",
+   "gameName": "三連骰大師傅",
+   "tagLine": "FAKE6",
+   "mockSkill": 1750,
+   "team": 200,
+   "championId": 222,
+   "partyId": 4,
+   "hidden": false,
+   "gamesInWorld": 21
+  },
+  {
+   "n": 7,
+   "puuid": "f057c0de-0001-4000-8000-000000000007",
+   "gameName": "ゆきだるま試験",
+   "tagLine": "FAKE7",
+   "mockSkill": 1690,
+   "team": 200,
+   "championId": 412,
+   "partyId": 4,
+   "hidden": false,
+   "gamesInWorld": 20
+  },
+  {
+   "n": 8,
+   "puuid": "f057c0de-0001-4000-8000-000000000008",
+   "gameName": "a b",
+   "tagLine": "FAKE8",
+   "mockSkill": 1580,
+   "team": 200,
+   "championId": 17,
+   "partyId": 4,
+   "hidden": false,
+   "gamesInWorld": 20
+  },
+  {
+   "n": 9,
+   "puuid": "f057c0de-0001-4000-8000-000000000009",
+   "gameName": "橋上釣魚的虛構人",
+   "tagLine": "FAKE9",
+   "mockSkill": 1420,
+   "team": 200,
+   "championId": 103,
+   "partyId": 5,
+   "hidden": false,
+   "gamesInWorld": 21
+  },
+  {
+   "n": 10,
+   "puuid": "f057c0de-0001-4000-8000-000000000010",
+   "gameName": "剛裝好遊戲",
+   "tagLine": "FAK10",
+   "mockSkill": 1500,
+   "team": 200,
+   "championId": 86,
+   "partyId": 6,
+   "hidden": false,
+   "gamesInWorld": 0
+  }
+ ]
+}

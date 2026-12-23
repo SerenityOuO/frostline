@@ -1,0 +1,90 @@
+{
+ "players": [
+  {
+   "key": "p8",
+   "name": "河堤慢跑",
+   "tag": "TW2",
+   "me": false,
+   "rating": {
+    "score": 1822,
+    "error": 81,
+    "percentile": 0.99,
+    "coverage": "mid"
+   },
+   "record": {
+    "games": 167,
+    "recent": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     0,
+     1,
+     1,
+     1,
+     1
+    ],
+    "winRate": 0.701,
+    "championGames": 41,
+    "championWinRate": 0.63
+   },
+   "ratingState": "ready",
+   "seen": 4,
+   "lastSeen": 1797930969996
+  },
+  {
+   "key": "p3",
+   "name": "夜市老闆",
+   "tag": "TW2",
+   "me": false,
+   "rating": {
+    "score": 1438,
+    "error": 95,
+    "percentile": 0.4,
+    "coverage": "mid"
+   },
+   "record": {
+    "games": 61,
+    "recent": [
+     1,
+     1,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     1,
+     0,
+     1,
+     1,
+     0,
+     1,
+     0,
+     1,
+     0,
+     0,
+     0
+    ],
+    "winRate": 0.461,
+    "championGames": 2,
+    "championWinRate": 0.5
+   },
+   "ratingState": "ready",
+   "seen": 1,
+   "lastSeen": 1797844569996
+  }
+ ]
+}

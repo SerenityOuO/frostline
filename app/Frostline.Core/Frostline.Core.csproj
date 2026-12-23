@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 不含畫面的部分：資料、客戶端連線、隱藏分、畫面辨識、對局協調。不加任何第三方套件。 -->
+  <PropertyGroup>
+    <RootNamespace>Frostline</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Client\accept.bin" LogicalName="accept.bin" />
+  </ItemGroup>
+</Project>

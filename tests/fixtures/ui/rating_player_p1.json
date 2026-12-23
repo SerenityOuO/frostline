@@ -1,0 +1,727 @@
+{
+ "player": {
+  "key": "p1",
+  "name": "霜降時分",
+  "tag": "TW2",
+  "me": true,
+  "rating": {
+   "score": 1612,
+   "error": 58,
+   "percentile": 0.69,
+   "coverage": "high"
+  },
+  "record": {
+   "games": 212,
+   "recent": [
+    1,
+    1,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0,
+    1,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "winRate": 0.57,
+   "championGames": 14,
+   "championWinRate": 0.57
+  },
+  "ratingState": "ready",
+  "seen": 6,
+  "lastSeen": 1797758169996
+ },
+ "matches": [
+  {
+   "gameId": 9900000000,
+   "at": 1797930969996,
+   "duration": 1448,
+   "championId": 81,
+   "win": false,
+   "kills": 16,
+   "deaths": 6,
+   "assists": 29,
+   "augments": [
+    1205,
+    1045,
+    1134,
+    1022
+   ],
+   "score": 1612
+  },
+  {
+   "gameId": 9900000001,
+   "at": 1797898569996,
+   "duration": 1063,
+   "championId": 54,
+   "win": false,
+   "kills": 17,
+   "deaths": 2,
+   "assists": 18,
+   "augments": [
+    1045,
+    1022,
+    1110,
+    1091
+   ],
+   "score": 1612
+  },
+  {
+   "gameId": 9900000002,
+   "at": 1797866169996,
+   "duration": 1100,
+   "championId": 17,
+   "win": true,
+   "kills": 16,
+   "deaths": 8,
+   "assists": 40,
+   "augments": [
+    1045,
+    1022,
+    1091,
+    1205
+   ],
+   "score": 1629
+  },
+  {
+   "gameId": 9900000003,
+   "at": 1797833769996,
+   "duration": 985,
+   "championId": 64,
+   "win": false,
+   "kills": 14,
+   "deaths": 5,
+   "assists": 14,
+   "augments": [
+    1134,
+    1022,
+    1110,
+    1205
+   ],
+   "score": 1645
+  },
+  {
+   "gameId": 9900000004,
+   "at": 1797801369996,
+   "duration": 1374,
+   "championId": 157,
+   "win": true,
+   "kills": 20,
+   "deaths": 4,
+   "assists": 21,
+   "augments": [
+    1045,
+    1134,
+    1022,
+    1091
+   ],
+   "score": 1650
+  },
+  {
+   "gameId": 9900000005,
+   "at": 1797768969996,
+   "duration": 1247,
+   "championId": 103,
+   "win": false,
+   "kills": 12,
+   "deaths": 4,
+   "assists": 37,
+   "augments": [
+    1110,
+    1134,
+    1091,
+    1045
+   ],
+   "score": 1668
+  },
+  {
+   "gameId": 9900000006,
+   "at": 1797736569996,
+   "duration": 1272,
+   "championId": 64,
+   "win": true,
+   "kills": 14,
+   "deaths": 3,
+   "assists": 35,
+   "augments": [
+    1205,
+    1091,
+    1134,
+    1110
+   ],
+   "score": 1660
+  },
+  {
+   "gameId": 9900000007,
+   "at": 1797704169996,
+   "duration": 768,
+   "championId": 157,
+   "win": true,
+   "kills": 5,
+   "deaths": 7,
+   "assists": 8,
+   "augments": [
+    1134,
+    1205,
+    1022,
+    1045
+   ],
+   "score": 1655
+  },
+  {
+   "gameId": 9900000008,
+   "at": 1797671769996,
+   "duration": 803,
+   "championId": 103,
+   "win": false,
+   "kills": 4,
+   "deaths": 5,
+   "assists": 29,
+   "augments": [
+    1022,
+    1045,
+    1110,
+    1091
+   ],
+   "score": 1652
+  },
+  {
+   "gameId": 9900000009,
+   "at": 1797639369996,
+   "duration": 1072,
+   "championId": 17,
+   "win": true,
+   "kills": 17,
+   "deaths": 9,
+   "assists": 35,
+   "augments": [
+    1091,
+    1045,
+    1134,
+    1205
+   ],
+   "score": 1647
+  },
+  {
+   "gameId": 9900000010,
+   "at": 1797606969996,
+   "duration": 804,
+   "championId": 103,
+   "win": false,
+   "kills": 17,
+   "deaths": 13,
+   "assists": 15,
+   "augments": [
+    1110,
+    1134,
+    1022,
+    1045
+   ],
+   "score": 1643
+  },
+  {
+   "gameId": 9900000011,
+   "at": 1797574569996,
+   "duration": 1070,
+   "championId": 54,
+   "win": false,
+   "kills": 2,
+   "deaths": 14,
+   "assists": 38,
+   "augments": [
+    1045,
+    1134,
+    1205,
+    1091
+   ],
+   "score": 1646
+  },
+  {
+   "gameId": 9900000012,
+   "at": 1797542169996,
+   "duration": 1075,
+   "championId": 54,
+   "win": true,
+   "kills": 9,
+   "deaths": 10,
+   "assists": 39,
+   "augments": [
+    1110,
+    1045,
+    1022,
+    1205
+   ],
+   "score": 1662
+  },
+  {
+   "gameId": 9900000013,
+   "at": 1797509769996,
+   "duration": 1476,
+   "championId": 157,
+   "win": false,
+   "kills": 14,
+   "deaths": 13,
+   "assists": 19,
+   "augments": [
+    1022,
+    1110,
+    1091,
+    1205
+   ],
+   "score": 1671
+  },
+  {
+   "gameId": 9900000014,
+   "at": 1797477369996,
+   "duration": 1448,
+   "championId": 22,
+   "win": false,
+   "kills": 10,
+   "deaths": 9,
+   "assists": 21,
+   "augments": [
+    1022,
+    1110,
+    1045,
+    1205
+   ],
+   "score": 1681
+  },
+  {
+   "gameId": 9900000015,
+   "at": 1797444969996,
+   "duration": 1440,
+   "championId": 103,
+   "win": false,
+   "kills": 13,
+   "deaths": 3,
+   "assists": 19,
+   "augments": [
+    1134,
+    1022,
+    1091,
+    1205
+   ],
+   "score": 1662
+  },
+  {
+   "gameId": 9900000016,
+   "at": 1797412569996,
+   "duration": 1045,
+   "championId": 157,
+   "win": true,
+   "kills": 21,
+   "deaths": 2,
+   "assists": 35,
+   "augments": [
+    1205,
+    1045,
+    1134,
+    1110
+   ],
+   "score": 1657
+  },
+  {
+   "gameId": 9900000017,
+   "at": 1797380169996,
+   "duration": 822,
+   "championId": 64,
+   "win": false,
+   "kills": 8,
+   "deaths": 9,
+   "assists": 16,
+   "augments": [
+    1091,
+    1045,
+    1134,
+    1110
+   ],
+   "score": 1636
+  },
+  {
+   "gameId": 9900000018,
+   "at": 1797347769996,
+   "duration": 1105,
+   "championId": 17,
+   "win": true,
+   "kills": 4,
+   "deaths": 13,
+   "assists": 15,
+   "augments": [
+    1022,
+    1205,
+    1134,
+    1091
+   ],
+   "score": 1627
+  },
+  {
+   "gameId": 9900000019,
+   "at": 1797315369996,
+   "duration": 1304,
+   "championId": 17,
+   "win": false,
+   "kills": 6,
+   "deaths": 11,
+   "assists": 35,
+   "augments": [
+    1205,
+    1045,
+    1022,
+    1110
+   ],
+   "score": 1641
+  },
+  {
+   "gameId": 9900000020,
+   "at": 1797282969996,
+   "duration": 1261,
+   "championId": 54,
+   "win": true,
+   "kills": 22,
+   "deaths": 3,
+   "assists": 38,
+   "augments": [
+    1205,
+    1022,
+    1091,
+    1134
+   ],
+   "score": 1651
+  },
+  {
+   "gameId": 9900000021,
+   "at": 1797250569996,
+   "duration": 916,
+   "championId": 22,
+   "win": true,
+   "kills": 11,
+   "deaths": 10,
+   "assists": 20,
+   "augments": [
+    1110,
+    1045,
+    1205,
+    1091
+   ],
+   "score": 1652
+  },
+  {
+   "gameId": 9900000022,
+   "at": 1797218169996,
+   "duration": 1129,
+   "championId": 54,
+   "win": true,
+   "kills": 13,
+   "deaths": 9,
+   "assists": 38,
+   "augments": [
+    1091,
+    1110,
+    1022,
+    1045
+   ],
+   "score": 1657
+  },
+  {
+   "gameId": 9900000023,
+   "at": 1797185769996,
+   "duration": 855,
+   "championId": 21,
+   "win": true,
+   "kills": 16,
+   "deaths": 14,
+   "assists": 16,
+   "augments": [
+    1110,
+    1134,
+    1022,
+    1205
+   ],
+   "score": 1652
+  },
+  {
+   "gameId": 9900000024,
+   "at": 1797153369996,
+   "duration": 844,
+   "championId": 17,
+   "win": false,
+   "kills": 5,
+   "deaths": 10,
+   "assists": 8,
+   "augments": [
+    1045,
+    1110,
+    1091,
+    1134
+   ],
+   "score": 1633
+  },
+  {
+   "gameId": 9900000025,
+   "at": 1797120969996,
+   "duration": 1273,
+   "championId": 22,
+   "win": true,
+   "kills": 10,
+   "deaths": 2,
+   "assists": 11,
+   "augments": [
+    1110,
+    1091,
+    1134,
+    1205
+   ],
+   "score": 1620
+  },
+  {
+   "gameId": 9900000026,
+   "at": 1797088569996,
+   "duration": 1153,
+   "championId": 103,
+   "win": false,
+   "kills": 18,
+   "deaths": 11,
+   "assists": 37,
+   "augments": [
+    1022,
+    1045,
+    1091,
+    1110
+   ],
+   "score": 1608
+  },
+  {
+   "gameId": 9900000027,
+   "at": 1797056169996,
+   "duration": 1246,
+   "championId": 17,
+   "win": true,
+   "kills": 9,
+   "deaths": 13,
+   "assists": 38,
+   "augments": [
+    1045,
+    1110,
+    1022,
+    1091
+   ],
+   "score": 1583
+  },
+  {
+   "gameId": 9900000028,
+   "at": 1797023769996,
+   "duration": 840,
+   "championId": 64,
+   "win": true,
+   "kills": 16,
+   "deaths": 7,
+   "assists": 9,
+   "augments": [
+    1205,
+    1022,
+    1091,
+    1134
+   ],
+   "score": 1577
+  },
+  {
+   "gameId": 9900000029,
+   "at": 1796991369996,
+   "duration": 917,
+   "championId": 81,
+   "win": false,
+   "kills": 6,
+   "deaths": 13,
+   "assists": 28,
+   "augments": [
+    1022,
+    1045,
+    1205,
+    1091
+   ],
+   "score": 1545
+  },
+  {
+   "gameId": 9900000030,
+   "at": 1796958969996,
+   "duration": 924,
+   "championId": 99,
+   "win": true,
+   "kills": 17,
+   "deaths": 4,
+   "assists": 19,
+   "augments": [
+    1022,
+    1091,
+    1110,
+    1205
+   ],
+   "score": 1551
+  },
+  {
+   "gameId": 9900000031,
+   "at": 1796926569996,
+   "duration": 1131,
+   "championId": 157,
+   "win": true,
+   "kills": 4,
+   "deaths": 13,
+   "assists": 28,
+   "augments": [
+    1134,
+    1045,
+    1091,
+    1022
+   ],
+   "score": 1543
+  },
+  {
+   "gameId": 9900000032,
+   "at": 1796894169996,
+   "duration": 1420,
+   "championId": 22,
+   "win": true,
+   "kills": 18,
+   "deaths": 11,
+   "assists": 23,
+   "augments": [
+    1110,
+    1134,
+    1205,
+    1091
+   ],
+   "score": 1550
+  },
+  {
+   "gameId": 9900000033,
+   "at": 1796861769996,
+   "duration": 807,
+   "championId": 99,
+   "win": true,
+   "kills": 3,
+   "deaths": 14,
+   "assists": 16,
+   "augments": [
+    1045,
+    1022,
+    1091,
+    1205
+   ],
+   "score": 1560
+  },
+  {
+   "gameId": 9900000034,
+   "at": 1796829369996,
+   "duration": 964,
+   "championId": 64,
+   "win": true,
+   "kills": 18,
+   "deaths": 11,
+   "assists": 36,
+   "augments": [
+    1205,
+    1045,
+    1134,
+    1022
+   ],
+   "score": 1581
+  },
+  {
+   "gameId": 9900000035,
+   "at": 1796796969996,
+   "duration": 758,
+   "championId": 54,
+   "win": true,
+   "kills": 4,
+   "deaths": 6,
+   "assists": 6,
+   "augments": [
+    1205,
+    1134,
+    1045,
+    1110
+   ],
+   "score": 1590
+  },
+  {
+   "gameId": 9900000036,
+   "at": 1796764569996,
+   "duration": 1322,
+   "championId": 157,
+   "win": true,
+   "kills": 5,
+   "deaths": 9,
+   "assists": 5,
+   "augments": [
+    1045,
+    1110,
+    1091,
+    1022
+   ],
+   "score": 1595
+  },
+  {
+   "gameId": 9900000037,
+   "at": 1796732169996,
+   "duration": 1336,
+   "championId": 54,
+   "win": true,
+   "kills": 9,
+   "deaths": 3,
+   "assists": 15,
+   "augments": [
+    1045,
+    1134,
+    1022,
+    1110
+   ],
+   "score": 1581
+  },
+  {
+   "gameId": 9900000038,
+   "at": 1796699769996,
+   "duration": 1019,
+   "championId": 81,
+   "win": true,
+   "kills": 8,
+   "deaths": 6,
+   "assists": 33,
+   "augments": [
+    1110,
+    1022,
+    1045,
+    1205
+   ],
+   "score": 1581
+  },
+  {
+   "gameId": 9900000039,
+   "at": 1796667369996,
+   "duration": 718,
+   "championId": 81,
+   "win": true,
+   "kills": 2,
+   "deaths": 13,
+   "assists": 37,
+   "augments": [
+    1110,
+    1022,
+    1091,
+    1134
+   ],
+   "score": 1561
+  }
+ ]
+}

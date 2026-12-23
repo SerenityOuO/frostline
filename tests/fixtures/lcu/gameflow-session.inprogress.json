@@ -1,0 +1,322 @@
+{
+ "phase": "InProgress",
+ "gameData": {
+  "gameId": 9900000500,
+  "gameName": "",
+  "isCustomGame": false,
+  "password": "",
+  "playerChampionSelections": [
+   {
+    "championId": 157,
+    "puuid": "f057c0de-0001-4000-8000-000000000001",
+    "selectedSkinIndex": 0,
+    "spell1Id": 4,
+    "spell2Id": 32
+   },
+   {
+    "championId": 99,
+    "puuid": "f057c0de-0001-4000-8000-000000000002",
+    "selectedSkinIndex": 0,
+    "spell1Id": 4,
+    "spell2Id": 32
+   },
+   {
+    "championId": 54,
+    "puuid": "f057c0de-0001-4000-8000-000000000003",
+    "selectedSkinIndex": 0,
+    "spell1Id": 4,
+    "spell2Id": 32
+   },
+   {
+    "championId": 1,
+    "puuid": "f057c0de-0001-4000-8000-000000000004",
+    "selectedSkinIndex": 0,
+    "spell1Id": 4,
+    "spell2Id": 32
+   },
+   {
+    "championId": 22,
+    "puuid": "",
+    "selectedSkinIndex": 0,
+    "spell1Id": 4,
+    "spell2Id": 32
+   },
+   {
+    "championId": 222,
+    "puuid": "f057c0de-0001-4000-8000-000000000006",
+    "selectedSkinIndex": 0,
+    "spell1Id": 4,
+    "spell2Id": 32
+   },
+   {
+    "championId": 412,
+    "puuid": "f057c0de-0001-4000-8000-000000000007",
+    "selectedSkinIndex": 0,
+    "spell1Id": 4,
+    "spell2Id": 32
+   },
+   {
+    "championId": 17,
+    "puuid": "f057c0de-0001-4000-8000-000000000008",
+    "selectedSkinIndex": 0,
+    "spell1Id": 4,
+    "spell2Id": 32
+   },
+   {
+    "championId": 103,
+    "puuid": "f057c0de-0001-4000-8000-000000000009",
+    "selectedSkinIndex": 0,
+    "spell1Id": 4,
+    "spell2Id": 32
+   },
+   {
+    "championId": 86,
+    "puuid": "f057c0de-0001-4000-8000-000000000010",
+    "selectedSkinIndex": 0,
+    "spell1Id": 4,
+    "spell2Id": 32
+   }
+  ],
+  "queue": {
+   "id": 2400,
+   "mapId": 12,
+   "name": "隨機單中：大混戰",
+   "shortName": "隨機單中：大混戰",
+   "description": "隨機單中：大混戰",
+   "detailedDescription": "",
+   "type": "KIWI",
+   "gameMode": "KIWI",
+   "assetMutator": "",
+   "category": "PvP",
+   "gameTypeConfig": {
+    "id": 0,
+    "name": "",
+    "allowTrades": true,
+    "maxAllowableBans": 0,
+    "pickMode": "AllRandomPickStrategy",
+    "reroll": false,
+    "teamChampionPool": false,
+    "mainPickTimerDuration": 0,
+    "postPickTimerDuration": 0
+   },
+   "numPlayersPerTeam": 5,
+   "minimumParticipantListSize": 1,
+   "maximumParticipantListSize": 5,
+   "minLevel": 0,
+   "isRanked": false,
+   "areFreeChampionsAllowed": true,
+   "isTeamBuilderManaged": true,
+   "queueAvailability": "Available",
+   "queueRewards": {
+    "isChampionPointsEnabled": true,
+    "isIpEnabled": true,
+    "isXpEnabled": true,
+    "partySizeIpRewards": []
+   },
+   "spectatorEnabled": true,
+   "championsRequiredToPlay": 0,
+   "allowablePremadeSizes": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "showPositionSelector": false,
+   "lastToggledOffTime": 0,
+   "lastToggledOnTime": 0,
+   "removalFromGameAllowed": false,
+   "removalFromGameDelayMinutes": 0,
+   "isCustom": false,
+   "isBotHonoringAllowed": false,
+   "pickMode": "AllRandomPickStrategy"
+  },
+  "spectatorKey": "",
+  "spectatorsAllowed": true,
+  "teamOne": [
+   {
+    "championId": 157,
+    "lastSelectedSkinIndex": 0,
+    "profileIconId": 21,
+    "puuid": "f057c0de-0001-4000-8000-000000000001",
+    "selectedPosition": "NONE",
+    "selectedRole": "NONE",
+    "summonerId": 990000000001,
+    "summonerInternalName": "",
+    "summonerName": "",
+    "teamOwner": true,
+    "teamParticipantId": 1,
+    "nameVisibilityType": "VISIBLE",
+    "obfuscatedPuuid": ""
+   },
+   {
+    "championId": 99,
+    "lastSelectedSkinIndex": 0,
+    "profileIconId": 22,
+    "puuid": "f057c0de-0001-4000-8000-000000000002",
+    "selectedPosition": "NONE",
+    "selectedRole": "NONE",
+    "summonerId": 990000000002,
+    "summonerInternalName": "",
+    "summonerName": "",
+    "teamOwner": false,
+    "teamParticipantId": 1,
+    "nameVisibilityType": "VISIBLE",
+    "obfuscatedPuuid": ""
+   },
+   {
+    "championId": 54,
+    "lastSelectedSkinIndex": 0,
+    "profileIconId": 23,
+    "puuid": "f057c0de-0001-4000-8000-000000000003",
+    "selectedPosition": "NONE",
+    "selectedRole": "NONE",
+    "summonerId": 990000000003,
+    "summonerInternalName": "",
+    "summonerName": "",
+    "teamOwner": true,
+    "teamParticipantId": 2,
+    "nameVisibilityType": "VISIBLE",
+    "obfuscatedPuuid": ""
+   },
+   {
+    "championId": 1,
+    "lastSelectedSkinIndex": 0,
+    "profileIconId": 24,
+    "puuid": "f057c0de-0001-4000-8000-000000000004",
+    "selectedPosition": "NONE",
+    "selectedRole": "NONE",
+    "summonerId": 990000000004,
+    "summonerInternalName": "",
+    "summonerName": "",
+    "teamOwner": false,
+    "teamParticipantId": 2,
+    "nameVisibilityType": "VISIBLE",
+    "obfuscatedPuuid": ""
+   },
+   {
+    "championId": 22,
+    "lastSelectedSkinIndex": 0,
+    "profileIconId": 0,
+    "puuid": "",
+    "selectedPosition": "NONE",
+    "selectedRole": "NONE",
+    "summonerId": 0,
+    "summonerInternalName": "",
+    "summonerName": "",
+    "teamOwner": true,
+    "teamParticipantId": 3,
+    "nameVisibilityType": "HIDDEN",
+    "obfuscatedPuuid": "f057c0de-0009-4000-8000-000000000005"
+   }
+  ],
+  "teamTwo": [
+   {
+    "championId": 222,
+    "lastSelectedSkinIndex": 0,
+    "profileIconId": 26,
+    "puuid": "f057c0de-0001-4000-8000-000000000006",
+    "selectedPosition": "NONE",
+    "selectedRole": "NONE",
+    "summonerId": 990000000006,
+    "summonerInternalName": "",
+    "summonerName": "",
+    "teamOwner": true,
+    "teamParticipantId": 4,
+    "nameVisibilityType": "VISIBLE",
+    "obfuscatedPuuid": ""
+   },
+   {
+    "championId": 412,
+    "lastSelectedSkinIndex": 0,
+    "profileIconId": 27,
+    "puuid": "f057c0de-0001-4000-8000-000000000007",
+    "selectedPosition": "NONE",
+    "selectedRole": "NONE",
+    "summonerId": 990000000007,
+    "summonerInternalName": "",
+    "summonerName": "",
+    "teamOwner": false,
+    "teamParticipantId": 4,
+    "nameVisibilityType": "VISIBLE",
+    "obfuscatedPuuid": ""
+   },
+   {
+    "championId": 17,
+    "lastSelectedSkinIndex": 0,
+    "profileIconId": 28,
+    "puuid": "f057c0de-0001-4000-8000-000000000008",
+    "selectedPosition": "NONE",
+    "selectedRole": "NONE",
+    "summonerId": 990000000008,
+    "summonerInternalName": "",
+    "summonerName": "",
+    "teamOwner": false,
+    "teamParticipantId": 4,
+    "nameVisibilityType": "VISIBLE",
+    "obfuscatedPuuid": ""
+   },
+   {
+    "championId": 103,
+    "lastSelectedSkinIndex": 0,
+    "profileIconId": 29,
+    "puuid": "f057c0de-0001-4000-8000-000000000009",
+    "selectedPosition": "NONE",
+    "selectedRole": "NONE",
+    "summonerId": 990000000009,
+    "summonerInternalName": "",
+    "summonerName": "",
+    "teamOwner": true,
+    "teamParticipantId": 5,
+    "nameVisibilityType": "VISIBLE",
+    "obfuscatedPuuid": ""
+   },
+   {
+    "championId": 86,
+    "lastSelectedSkinIndex": 0,
+    "profileIconId": 30,
+    "puuid": "f057c0de-0001-4000-8000-000000000010",
+    "selectedPosition": "NONE",
+    "selectedRole": "NONE",
+    "summonerId": 990000000010,
+    "summonerInternalName": "",
+    "summonerName": "",
+    "teamOwner": true,
+    "teamParticipantId": 6,
+    "nameVisibilityType": "VISIBLE",
+    "obfuscatedPuuid": ""
+   }
+  ]
+ },
+ "gameClient": {
+  "observerServerIp": "",
+  "observerServerPort": 0,
+  "running": true,
+  "serverIp": "192.0.2.10",
+  "serverPort": 5100,
+  "visible": true
+ },
+ "map": {
+  "id": 12,
+  "name": "隨機地圖",
+  "mapStringId": "HA",
+  "gameMode": "KIWI",
+  "gameModeName": "隨機單中：大混戰",
+  "gameModeShortName": "大混戰",
+  "gameMutator": "mapskin_map12_bloom",
+  "isRGM": false,
+  "description": "",
+  "platformId": "",
+  "platformName": "",
+  "assets": {},
+  "categorizedContentBundles": {},
+  "properties": {},
+  "perPositionRequiredSummonerSpells": {},
+  "perPositionDisallowedSummonerSpells": {}
+ },
+ "gameDodge": {
+  "dodgeIds": [],
+  "phase": "None",
+  "state": "Invalid"
+ }
+}

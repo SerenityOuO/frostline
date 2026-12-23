@@ -1,0 +1,70 @@
+/* 霜線 Frostline
+   版面概念：整個工具只有一條基準線。數字都畫成「偏離這條線多少」，往右是賺、往左是虧。
+   彩色只留給兩件事：海克斯稀有度、賺虧。其餘全部是帶一點冷藍的中性色。 */
+:root {
+  --ground: #EFF2F5;
+  --raise: #F8FAFB;
+  --sink: #E4E9EE;
+  --ink: #18202B;
+  --ink-2: #536071;
+  --ink-3: #687587;
+  --hair: #D3DAE1;
+  --line: #18202B;
+  --gain: #177A9E;
+  --loss: #BD5230;
+  --silver: #66809B;
+  --gold: #A8751A;
+  --prism: #8A4FD0;
+  /* 評級的五種金屬，和遊戲裡的浮窗同一套 */
+  --mS: linear-gradient(#E25A40, #9C2318); --mA: linear-gradient(#C8912B, #875410); --mB: linear-gradient(#94854F, #635731); --mC: linear-gradient(#75828F, #4D5863); --mD: linear-gradient(#A0A6AC, #7C8389);
+  --blue-side: #2F63C9;
+  --red-side: #C23B4B;
+  --focus: #177A9E;
+  --shadow: 0 18px 50px -18px rgb(24 32 43 / .28), 0 2px 6px rgb(24 32 43 / .06);
+  --veil: rgb(239 242 245 / .72);
+  --splash-opacity: .92;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground: #151A21; --raise: #1C222B; --sink: #10141A;
+    --ink: #E9EEF3; --ink-2: #A3AFBC; --ink-3: #8693A2;
+    --hair: #2A323D; --line: #DCE6EF;
+    --gain: #3C9FC4; --loss: #D9764F;
+    --silver: #7B95B0; --gold: #C28C28; --prism: #AE66F2;
+    --mS: linear-gradient(#FFD6BE, #F0573F); --mA: linear-gradient(#FFF1C6, #E5A83E); --mB: linear-gradient(#FCF7E4, #CFC190); --mC: linear-gradient(#EEF3F7, #9AA7B3); --mD: linear-gradient(#9FA5AB, #70767D);
+    --blue-side: #5B8DEF; --red-side: #E0606E; --focus: #6FC3E2;
+    --shadow: 0 24px 60px -20px rgb(0 0 0 / .7), 0 2px 8px rgb(0 0 0 / .3);
+    --veil: rgb(16 20 26 / .72); --splash-opacity: .8;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --ground: #151A21; --raise: #1C222B; --sink: #10141A;
+  --ink: #E9EEF3; --ink-2: #A3AFBC; --ink-3: #8693A2;
+  --hair: #2A323D; --line: #DCE6EF;
+  --gain: #3C9FC4; --loss: #D9764F;
+  --silver: #7B95B0; --gold: #C28C28; --prism: #AE66F2;
+  --mS: linear-gradient(#FFD6BE, #F0573F); --mA: linear-gradient(#FFF1C6, #E5A83E); --mB: linear-gradient(#FCF7E4, #CFC190); --mC: linear-gradient(#EEF3F7, #9AA7B3); --mD: linear-gradient(#9FA5AB, #70767D);
+  --blue-side: #5B8DEF; --red-side: #E0606E; --focus: #6FC3E2;
+  --shadow: 0 24px 60px -20px rgb(0 0 0 / .7), 0 2px 8px rgb(0 0 0 / .3);
+  --veil: rgb(16 20 26 / .72); --splash-opacity: .8;
+  color-scheme: dark;
+}
+:root {
+  --font-title: "Noto Serif TC", "PMingLiU", serif;
+  --font-body: "Noto Sans TC", "Microsoft JhengHei UI", sans-serif;
+  --font-num: "Bahnschrift", "Noto Sans TC", sans-serif;
+
+  /* 字級：12 / 13.5 / 15 / 18 / 24 / 60 */
+  --t-xs: 12px; --t-s: 13.5px; --t-m: 15px; --t-l: 18px; --t-xl: 24px; --t-hero: 60px;
+
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 40px; --s7: 64px;
+  --r: 6px;
+  --nav-w: 148px;
+  --title-h: 36px;
+
+  /* 動態只有一種手感：快起、慢停，像冰面上滑到定點 */
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --d1: 160ms; --d2: 320ms; --d3: 560ms;
+}

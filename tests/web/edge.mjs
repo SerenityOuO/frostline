@@ -1,0 +1,203 @@
+// 網頁測試共用的部分：假資料、假的主程式，加無畫面模式的 Edge（和正式版 WebView2 同一顆引擎）。不連外網，也不碰遊戲客戶端。
+// 用法：node --test --test-concurrency=1 tests/web/select.test.mjs tests/web/live.test.mjs tests/web/data.test.mjs
+import { before, after } from 'node:test'
+import assert from 'node:assert/strict'
+import http from 'node:http'
+import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { extname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+export const ROOT = fileURLToPath(new URL('../../', import.meta.url))
+const FIX = join(ROOT, 'tests', 'fixtures')
+const EDGE = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe'].find(existsSync)
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml' }
+const PICTURE = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#567"/></svg>'
+export const read = async name => JSON.parse(await readFile(join(FIX, name), 'utf8'))
+export const wait = ms => new Promise(r => setTimeout(r, ms))
+
+/** live：/api/live 給哪一份範例；give：要換掉哪些 /api 的回答，null 是 404；asked：網頁問過的 /api；pictures：圖片拿不拿得到 */
+/** ratings：打開「隱藏分」這個關掉的功能，下一次 open 才生效 */
+export const view = { live: 'live_cards', give: {}, asked: [], pictures: true, ratings: false }
+export const saved = [], errors = []
+let settings, server, base, edge, profile, ws, seq = 0
+const waiting = new Map()
+
+// 只有高分段的樣本有完整的一位英雄（157），所以先找高分段那份，沒有才用全部分段的
+function fileOf(path) {
+  if (path === '/api/live') return `ui/${view.live}.json`
+  if (path === '/api/ak/data/versions.json') return 'aramkit/versions.json'
+  if (/^\/api\/(sources|about|avg\/.+|rating\/.+)$/.test(path)) return `ui/${path.slice(5).replaceAll('/', '_')}.json`
+  const stats = path.match(/^\/api\/ak\/data\/[^/]+\/stats\/all\/(.+)$/), names = path.match(/^\/api\/ak\/.+\/resources\/(.+)$/)
+  if (names) return `aramkit/res-${names[1]}`
+  const name = stats?.[1].replace('/', '-')
+  return name && [`aramkit/high-${name}`, `aramkit/all-${name}`].find(f => existsSync(join(FIX, f)))
+}
+// 平均的範例只有數字，照主程式的格式補上「用哪幾站算的」和份量；估出來的（三站都沒有）沒有份量
+async function average(path) {
+  const got = await read(fileOf(path))
+  const fill = rows => { for (const r of rows) r.evidence = Math.max(...Object.values(r.sites).map(s => s?.games ?? 0)) }
+  for (const { all, stages } of [got, got.augments ?? {}]) for (const rows of [all ?? [], ...Object.values(stages ?? {})]) fill(rows)
+  fill(got.champions ?? [])
+  return { sources: (view.give.sources ?? await read('ui/sources.json')).sources, ...got }
+}
+async function answer(req, res) {
+  const path = decodeURIComponent(new URL(req.url, 'http://x').pathname)
+  const send = (type, body) => { res.writeHead(200, { 'Content-Type': TYPES[type] }); res.end(body) }
+  try {
+    if (path === '/api/settings') {
+      let body = ''
+      for await (const c of req) body += c
+      if (req.method === 'PUT') { saved.push(JSON.parse(body)); Object.assign(settings, JSON.parse(body)) }
+      return send('.json', JSON.stringify(settings))
+    }
+    if (path.startsWith('/api/')) view.asked.push(path.slice(5))
+    if (/^\/api\/(img|splash)\//.test(path) && view.pictures) return send('.svg', PICTURE)
+    const given = view.give[path.slice(5)]
+    if (given) return send('.json', JSON.stringify(given))
+    if (given !== null && path.startsWith('/api/avg/')) return send('.json', JSON.stringify(await average(path)))
+    if (path.startsWith('/api/')) return send('.json', await readFile(join(FIX, given === null ? '' : fileOf(path))))
+    send(extname(path) || '.html', await readFile(join(ROOT, 'web', path === '/' ? 'index.html' : path)))
+  } catch { res.writeHead(404, { 'Content-Type': TYPES['.json'] }); res.end('{}') }
+}
+
+// 假裝成桌面主程式：記下網頁送來的話，也能推狀態過去
+const SHELL = `{ const heard = []; window.chrome ??= {}; chrome.webview = { sent: [], postMessage: m => chrome.webview.sent.push(m), addEventListener: (_, fn) => heard.push(fn), emit: (type, data) => heard.forEach(fn => fn({ data: { type, data } })) } }`
+export const tell = (type, data = null) => js(`chrome.webview.emit(${JSON.stringify(type)}, ${JSON.stringify(data)})`)
+export const push = state => tell('live', state)
+export const sent = () => js('chrome.webview.sent')
+
+const cdp = (method, params = {}) => new Promise((ok, bad) => { waiting.set(++seq, { ok, bad }); ws.send(JSON.stringify({ id: seq, method, params })) })
+export async function js(expression) {
+  const r = await cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
+  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text)
+  return r.result.value
+}
+export async function until(expression, what) {
+  for (let i = 0; i < 100; i++) { if (await js(expression)) return; await wait(50) }
+  assert.fail(`等不到：${what}`)
+}
+export const size = (width, height = 900) => cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+/** 系統有沒有開「減少動畫」 */
+export const calm = on => cdp('Emulation.setEmulatedMedia', { features: on ? [{ name: 'prefers-reduced-motion', value: 'reduce' }] : [] })
+export async function open(path, ready, change = {}) {
+  settings = { bracket: 'all', theme: 'dark', version: 'latest', motion: 'off', tierNames: 'words', overlaySelect: true, fitMine: true, fitMates: true, foeDamage: true, ...change }
+  saved.length = 0
+  await cdp('Page.navigate', { url: 'about:blank' })   // 只換 # 後面的話，頁面不會重新載入
+  await cdp('Page.navigate', { url: base + (view.ratings ? path.replace('#', '?ratings#') : path) })
+  await until(`!!document.querySelector(${JSON.stringify(ready)})`, `${path} 的 ${ready}`)
+}
+export async function click(selector) {
+  const p = await js(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(selector)})].find(e => e.checkVisibility()); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`)
+  assert.ok(p, `畫面上沒有 ${selector}`)
+  for (const type of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, ...p, button: 'left', clickCount: 1 })
+}
+/** 真的把滑鼠移過去，樣式裡的 :hover 才會生效；不給就移到角落 */
+export async function point(selector) {
+  const p = selector ? await js(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`) : { x: 1, y: 1 }
+  await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', ...p })
+  await wait(250)   // 淡入淡出
+}
+/** 滑鼠移到上面，等提示框出現，回傳裡面的字 */
+export async function hint(selector) {
+  await js(`document.querySelector('.tip')?.hidePopover(); document.querySelector(${JSON.stringify(selector)}).dispatchEvent(new PointerEvent('pointerenter'))`)
+  await until(`document.querySelector('.tip')?.matches(':popover-open')`, `${selector} 的提示`)
+  return js(`document.querySelector('.tip').innerText`)
+}
+export async function type(selector, text) { await click(selector); await cdp('Input.insertText', { text }) }
+export async function press(key, code) { for (const type of ['keyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code }) }
+// 用整數算四捨五入：直接對 55.65 取一位，浮點誤差會變成 55.6
+export const percent = v => `${(Math.round(Math.round(v * 1e4) / 10) / 10).toFixed(1)}%`
+
+// 在頁面裡執行。玩家、英雄、項目的名字太長時本來就用省略號，不算被切掉
+function look() {
+  const out = document.querySelector('#outlet'), page = document.querySelector('.page'), bad = new Set(), inks = []
+  const edge = page.getBoundingClientRect().right - parseFloat(getComputedStyle(page).paddingRight)
+  const say = e => `${e.className || e.parentElement.className || e.tagName}「${(e.textContent || e.alt || '').trim().slice(0, 14)}」`
+  out.scrollTop = 0
+  // 整塊比畫面還寬（右邊會被切掉）。裝飾的大圖、自己會捲的那一排不算
+  const side = out.getBoundingClientRect().left + out.clientWidth, wide = e => e.getBoundingClientRect().right > side + 1
+  for (const e of page.querySelectorAll('*')) if (wide(e) && !wide(e.parentElement) && e.checkVisibility() && !e.closest('[aria-hidden="true"]')) {
+    let p = e.parentElement
+    while (p !== out && !/auto|scroll/.test(getComputedStyle(p).overflowX)) p = p.parentElement
+    if (p === out) bad.add(`比畫面寬：${say(e)}`)
+  }
+  for (const e of document.querySelectorAll('#titlebar *, #nav *, .page *')) {
+    const words = [...e.childNodes].filter(n => n.nodeType === 3 && n.data.trim())
+    if ((!words.length && e.tagName !== 'IMG') || e.closest('svg, .sr, .swarm, .live.busy > .live-head') || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+    const range = document.createRange(), tall = parseFloat(getComputedStyle(e).lineHeight) || Infinity, area = e.closest('#titlebar, #nav, .live-foot') ?? page, frames = []
+    for (let p = words.length ? e : e.parentElement; p !== out && p !== document.body; p = p.parentElement) { const how = getComputedStyle(p).overflowX; if (how !== 'visible') frames.push([p.getBoundingClientRect(), /auto|scroll/.test(how)]) }
+    for (const box of words.length ? words.flatMap(n => { range.selectNodeContents(n); return [...range.getClientRects()] }) : [e.getBoundingClientRect()]) {
+      let { left, right, top, bottom } = box
+      const spare = words.length ? Math.max(0, bottom - top - tall) / 2 : 0   // 字型自己留的上下空白比行高還大，用行高算才準
+      top += spare; bottom -= spare
+      for (const [f, scrolls] of frames) {   // 外框裁掉的部分看不到，不算疊到別人；不能捲的框裁到字，字就看不全
+        if (words.length && !scrolls && !e.matches('.who-name, .duel-name *, .label *') && (left < f.left - 1 || right > f.right + 1 || (top + bottom) / 2 > f.bottom)) bad.add(`字被切掉：${say(e)}`)
+        left = Math.max(left, f.left); right = Math.min(right, f.right); top = Math.max(top, f.top); bottom = Math.min(bottom, f.bottom)
+      }
+      if (right - left < 1 || bottom - top < 1) continue
+      if (right > (area === page ? edge : innerWidth) + 1 || left < -1) bad.add(`超出旁邊：${say(e)}`)
+      inks.push({ e, area, word: !!words.length, left, right, top, bottom })
+    }
+  }
+  // 頭像和頭像可以靠在一起
+  for (let i = 0; i < inks.length; i++) for (let k = i + 1; k < inks.length; k++) {
+    const a = inks[i], b = inks[k]
+    if (a.e === b.e || a.area !== b.area || !(a.word || b.word)) continue
+    const wide = Math.min(a.right, b.right) - Math.max(a.left, b.left), high = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
+    if (wide > 1.5 && high > 3) bad.add(`疊在一起：${say(a.e)} 和 ${say(b.e)}`)
+  }
+  return [...bad]
+}
+/** 現在這個畫面哪裡擠破了：會往旁邊捲、超出內容區、字被切掉、字和字或字和圖疊在一起。沒事就是空的 */
+export const squeezed = () => js(`(${look})()`)
+// 比小視窗的下限（380）再窄一點到大螢幕，加上版面會換的界線（420、900、1200）兩邊和大視窗的下限 960
+export const WIDTHS = [360, 380, 400, 420, 460, 899, 900, 960, 1199, 1200, 1280, 1920]
+/** 每一頁在每一種寬度都打開一次，不可以擠破 */
+export async function fits(pages, widths = WIDTHS) {
+  const bad = []
+  try {
+    for (const width of widths) {
+      await size(width)
+      for (const [name, path, ready] of pages) {
+        view.live = name
+        await open(path, ready)
+        for (const b of await squeezed()) bad.push(`${width} 寬的 ${path} ${b}`)
+      }
+    }
+  } finally { await size(1240) }
+  assert.deepEqual(bad, [])
+}
+
+before(async () => {
+  server = http.createServer(answer)
+  await new Promise(r => server.listen(0, '127.0.0.1', r))
+  base = `http://127.0.0.1:${server.address().port}/`
+  profile = await mkdtemp(join(tmpdir(), 'frostline-web-'))
+  // Edge 會自己在背景抓元件更新，所以除了本機一律連不出去
+  edge = spawn(EDGE, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--disable-background-networking', '--disable-component-update', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
+  const url = await new Promise((ok, bad) => {
+    let log = ''
+    edge.stderr.on('data', d => { log += d; const m = log.match(/ws:\/\/\S+/); if (m) ok(m[0]) })
+    setTimeout(() => bad(new Error('Edge 沒有啟動')), 15000).unref()
+  })
+  const target = (await (await fetch(`http://127.0.0.1:${new URL(url).port}/json`)).json()).find(t => t.type === 'page')
+  ws = new WebSocket(target.webSocketDebuggerUrl)
+  await new Promise(r => (ws.onopen = r))
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data)
+    if (m.id) { const w = waiting.get(m.id); waiting.delete(m.id); m.error ? w.bad(new Error(m.error.message)) : w.ok(m.result) }
+    else if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text)
+    else if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(m.params.type)) errors.push(m.params.args.map(a => a.value ?? a.description).join(' '))
+  }
+  await Promise.all([cdp('Page.enable'), cdp('Runtime.enable'), cdp('Page.addScriptToEvaluateOnNewDocument', { source: SHELL })])
+  await size(1240)
+})
+after(async () => {
+  await cdp('Browser.close').catch(() => {})
+  ws.close(); edge.kill(); server.closeAllConnections(); server.close()
+  await wait(500)
+  await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }).catch(() => {})
+})
