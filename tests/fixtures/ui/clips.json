@@ -1,0 +1,141 @@
+{
+  "problem": null,
+  "folder": "D:\\影片\\霜線剪片",
+  "clips": [
+    {
+      "id": "2026-12-24_2132_雷茲_四殺",
+      "champion": "Ryze",
+      "name": "雷茲",
+      "label": "四殺",
+      "streak": 4,
+      "at": "2026-12-24T21:32:00",
+      "length": 12,
+      "star": false,
+      "kills": [
+        {
+          "at": 3,
+          "champion": "Garen"
+        },
+        {
+          "at": 6,
+          "champion": "Lux"
+        },
+        {
+          "at": 6.2,
+          "champion": "Ashe"
+        },
+        {
+          "at": 9,
+          "champion": "Jinx"
+        }
+      ],
+      "wide": true,
+      "tall": true,
+      "version": "a1"
+    },
+    {
+      "id": "2026-12-24_2118_雷茲_雙殺",
+      "champion": "Ryze",
+      "name": "雷茲",
+      "label": "雙殺",
+      "streak": 2,
+      "at": "2026-12-24T21:18:00",
+      "length": 12,
+      "star": false,
+      "kills": [
+        {
+          "at": 6,
+          "champion": "Lux"
+        },
+        {
+          "at": 9,
+          "champion": "Garen"
+        }
+      ],
+      "wide": true,
+      "tall": true,
+      "version": "a1"
+    },
+    {
+      "id": "2026-12-24_2047_犽宿_三殺",
+      "champion": "Yasuo",
+      "name": "犽宿",
+      "label": "三殺",
+      "streak": 3,
+      "at": "2026-12-24T20:47:00",
+      "length": 12,
+      "star": false,
+      "kills": [
+        {
+          "at": 4,
+          "champion": "Ashe"
+        },
+        {
+          "at": 7,
+          "champion": "Jinx"
+        },
+        {
+          "at": 9,
+          "champion": "Fizz"
+        }
+      ],
+      "wide": true,
+      "tall": true,
+      "version": "a1"
+    },
+    {
+      "id": "2026-12-23_2205_飛斯_五殺",
+      "champion": "Fizz",
+      "name": "飛斯",
+      "label": "五殺",
+      "streak": 5,
+      "at": "2026-12-23T22:05:00",
+      "length": 12,
+      "star": true,
+      "kills": [
+        {
+          "at": 2,
+          "champion": "Garen"
+        },
+        {
+          "at": 4,
+          "champion": "Lux"
+        },
+        {
+          "at": 5,
+          "champion": "Ashe"
+        },
+        {
+          "at": 7,
+          "champion": "Jinx"
+        },
+        {
+          "at": 9,
+          "champion": "Viego"
+        }
+      ],
+      "wide": true,
+      "tall": true,
+      "version": "a1"
+    },
+    {
+      "id": "2026-12-12_2340_維爾戈_單殺",
+      "champion": "Viego",
+      "name": "維爾戈",
+      "label": "單殺",
+      "streak": 1,
+      "at": "2026-12-12T23:40:00",
+      "length": 12,
+      "star": false,
+      "kills": [
+        {
+          "at": 9,
+          "champion": "Lux"
+        }
+      ],
+      "wide": true,
+      "tall": true,
+      "version": "a1"
+    }
+  ]
+}

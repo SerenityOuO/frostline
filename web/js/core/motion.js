@@ -1,11 +1,23 @@
 // 動態原則：只動 transform 與 opacity；同一種手感；使用者關掉動畫時全部直接到位。
 export const EASE = 'cubic-bezier(.2,.8,.2,1)'
+/** 彈過頭一點點再停下來：頭像、星號這種小東西用 */
+export const SPRING = `linear(${Array.from({ length: 41 }, (_, i) => i === 40 ? 1 : (1 - Math.exp(-i / 5.7) * Math.cos(i * .3)).toFixed(3))})`
+/** 一條線掃過去：慢慢起步、輕輕停下 */
+const [X1, Y1, X2, Y2] = [.45, 0, .2, 1]
+export const SWEEP = `cubic-bezier(${X1},${Y1},${X2},${Y2})`
+/** 那條線掃到 x（0～1）時，過了全程的多少。東西照這個時間出現，才會剛好是被線帶出來的 */
+export function reach(x) {
+  const at = (a, b, s) => 3 * (1 - s) ** 2 * s * a + 3 * (1 - s) * s * s * b + s ** 3
+  let low = 0, high = 1
+  for (let i = 0; i < 20; i++) { const s = (low + high) / 2; if (at(Y1, Y2, s) < x) low = s; else high = s }
+  return at(X1, X2, low)
+}
 const quiet = matchMedia('(prefers-reduced-motion: reduce)')
 export const still = () => quiet.matches || document.documentElement.dataset.motion === 'off'
 
-export function play(el, frames, duration = 320, delay = 0) {
+export function play(el, frames, duration = 320, delay = 0, easing = EASE, pseudoElement) {
   if (still() || document.hidden) return null
-  return el.animate(frames, { duration, delay, easing: EASE, fill: 'backwards' })
+  return el.animate(frames, { duration, delay, easing, pseudoElement, fill: 'backwards' })
 }
 
 // 列表重排：記住舊位置，換好順序後從舊位置滑到新位置。只處理看得到的列。
@@ -74,14 +86,30 @@ export function roll(el, to, format, duration = 420) {
   running.set(el, requestAnimationFrame(step))
 }
 
-// 換頁：讓被點的頭像直接長成下一頁的主角，基準線滑到新位置
-export async function transition(update, shared) {
+// 換頁：讓被點的頭像直接長成下一頁的主角，基準線滑到新位置。
+// home：返回時主角要縮回新的這一頁的哪裡，換好頁才問。
+// 回傳的 rest(毫秒)：過這麼久就當作動完了，後面還要接著動的時候用
+export async function transition(update, shared, home) {
   if (!document.startViewTransition || still() || document.hidden) return update()
-  if (shared) shared.style.viewTransitionName = 'portrait'
+  const root = document.documentElement, name = el => el.dataset.shared ?? 'portrait'
+  if (shared) shared.style.viewTransitionName = name(shared)
+  let nest = null
   const vt = document.startViewTransition(async () => {
     if (shared) shared.style.viewTransitionName = ''
     await update()
+    nest = home?.()
+    if (nest) { nest.style.viewTransitionName = name(nest); root.dataset.back = '' }
   })
+  // 動的時候整頁蓋著一層，點不到下面的東西。這時候點了就直接到位，再把這一下交給真正點到的，不用等它播完
+  const tap = async e => {
+    if (e.target !== root || !e.isTrusted) return
+    vt.skipTransition()
+    await vt.finished.catch(() => {})
+    document.elementFromPoint(e.clientX, e.clientY)?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, detail: 1 }))
+  }
+  root.addEventListener('click', tap)
   vt.ready.catch(() => {})
+  const done = vt.finished.catch(() => {}).then(() => { root.removeEventListener('click', tap); if (nest) { nest.style.viewTransitionName = ''; delete root.dataset.back } })
   await vt.updateCallbackDone
+  return { rest: ms => new Promise(go => setTimeout(go, ms)).then(() => { vt.skipTransition(); return done }) }
 }

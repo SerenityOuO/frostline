@@ -162,7 +162,7 @@ test('拉寬拉窄：一欄看頭像，兩欄看十人表，不會兩種一起�
 test('小視窗的標題列就是選單；放大縮小會跟主程式說，也記得上次看的資料頁', async () => {
   const bar = () => js(`[...document.querySelectorAll('#titlebar > button, #titlebar > .win button')].filter(e => e.checkVisibility()).map(e => e.innerText.replace(/\\s+/g, ' ').trim() || e.getAttribute('aria-label'))`)
   const last = async () => (await sent()).at(-1)
-  for (const [width, menu, buttons] of [[460, false, ['霜線', '搜尋', '資料', '設定', '最小化', '收到系統匣']], [899, false, ['霜線', '搜尋', '資料', '設定', '最小化', '收到系統匣']], [900, true, ['搜尋英雄、海克斯、裝備或功能 Ctrl K', '小視窗', '最小化', '放大或還原', '收到系統匣']]]) {
+  for (const [width, menu, buttons] of [[460, false, ['霜線', '搜尋', '影片', '資料', '設定', '最小化', '收到系統匣']], [899, false, ['霜線', '搜尋', '影片', '資料', '設定', '最小化', '收到系統匣']], [900, true, ['搜尋英雄、海克斯、裝備或功能 Ctrl K', '小視窗', '最小化', '放大或還原', '收到系統匣']]]) {
     await size(width)
     await open('#/live', '.live')
     assert.equal(await js(`document.querySelector('#nav').checkVisibility()`), menu, `${width} 寬的選單`)

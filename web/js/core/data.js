@@ -23,13 +23,19 @@ function once(key, load) {
 }
 
 const versionList = async () => { state.versions = (await api('ak/data/versions.json')).versions }
-// 第一次打開又連不上：連有哪些版本都不知道，什麼都畫不出來。講清楚，按了再試
+// 第一次打開又拿不到：連有哪些版本都不知道，什麼都畫不出來。講清楚原因，過一下自己再試，不用等人來按。
+// 對局中主程式不連網，那時不是網路的問題，按了也沒用，所以不放按鈕，打完就會載入
 async function firstVersions() {
   for (;;) {
     try { return await versionList() } catch {
-      await new Promise(again => $('#outlet').replaceChildren(h('section', { class: 'page empty' }, h('h1', null, '資料沒有載入'),
-        h('p', null, '這台電腦還沒有統計資料，現在又連不上資料網站。請確認網路連線後再試。'),
-        h('button', { class: 'btn', type: 'button', onClick: e => { e.target.disabled = true; again() } }, '再試一次'))))
+      const { phase } = await api('live').catch(() => ({})), playing = phase === 'game' || phase === 'loading'
+      await new Promise(again => {
+        const timer = setTimeout(again, playing ? 3000 : 15000)
+        $('#outlet').replaceChildren(h('section', { class: 'page empty' }, ...(playing
+          ? [h('h1', null, '打完就會載入'), h('p', null, '第一次打開要先下載統計資料。霜線在對局中不連網，等這場打完會自己載入。')]
+          : [h('h1', null, '資料沒有載入'), h('p', null, '這台電腦還沒有統計資料，現在又連不上資料網站。請確認網路連線，連上後會自己載入。'),
+              h('button', { class: 'btn', type: 'button', onClick: e => { e.target.disabled = true; clearTimeout(timer); again() } }, '再試一次')])))
+      })
     }
   }
 }

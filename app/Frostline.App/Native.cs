@@ -21,7 +21,8 @@ static unsafe class Native
     public const int WM_CLOSE = 0x10, WM_SETTINGCHANGE = 0x1A, WM_WINDOWPOSCHANGING = 0x46, WM_CONTEXTMENU = 0x7B, WM_NCCALCSIZE = 0x83, WM_NCHITTEST = 0x84, WM_SYSCOMMAND = 0x112, WM_HOTKEY = 0x312, WM_APP = 0x8000;
     public const int SC_MAXIMIZE = 0xF030;
     public const int HTTOP = 12, HTTOPLEFT = 13, HTTOPRIGHT = 14;
-    public const int GWL_EXSTYLE = -20;
+    public const int GWL_EXSTYLE = -20, GWL_STYLE = -16;
+    public const nint WS_FRAME = 0xC40000; // WS_CAPTION | WS_THICKFRAME
     public const int WS_EX_TRANSPARENT = 0x20, WS_EX_TOOLWINDOW = 0x80, WS_EX_LAYERED = 0x80000, WS_EX_NOACTIVATE = 0x8000000;
     public const uint SWP_NOSIZE = 1, SWP_NOMOVE = 2, SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10, SWP_FRAMECHANGED = 0x20, SWP_NOOWNERZORDER = 0x200;
     public const int SM_CXSMICON = 49, SM_CYSIZEFRAME = 33, SM_CXPADDEDBORDER = 92;
@@ -88,6 +89,14 @@ static unsafe class Native
     struct MonitorInfo { public int Size; public PixelRect Whole, Work; public uint Flags; }
     [DllImport("user32.dll")] static extern nint MonitorFromRect(ref PixelRect rect, uint fallback);
     [DllImport("user32.dll")] static extern bool GetMonitorInfoW(nint monitor, ref MonitorInfo info);
+    /// <summary>這個視窗所在的整個螢幕，包含工作列。</summary>
+    public static PixelRect Screen(nint window)
+    {
+        var info = new MonitorInfo { Size = sizeof(MonitorInfo) };
+        GetMonitorInfoW(ScreenOf(window), ref info);
+        return info.Whole;
+    }
+
     /// <summary>這個位置所在螢幕扣掉工作列後的範圍；不在任何螢幕上就回 null。</summary>
     public static PixelRect? WorkArea(PixelRect rect)
     {

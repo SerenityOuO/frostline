@@ -1,0 +1,22 @@
+{
+  "usual": [
+    {
+      "name": "League of Legends",
+      "label": "LOL 遊戲"
+    },
+    {
+      "name": "Discord",
+      "label": "Discord"
+    }
+  ],
+  "others": [
+    {
+      "name": "chrome",
+      "label": "影片 - Google Chrome"
+    },
+    {
+      "name": "Spotify",
+      "label": "Spotify"
+    }
+  ]
+}

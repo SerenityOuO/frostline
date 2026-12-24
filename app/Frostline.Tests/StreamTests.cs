@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Frostline.App;
 using Frostline.App.Stream;
+using Frostline.Live;
 
 namespace Frostline.Tests;
 
@@ -74,10 +75,10 @@ public static class StreamTests
             [1] = (0, "explorer"), [10] = (1, "chrome"), [11] = (10, "Chrome"), [12] = (11, "chrome"), [13] = (99, "chrome"),
             [20] = (21, "loop"), [21] = (20, "loop"),
         };
-        Check.Equal(10, Programs.Root(12, all));
-        Check.Equal(13, Programs.Root(13, all), "上一層已經不在");
-        Check.True(Programs.Root(20, all) is 20 or 21);
-        Check.True(Programs.Tree(10, all).SetEquals([10, 11, 12]), "底下的全部");
+        Check.Equal(10, Processes.Root(12, all));
+        Check.Equal(13, Processes.Root(13, all), "上一層已經不在");
+        Check.True(Processes.Root(20, all) is 20 or 21);
+        Check.True(Processes.Tree(10, all).SetEquals([10, 11, 12]), "底下的全部");
     }
 
     [Test("行程還在不在、有沒有在跑")]

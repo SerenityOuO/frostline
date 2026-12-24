@@ -163,7 +163,7 @@ test('設定：預設全自動、改了會存；那一列照狀況變，選角�
   assert.deepEqual(await js('asked'), [['update/check', {}]])
   for (const [more, want, stuck] of [
     [{ state: 'checking' }, '檢查中'], [{ state: 'downloading', progress: .5 }, '0.2.0'], [{ state: 'downloading', busy: 'game' }, '打完再下載'], [{ state: 'downloading', progress: .5, busy: 'live' }, '0.2.0'],
-    [{}, '更新到 0.2.0', false], [{ busy: 'game' }, '打完再更新', true], [{ busy: 'live' }, '直播完再更新', true], [{ state: 'failed', problem: '新版打不開' }, '再試一次', false],
+    [{}, '更新到 0.2.0', false], [{ busy: 'game' }, '打完再更新', true], [{ busy: 'live' }, '直播完再更新', true], [{ busy: 'join' }, '匯出完再更新', true], [{ state: 'failed', problem: '新版打不開' }, '再試一次', false],
     [{ ...NONE, problem: '現在連不上 GitHub，晚點再試' }, '現在連不上 GitHub，晚點再試'], [{ ...NONE, busy: 'game' }, '打完再檢查'], [NONE, '已經是最新版'],
   ]) {
     now(more)

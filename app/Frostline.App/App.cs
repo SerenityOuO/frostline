@@ -15,9 +15,9 @@ public static class Program
     static volatile bool unproven; // 剛換好的新版，還沒跟換檔程式說開好了
 
     [STAThread]
-    public static int Main(string[] args) => args switch { ["--live"] => Stream.LiveHost.Run(), ["--check"] => Check(), _ => Open(args) };
+    public static int Main(string[] args) => args switch { ["--live"] => Stream.LiveHost.Run(), ["--check"] => Check(), ["--clips", ..] => ClipHost.Run(args), _ => Open(args) };
 
-    // 和 Main 分開，直播行程才不會載入用不到的 WPF
+    // 和 Main 分開，直播和剪片的行程才不會載入用不到的 WPF
     [MethodImpl(MethodImplOptions.NoInlining)]
     static int Open(string[] args)
     {

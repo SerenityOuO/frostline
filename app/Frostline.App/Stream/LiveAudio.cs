@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Frostline.Live;
 
 namespace Frostline.App.Stream;
 
@@ -46,10 +47,10 @@ sealed class LiveAudio
 
     int Find()
     {
-        var all = Programs.Snapshot();
-        var process = all.TryGetValue(sound.Process, out var p) && Programs.Same(p.Name, sound.Name) ? sound.Process : sound.Only ? 0 : Programs.FindRoot(sound.Name);
+        var all = Processes.Snapshot();
+        var process = all.TryGetValue(sound.Process, out var p) && Processes.Same(p.Name, sound.Name) ? sound.Process : sound.Only ? 0 : Processes.FindRoot(sound.Name);
         // 霜線如果是這個程式打開的（例如檔案總管），抓它會連直播自己播的也抓進來，變成一直回音
-        return Programs.Tree(process, all).Contains(Environment.ProcessId) ? 0 : process;
+        return Processes.Tree(process, all).Contains(Environment.ProcessId) ? 0 : process;
     }
 
     void Copy(int process)
@@ -86,7 +87,7 @@ sealed class LiveAudio
                     Thread.Sleep(8);
                     if (Environment.TickCount64 - checkedAt <= 1000) continue;
                     checkedAt = Environment.TickCount64;
-                    if (!Programs.IsAlive(process)) return;
+                    if (!Processes.IsAlive(process)) return;
                     continue;
                 }
                 AudioApi.Check(capture.GetBuffer(out var data, out frames, out var flags, out _, out _));

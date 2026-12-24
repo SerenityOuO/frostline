@@ -26,11 +26,14 @@ route('/live', { title: '對局', nav: '/live' }, page('live'))
 route('/games', { title: '戰績', nav: '/games', parent: '/live' }, page('games'))
 if (RATINGS) route('/rating', { title: '隱藏分', nav: '/rating', parent: '/live' }, page('rating'))
 if (RATINGS) route('/rating/:key', { title: '玩家', nav: '/rating', parent: '/rating' }, page('player'))
+route('/videos', { title: '影片', nav: '/videos', parent: '/live' }, page('videos'))
+route('/videos/mix', { title: '接成一支', nav: '/videos', parent: '/videos' }, page('mix'))
+route('/videos/:id', { title: '影片', nav: '/videos', parent: '/videos' }, page('video'))
 route('/settings', { title: '設定', nav: '/settings', parent: '/live' }, page('settings'))
 
 // 對局是主畫面，資料站是第二層
 const NAV = [
-  [['/live', '對局'], ['/games', '戰績'], ...(RATINGS ? [['/rating', '隱藏分']] : [])],
+  [['/live', '對局'], ['/games', '戰績'], ['/videos', '影片'], ...(RATINGS ? [['/rating', '隱藏分']] : [])],
   [['/', '總覽'], ['/champions', '英雄'], ['/augments', '海克斯'], ['/items', '裝備'], ['/odds', '機率'], ['/maps', '地圖'], ['/oddities', '趣味']],
   [['/settings', '設定']],
 ]
@@ -67,6 +70,7 @@ function chrome() {
     h('button', { class: 'brand small-only', type: 'button', 'aria-label': '霜線，回到對局', onClick: () => go('/live') }, '霜線'),
     h('button', { class: 'find', type: 'button', 'aria-label': '搜尋', onClick: () => openSearch() }, h('span', { class: 'small-only' }, '搜尋'), h('span', { class: 'wide-only' }, '搜尋英雄、海克斯、裝備或功能'), h('kbd', { class: 'wide-only' }, 'Ctrl K')),
     h('span', { class: 'grow' }), meta, bracket, updateMark(),
+    h('button', { class: 'tab at-videos small-only', type: 'button', onClick: () => go('/videos') }, '影片'),
     h('button', { class: 'tab small-only', type: 'button', title: '展開成大視窗查資料', onClick: resize(false) }, '資料'),
     h('button', { class: 'tab at-settings small-only', type: 'button', onClick: () => go('/settings') }, '設定'),
     h('button', { class: 'tab wide-only', type: 'button', title: '收成擺在旁邊的小視窗', onClick: resize(true) }, '小視窗'),
@@ -89,7 +93,7 @@ function navigation() {
   hooks.onRoute = ({ route }) => {
     closeTip()
     document.body.dataset.page = route.meta.nav
-    if (!['/live', '/games', '/rating', '/settings'].includes(route.meta.nav)) studied = route.meta.nav
+    if (!['/live', '/games', '/videos', '/rating', '/settings'].includes(route.meta.nav)) studied = route.meta.nav
     for (const [p, a] of links) p === route.meta.nav ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')
     const on = links.get(route.meta.nav)
     if (on) mark.style.transform = `translateY(${on.getBoundingClientRect().top - nav.getBoundingClientRect().top + on.offsetHeight / 2 - 9}px)`

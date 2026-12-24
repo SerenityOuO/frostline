@@ -28,11 +28,13 @@ sealed partial class AppHost
     readonly ApiBridge bridge;
     readonly Broadcast broadcast;
     readonly Updating updates;
+    readonly Clipping clips;
     readonly Tray tray;
     readonly OverlayController overlays;
     ClipboardIds? clipboard;
     MainWindow? window;
     bool inGame, reopen, quitting, broadcasting;
+    string? untold; // 對局中出的問題，打完再說
 
     /// <summary>對局中不跳任何會搶焦點的視窗。</summary>
     public bool InGame => inGame;
@@ -50,8 +52,9 @@ sealed partial class AppHost
         games = new(Path.Combine(Paths.Data, "my-games.json"), () => stats.GetStyleOfAsync());
         broadcast = new(settings);
         updates = Updating.Create(settings, args);
+        clips = new(settings, args.SkipWhile(a => a != "--clips-with").ElementAtOrDefault(1) ?? "");
         bridge = new(Path.Combine(AppContext.BaseDirectory, "web"), settings, stats, ratings,
-            new(() => live.Current, () => live.Fill, () => client.Current.MyPuuid, () => ui.Invoke(() => MemoryBytes().Total), broadcast, updates, games));
+            new(() => live.Current, () => live.Fill, () => client.Current.MyPuuid, () => ui.Invoke(() => MemoryBytes().Total), broadcast, updates, games, clips));
 
         tray = new(settings, broadcast);
         tray.Open += () => Reveal();
@@ -63,6 +66,10 @@ sealed partial class AppHost
         // 這幾個都從背景執行緒來
         broadcast.Changed += () => ui.BeginInvoke(OnBroadcast);
         broadcast.Failed += why => ui.BeginInvoke(() => { if (!quitting) tray.Hint("直播模式已停止", why); });
+        clips.Changed += () => ui.BeginInvoke(() => window?.Web?.Post("clips", new { }));
+        clips.Joined += step => ui.BeginInvoke(() => { window?.Web?.Post("join", step); FollowUpdates(); });
+        clips.Songs.Arrived += file => ui.BeginInvoke(() => _ = AddSongAsync(file, chosen: false));
+        clips.Failed += why => ui.BeginInvoke(() => { untold = why; TellClips(); });
         live.Changed += state => ui.BeginInvoke(() => OnLive(state));
         client.Changed += games.Follow;
         live.Changed += games.Follow;
@@ -77,6 +84,7 @@ sealed partial class AppHost
     public void StartLive()
     {
         live.Start();
+        Task.Run(clips.Start);
         clipboard = new(settings);
         if (settings.Current.StartWithWindows) Startup.Follow();
         StartUpdates();
@@ -107,7 +115,7 @@ sealed partial class AppHost
         var playing = state.Phase == GamePhase.Game;
         if (playing != inGame)
         {
-            inGame = playing;
+            clips.Playing = inGame = playing;
             if (playing) _ = EnterGameAsync(); else LeaveGame();
         }
         overlays.Update(state);
@@ -117,6 +125,7 @@ sealed partial class AppHost
 
     async Task EnterGameAsync()
     {
+        _ = Task.Run(clips.Check);
         if (settings.Current.SleepInGame && window is { BesideGame: false })
         {
             reopen = window.IsVisible;
@@ -129,9 +138,38 @@ sealed partial class AppHost
     void LeaveGame()
     {
         Power.SetGameMode(false);
+        TellClips();
         if (!reopen) return;
         reopen = false;
         window!.Reveal(activate: false); // 這時使用者多半在看結算畫面，不要搶走焦點
+    }
+
+    void TellClips()
+    {
+        if (quitting || inGame || untold is null) return;
+        tray.Hint("自動剪片", untold);
+        untold = null;
+    }
+
+    void ChooseClipFolder()
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "剪好的影片要存在哪裡", InitialDirectory = Directory.Exists(clips.Folder) ? clips.Folder : "" };
+        if (dialog.ShowDialog(window) == true && !clips.Move(dialog.FolderName)) MessageBox.Show(window!, "這個資料夾不能存東西，換一個試試。", "霜線", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    void ChooseSong()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "選一首歌", Filter = Songs.Filter };
+        if (dialog.ShowDialog(window) == true) _ = AddSongAsync(dialog.FileName, chosen: true);
+    }
+
+    /// <param name="chosen">true＝使用者剛剛選的，直接放給他聽；下載好自動收進來的只加進清單</param>
+    async Task AddSongAsync(string file, bool chosen)
+    {
+        object told;
+        try { told = new { added = await clips.AddSongAsync(file), chosen }; }
+        catch (Exception e) when (e is Frostline.Clips.StopException or IOException or UnauthorizedAccessException) { told = new { failed = "這首歌放不進來，換一首試試" }; }
+        window?.Web?.Post("songs", told);
     }
 
     void OnBroadcast()
@@ -171,6 +209,9 @@ sealed partial class AppHost
             case "open" when data.ValueKind == JsonValueKind.Object && data.TryGetProperty("url", out var url) && url.ValueKind == JsonValueKind.String: WebPane.OpenOutside(url.GetString()); break;
             case "wipeRatings": _ = WipeAsync(); break;
             case "arrived": drawn.TrySetResult(); break;
+            case "song": ui.BeginInvoke(ChooseSong); break;
+            case "songsOnline": clips.Songs.Follow(); WebPane.OpenOutside(Songs.Official); break;
+            case "clipFolder": ui.BeginInvoke(ChooseClipFolder); break; // 等網頁這則訊息處理完再開，不然網頁會卡住
         }
     }
 
@@ -198,9 +239,9 @@ sealed partial class AppHost
         overlays.Dispose();
         tray.Dispose();
         clipboard?.Dispose();
-        var silent = Task.Run(broadcast.Dispose);
+        var silent = Task.WhenAll(Task.Run(broadcast.Dispose), Task.Run(clips.Dispose));
         if (window is not null) { window.Quitting = true; window.Close(); }
-        await Task.WhenAny(silent, Task.Delay(3000));
+        await Task.WhenAny(silent, Task.Delay(9000));
         try
         {
             await live.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(3));

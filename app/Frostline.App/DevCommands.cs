@@ -23,7 +23,9 @@ namespace Frostline.App;
 /// 開發時檢查用的參數，做完就結束，不和正在執行的霜線互相影響：
 ///   --smoke 秒數 [量幾秒] [--minimized]                 開主畫面、量記憶體與 CPU、放掉 WebView2 再量一次；
 ///                                                       加上 --mock 而且對局開始了，就量對局中的，並等到打完看主畫面有沒有回來
-///   --shots 資料夾 #/路徑 [#/路徑 ...]                    把每一頁存成圖片與文字；有 --mock 時 #/live 會跟著拍到打完，每個階段另存一份資料
+///   --shots 資料夾 #/路徑 [#/路徑 ...]                    把每一頁存成圖片與文字；有 --mock 時 #/live 會跟著拍到打完，每個階段另存一份資料。
+///                                                       路徑之間可以夾步驟：click:選擇器（真的滑鼠點下去）、js:程式（印出結果）、shot:檔名。
+///                                                       平常不搶焦點；加上 --front 會像真的在用一樣拿到焦點，檢查全螢幕才需要
 ///   --serve 埠號 [--web 資料夾]                           不開視窗，把網頁和 /api 放在 http://127.0.0.1:埠號/ 給瀏覽器看；有 --mock 才有對局
 ///   --render-overlay live.json 輸出.png [ratings|augments|tiers|letters|select|build|foes] [畫面高度] [背景圖]  把浮窗畫成圖檔；select:2 是滑鼠停在由上往下第三位隊友那一列
 /// </summary>
@@ -37,6 +39,7 @@ static class DevCommands
         Console.SetOut(output);
         // 和平常使用的資料分開；要搶同一個資料庫或 WebView2 資料夾會量不準
         Paths.Data = Path.Combine(AppContext.BaseDirectory, "data-dev");
+        Clips.Wishes.DefaultFolder = Path.Combine(Paths.Data, "霜線剪片");
         try
         {
             switch (args[0])
@@ -139,14 +142,15 @@ static class DevCommands
         new SettingsStore(Paths.SettingsFile).Update(s => s with { SleepInGame = false }); // 不然一開打視窗就收起來，拍不到
         var host = new AppHost(app, args);
         if (args.Contains("--mock")) host.StartLive(); // 和 --smoke 一樣，沒指定就不連線
-        host.Reveal(activate: false);
+        var front = args.Contains("--front");
+        host.Reveal(activate: front);
         while (await Heading(host) == "") await Task.Delay(50);
         var core = host.Window!.Web!.View.CoreWebView2;
-        host.Window.Web.View.IsEnabled = false; // 視窗就在使用者面前，滑鼠經過或點到都會改變畫面
+        host.Window.Web.View.IsEnabled = front; // 視窗就在使用者面前，滑鼠經過或點到都會改變畫面
 
         async Task<JsonElement> AskAsync(string script)
         {
-            var reply = await core.CallDevToolsProtocolMethodAsync("Runtime.evaluate", JsonSerializer.Serialize(new { expression = script, awaitPromise = true, returnByValue = true }));
+            var reply = await core.CallDevToolsProtocolMethodAsync("Runtime.evaluate", JsonSerializer.Serialize(new { expression = script, awaitPromise = true, returnByValue = true, userGesture = true }));
             return JsonDocument.Parse(reply).RootElement.GetProperty("result").TryGetProperty("value", out var value) ? value : default;
         }
         async Task ShootAsync(string name)
@@ -158,8 +162,19 @@ static class DevCommands
             Console.WriteLine($"已存 {name}（{host.Window.Web.Hash}）");
         }
 
-        foreach (var hash in args.Where(a => a.StartsWith("#/")))
+        async Task ClickAsync(string selector)
         {
+            var at = await AskAsync($"(() => {{ const r = document.querySelector({JsonSerializer.Serialize(selector)}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] }})()");
+            foreach (var kind in (string[])["mouseMoved", "mousePressed", "mouseReleased"])
+                await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent", JsonSerializer.Serialize(new { type = kind, x = at[0].GetDouble(), y = at[1].GetDouble(), button = kind == "mouseMoved" ? "none" : "left", clickCount = 1 }));
+        }
+
+        foreach (var hash in args.Skip(2))
+        {
+            if (hash.StartsWith("click:")) { await ClickAsync(hash[6..]); continue; }
+            if (hash.StartsWith("js:")) { Console.WriteLine(await AskAsync(hash[3..])); continue; }
+            if (hash.StartsWith("shot:")) { await ShootAsync(hash[5..]); continue; }
+            if (!hash.StartsWith("#/")) continue;
             // 換頁要等資料，等內容真的換掉才算到了
             await AskAsync($$"""(async () => { const old = document.querySelector('#outlet').firstChild; if (location.hash === '{{hash}}') return; location.hash = '{{hash}}'; while (document.querySelector('#outlet').firstChild === old) await new Promise(r => setTimeout(r, 50)) })()""");
             if (hash != "#/live" || !args.Contains("--mock")) { await ShootAsync(hash == "#/" ? "home" : hash[2..].Replace('/', '-')); continue; }
@@ -196,7 +211,8 @@ static class DevCommands
         if (args.Contains("--mock")) live.Start(); // 和 --smoke 一樣，沒指定就不連線
         var web = args.SkipWhile(a => a != "--web").ElementAtOrDefault(1) ?? Path.Combine(AppContext.BaseDirectory, "web");
         using var broadcast = new Broadcast(settings);
-        var bridge = new ApiBridge(web, settings, stats, ratings, new(() => live.Current, () => live.Fill, () => client.Current.MyPuuid, () => Environment.WorkingSet, broadcast, Games: games));
+        using var clips = new Clipping(settings);
+        var bridge = new ApiBridge(web, settings, stats, ratings, new(() => live.Current, () => live.Fill, () => client.Current.MyPuuid, () => Environment.WorkingSet, broadcast, Games: games, Clips: clips));
         using var listener = new HttpListener { Prefixes = { $"http://127.0.0.1:{port}/" } };
         listener.Start();
         Console.WriteLine($"http://127.0.0.1:{port}/　網頁：{web}");
@@ -208,7 +224,7 @@ static class DevCommands
             {
                 using var body = new MemoryStream();
                 await context.Request.InputStream.CopyToAsync(body);
-                var reply = await bridge.HandleAsync(context.Request.HttpMethod, context.Request.Url!, body.ToArray());
+                var reply = await bridge.HandleAsync(context.Request.HttpMethod, context.Request.Url!, body.ToArray(), context.Request.Headers["Range"]);
                 context.Response.StatusCode = reply.Status;
                 foreach (var line in reply.Headers.Split("\r\n")) context.Response.Headers.Add(line);
                 await context.Response.OutputStream.WriteAsync(reply.Body);

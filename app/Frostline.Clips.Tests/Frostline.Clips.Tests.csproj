@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 自動剪片的測試，和其他測試分開：要裝 ffmpeg、要 NVIDIA 顯示卡，會開一個幾乎看不見的假遊戲視窗真的錄、真的剪，大約一分鐘。
+       怎麼跑寫在 docs/自動剪片.md -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Frostline.Clips.Tests</RootNamespace>
+    <NoWarn>$(NoWarn);CS1998</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Frostline.Clips\Frostline.Clips.csproj" />
+  </ItemGroup>
+</Project>

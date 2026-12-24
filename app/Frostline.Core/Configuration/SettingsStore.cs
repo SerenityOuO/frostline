@@ -105,6 +105,12 @@ public sealed partial class SettingsStore : ISettingsStore
         "convertId" => s with { ConvertId = Flag(value) ?? s.ConvertId },
         "idTwoLines" => s with { IdTwoLines = Flag(value) ?? s.IdTwoLines },
         "liveSounds" => s with { LiveSounds = Names(value) is { } names && !names.SequenceEqual(s.LiveSounds) ? names : s.LiveSounds },
+        "clips" => s with { Clips = Flag(value) ?? s.Clips },
+        "clipFolders" => s with { ClipFolders = Names(value) is { } folders && folders.All(Path.IsPathFullyQualified) && !folders.SequenceEqual(s.ClipFolders) ? folders : s.ClipFolders },
+        "clipSounds" => s with { ClipSounds = Names(value) is { } names && !names.SequenceEqual(s.ClipSounds) ? names : s.ClipSounds },
+        "clipMic" => s with { ClipMic = Flag(value) ?? s.ClipMic },
+        "clipHeight" => s with { ClipHeight = OneOf(value, 1080, 1440, 2160) ?? s.ClipHeight },
+        "clipLimit" => s with { ClipLimit = OneOf(value, 0, 10, 20, 50) ?? s.ClipLimit },
         "installDirectory" when value.ValueKind == JsonValueKind.Null => s with { InstallDirectory = null },
         "installDirectory" => s with { InstallDirectory = Text(value) is { } path && Path.IsPathFullyQualified(path) ? path : s.InstallDirectory },
         "overlayPosition" when value.ValueKind == JsonValueKind.Null => s with { OverlayPosition = null },
@@ -114,6 +120,7 @@ public sealed partial class SettingsStore : ISettingsStore
 
     static string? Text(JsonElement value) => value.ValueKind == JsonValueKind.String ? value.GetString() : null;
     static string? OneOf(JsonElement value, params string[] allowed) => Text(value) is { } text && allowed.Contains(text) ? text : null;
+    static int? OneOf(JsonElement value, params int[] allowed) => value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number) && allowed.Contains(number) ? number : null;
     static bool? Flag(JsonElement value) => value.ValueKind switch { JsonValueKind.True => true, JsonValueKind.False => false, _ => null };
 
     static double[]? Position(JsonElement value)
@@ -124,7 +131,7 @@ public sealed partial class SettingsStore : ISettingsStore
         return spot.All(x => x is >= 0 and <= 1) ? spot : null;
     }
 
-    /// <summary>程式名稱的清單，大小寫不同算同一個。</summary>
+    /// <summary>程式名稱或資料夾的清單，大小寫不同算同一個。</summary>
     static string[]? Names(JsonElement value)
     {
         if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() > 100) return null;

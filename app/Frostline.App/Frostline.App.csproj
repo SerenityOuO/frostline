@@ -13,6 +13,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
     <ProjectReference Include="..\Frostline.Core\Frostline.Core.csproj" />
+    <ProjectReference Include="..\Frostline.Clips\Frostline.Clips.csproj" />
     <EmbeddedResource Include="frostline.ico" LogicalName="frostline.ico" />
     <Content Include="..\..\web\**\*" LinkBase="web" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

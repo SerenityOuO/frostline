@@ -55,15 +55,16 @@ async function show(shared, scrollTo) {
   let view
   try { view = await page(target.params) } catch (e) { view = failure(e) }
   if (mine !== token) return
-  await transition(() => {
+  const moved = await transition(() => {
     current?.dispose?.()
+    view.mount?.()   // 舊的那一頁已經拍下來了，要從那邊拿東西過來的現在才拿
     current = view
     outlet.replaceChildren(view.el)
     outlet.scrollTop = scrollTo
     document.title = `${view.title ?? target.route.meta.title} · 霜線`
     hooks.onRoute(target)
-  }, shared)
-  view.entered?.()
+  }, shared, view.home)
+  view.entered?.(moved)
 }
 function failure(e) {
   const el = document.createElement('section')

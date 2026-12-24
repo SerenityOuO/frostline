@@ -13,8 +13,17 @@ import { fileURLToPath } from 'node:url'
 export const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 const FIX = join(ROOT, 'tests', 'fixtures')
 const EDGE = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe'].find(existsSync)
-const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml' }
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.wav': 'audio/wav' }
 const PICTURE = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#567"/></svg>'
+const STRIP = PICTURE.replace(/width="64" height="64">/, 'width="2688" height="136">')   // 時間軸的小圖：一格 112 寬，24 格
+// 40 秒的假歌：一段小聲、一段大聲輪流，看得出波形
+const SONG = (() => {
+  const rate = 8000, n = rate * 40, body = Buffer.alloc(44 + n * 2)
+  body.write('RIFF', 0); body.writeUInt32LE(36 + n * 2, 4); body.write('WAVEfmt ', 8); body.writeUInt32LE(16, 16); body.writeUInt16LE(1, 20); body.writeUInt16LE(1, 22)
+  body.writeUInt32LE(rate, 24); body.writeUInt32LE(rate * 2, 28); body.writeUInt16LE(2, 32); body.writeUInt16LE(16, 34); body.write('data', 36); body.writeUInt32LE(n * 2, 40)
+  for (let i = 0; i < n; i++) body.writeInt16LE(Math.round(Math.sin(i * .35) * (Math.floor(i / rate / 5) % 2 ? 24000 : 5000)), 44 + i * 2)
+  return body
+})()
 export const read = async name => JSON.parse(await readFile(join(FIX, name), 'utf8'))
 export const wait = ms => new Promise(r => setTimeout(r, ms))
 
@@ -29,7 +38,7 @@ const waiting = new Map()
 function fileOf(path) {
   if (path === '/api/live') return `ui/${view.live}.json`
   if (path === '/api/ak/data/versions.json') return 'aramkit/versions.json'
-  if (/^\/api\/(sources|about|update|games|avg\/.+|rating\/.+)$/.test(path)) return `ui/${path.slice(5).replaceAll('/', '_')}.json`
+  if (/^\/api\/(sources|about|update|games|clips|clips\/sounds|avg\/.+|rating\/.+)$/.test(path)) return `ui/${path.slice(5).replaceAll('/', '_')}.json`
   const stats = path.match(/^\/api\/ak\/data\/[^/]+\/stats\/all\/(.+)$/), names = path.match(/^\/api\/ak\/.+\/resources\/(.+)$/)
   if (names) return `aramkit/res-${names[1]}`
   const name = stats?.[1].replace('/', '-')
@@ -43,6 +52,12 @@ async function average(path) {
   fill(got.champions ?? [])
   return { sources: (view.give.sources ?? await read('ui/sources.json')).sources, ...got }
 }
+// 影片要能只拿一段，瀏覽器才跳得過去
+function part(req, res, body, type = '.mp4') {
+  const [, a, b] = req.headers.range?.match(/^bytes=(\d+)-(\d*)$/) ?? [], from = Number(a ?? 0), to = Math.min(Number(b || Infinity), body.length - 1)
+  res.writeHead(a ? 206 : 200, { 'Content-Type': TYPES[type], 'Accept-Ranges': 'bytes', ...(a && { 'Content-Range': `bytes ${from}-${to}/${body.length}` }) })
+  res.end(body.subarray(from, to + 1))
+}
 async function answer(req, res) {
   const path = decodeURIComponent(new URL(req.url, 'http://x').pathname)
   const send = (type, body) => { res.writeHead(200, { 'Content-Type': TYPES[type] }); res.end(body) }
@@ -55,6 +70,10 @@ async function answer(req, res) {
     }
     if (path.startsWith('/api/')) view.asked.push(path.slice(5))
     if (/^\/api\/(img|splash)\//.test(path) && view.pictures) return send('.svg', PICTURE)
+    const clip = path.match(/^\/api\/clips\/[^/]+\/(wide|tall|poster|strip)$/)?.[1]
+    if (clip === 'poster' || clip === 'strip') return send('.svg', clip === 'strip' ? STRIP : PICTURE)
+    if (clip && view.pictures) return part(req, res, await readFile(join(FIX, `ui/clip_${clip}.mp4`)))
+    if (path.startsWith('/api/songs/')) return part(req, res, path.includes('壞掉') ? Buffer.from('壞掉') : SONG, '.wav')
     const given = view.give[path.slice(5)]
     if (given) return send('.json', JSON.stringify(given))
     if (given !== null && path.startsWith('/api/avg/')) return send('.json', JSON.stringify(await average(path)))
@@ -68,6 +87,8 @@ const SHELL = `{ const heard = []; window.chrome ??= {}; chrome.webview = { sent
 export const tell = (type, data = null) => js(`chrome.webview.emit(${JSON.stringify(type)}, ${JSON.stringify(data)})`)
 export const push = state => tell('live', state)
 export const sent = () => js('chrome.webview.sent')
+/** 記下頁面送了什麼出去（讀 asked），主程式的回答照 view.give */
+export const watch = () => js(`window.asked = []; { const old = fetch; window.fetch = (u, o) => { if (o?.method === 'POST') asked.push([u.slice(5), JSON.parse(o.body)]); return old(u, o) } } void 0`)
 
 const cdp = (method, params = {}) => new Promise((ok, bad) => { waiting.set(++seq, { ok, bad }); ws.send(JSON.stringify({ id: seq, method, params })) })
 export async function js(expression) {
@@ -83,7 +104,7 @@ export const size = (width, height = 900) => cdp('Emulation.setDeviceMetricsOver
 /** 系統有沒有開「減少動畫」 */
 export const calm = on => cdp('Emulation.setEmulatedMedia', { features: on ? [{ name: 'prefers-reduced-motion', value: 'reduce' }] : [] })
 export async function open(path, ready, change = {}) {
-  settings = { bracket: 'all', theme: 'dark', version: 'latest', motion: 'off', tierNames: 'words', overlaySelect: true, fitMine: true, fitMates: true, foeDamage: true, ...change }
+  settings = { bracket: 'all', theme: 'dark', version: 'latest', motion: 'off', tierNames: 'words', overlaySelect: true, fitMine: true, fitMates: true, foeDamage: true, clips: false, clipFolders: [], clipSounds: ['League of Legends'], clipMic: false, clipHeight: 1080, clipLimit: 20, ...change }
   saved.length = 0
   await cdp('Page.navigate', { url: 'about:blank' })   // 只換 # 後面的話，頁面不會重新載入
   await cdp('Page.navigate', { url: base + (view.ratings ? path.replace('#', '?ratings#') : path) })
@@ -103,6 +124,14 @@ export async function click(selector) {
     } })()`)
   assert.ok(p, `畫面上沒有 ${selector}`)
   for (const type of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, ...p, button: 'left', clickCount: 1 })
+}
+/** 某個東西裡面的一點（左上角是 0,0，右下角是 1,1） */
+export const spot = (selector, x = .5, y = .5) => js(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: r.x + r.width * ${x}, y: r.y + r.height * ${y} } })()`)
+/** 按住、拖過去、放開 */
+export async function drag(from, to) {
+  await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', ...from, button: 'left', buttons: 1, clickCount: 1 })
+  for (const t of [.3, .7, 1]) { await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t, button: 'left', buttons: 1 }); await wait(30) }
+  await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', ...to, button: 'left', clickCount: 1 })
 }
 /** 真的把滑鼠移過去，樣式裡的 :hover 才會生效；不給就移到角落 */
 export async function point(selector) {
@@ -136,7 +165,7 @@ function look() {
   }
   for (const e of document.querySelectorAll('#titlebar *, #nav *, .page *')) {
     const words = [...e.childNodes].filter(n => n.nodeType === 3 && n.data.trim())
-    if ((!words.length && e.tagName !== 'IMG') || e.closest('svg, .sr, .swarm, .live.busy > .live-head') || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+    if ((!words.length && e.tagName !== 'IMG') || e.closest('svg, .sr, .swarm, .clip-pic, .live.busy > .live-head') || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
     const range = document.createRange(), tall = parseFloat(getComputedStyle(e).lineHeight) || Infinity, area = e.closest('#titlebar, #nav, .live-foot') ?? page, frames = []
     for (let p = words.length ? e : e.parentElement; p !== out && p !== document.body; p = p.parentElement) { const how = getComputedStyle(p).overflowX; if (how !== 'visible') frames.push([p.getBoundingClientRect(), /auto|scroll/.test(how)]) }
     for (const box of words.length ? words.flatMap(n => { range.selectNodeContents(n); return [...range.getClientRects()] }) : [e.getBoundingClientRect()]) {
@@ -162,7 +191,9 @@ function look() {
   return [...bad]
 }
 /** 現在這個畫面哪裡擠破了：會往旁邊捲、超出內容區、字被切掉、字和字或字和圖疊在一起。沒事就是空的 */
-export const squeezed = () => js(`(${look})()`)
+export const squeezed = () => js(`${LANDED}.then(${look})`)
+// 關掉動畫時每個樣式變化仍是 1 毫秒的過場，要到下一格畫面才到位；電腦忙的時候那一格會晚 0.2 秒，量太早會看到還沒排好的樣子
+const LANDED = `(async () => { while (document.getAnimations().some(a => a instanceof CSSTransition && a.playState === 'running')) await new Promise(requestAnimationFrame) })()`
 // 比小視窗的下限（380）再窄一點到大螢幕，加上版面會換的界線（420、900、1200）兩邊和大視窗的下限 960
 export const WIDTHS = [360, 380, 400, 420, 460, 899, 900, 960, 1199, 1200, 1280, 1920]
 /** 每一頁在每一種寬度都打開一次，不可以擠破 */
@@ -187,7 +218,7 @@ before(async () => {
   base = `http://127.0.0.1:${server.address().port}/`
   profile = await mkdtemp(join(tmpdir(), 'frostline-web-'))
   // Edge 會自己在背景抓元件更新，所以除了本機一律連不出去
-  edge = spawn(EDGE, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--disable-background-networking', '--disable-component-update', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
+  edge = spawn(EDGE, ['--headless=new', '--mute-audio', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--disable-background-networking', '--disable-component-update', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
   const url = await new Promise((ok, bad) => {
     let log = ''
     edge.stderr.on('data', d => { log += d; const m = log.match(/ws:\/\/\S+/); if (m) ok(m[0]) })

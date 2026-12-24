@@ -21,7 +21,7 @@ const SPLASH = 'https://cdn.communitydragon.org/latest/champion/'
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml',
+  '.json': 'application/json; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.wav': 'audio/wav',
 }
 
 let queue = Promise.resolve()
@@ -76,7 +76,22 @@ async function taiwan(path) {
 }
 
 // 和 Contracts.cs 的 Settings 一樣
-let settings = { bracket: 'all', theme: 'system', version: 'latest', motion: 'on', autoAccept: false, overlaySelect: true, fitMine: true, fitMates: true, foeDamage: true, writeBuilds: true, overlayAugments: true, augmentStyle: 'number', tierNames: 'words', overlayRatings: true, idleFill: false, startWithWindows: false, sleepInGame: true, installDirectory: null, overlayPosition: null }
+let settings = { bracket: 'all', theme: 'system', version: 'latest', motion: 'on', autoAccept: false, overlaySelect: true, fitMine: true, fitMates: true, foeDamage: true, writeBuilds: true, overlayAugments: true, augmentStyle: 'number', tierNames: 'words', overlayRatings: true, idleFill: false, startWithWindows: false, sleepInGame: true, clips: false, clipFolders: [], clipSounds: ['League of Legends'], clipMic: false, clipHeight: 1080, clipLimit: 20, installDirectory: null, overlayPosition: null }
+
+// 影片和聲音要能只拿一段，不然拖不動
+function part(req, res, type, body) {
+  const [, a, b] = req.headers.range?.match(/^bytes=(\d+)-(\d*)$/) ?? [], from = Number(a ?? 0), to = Math.min(Number(b || Infinity), body.length - 1)
+  return send(res, a ? 206 : 200, type, body.subarray(from, to + 1), { 'Accept-Ranges': 'bytes', ...(a && { 'Content-Range': `bytes ${from}-${to}/${body.length}` }) })
+}
+
+// 40 秒的假歌：小聲、大聲輪流，看得出波形
+function song() {
+  const rate = 8000, n = rate * 40, body = Buffer.alloc(44 + n * 2)
+  body.write('RIFF', 0); body.writeUInt32LE(36 + n * 2, 4); body.write('WAVEfmt ', 8); body.writeUInt32LE(16, 16); body.writeUInt16LE(1, 20); body.writeUInt16LE(1, 22)
+  body.writeUInt32LE(rate, 24); body.writeUInt32LE(rate * 2, 28); body.writeUInt16LE(2, 32); body.writeUInt16LE(16, 34); body.write('data', 36); body.writeUInt32LE(n * 2, 40)
+  for (let i = 0; i < n; i++) body.writeInt16LE(Math.round(Math.sin(i * .35) * (Math.floor(i / rate / 5) % 2 ? 9000 : 2000)), 44 + i * 2)
+  return body
+}
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`)
@@ -110,6 +125,12 @@ const server = http.createServer(async (req, res) => {
       }
       return json(res, 200, settings)
     }
+    // 剪好的影片用合成的假影片；可以收藏、刪除（下次重新整理會回來），不能縮短，也不會真的匯出
+    const clip = path.match(/^\/api\/clips\/[^/]+\/(wide|tall|poster|strip)$/)?.[1]
+    if (clip === 'poster' || clip === 'strip') return send(res, 200, TYPES['.svg'], `<svg xmlns="http://www.w3.org/2000/svg" width="${clip === 'strip' ? 2688 : 640}" height="${clip === 'strip' ? 136 : 360}"><rect width="100%" height="100%" fill="#34506f"/></svg>`)
+    if (clip) return part(req, res, TYPES['.mp4'], await readFile(join(SITE, 'tests', 'fixtures', 'ui', `clip_${clip}.mp4`)))
+    if (path.startsWith('/api/songs/')) return part(req, res, TYPES['.wav'], song())
+    if (/^\/api\/clips\/(star|delete|open|join|unjoin)$/.test(path)) return json(res, 200, {})
     if (path.startsWith('/api/')) {
       // 對局與隱藏分在開發時用假資料，檔案放 tests/fixtures/ui/
       const file = join(SITE, 'tests', 'fixtures', 'ui', path.slice(5).replace(/[^\w-]/g, '_') + '.json')

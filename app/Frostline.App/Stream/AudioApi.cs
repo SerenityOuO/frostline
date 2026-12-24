@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Frostline.Live;
 
 namespace Frostline.App.Stream;
 
@@ -82,9 +83,9 @@ static unsafe class AudioApi
     /// <param name="name">同名的其他份也算進來；null＝只看這一份</param>
     public static ISimpleAudioVolume[] SessionVolumes(int root, string? name)
     {
-        var programs = Programs.Snapshot();
-        var ids = Programs.Tree(root, programs);
-        if (name is not null) ids.UnionWith(programs.Where(p => Programs.Same(p.Value.Name, name)).Select(p => p.Key));
+        var programs = Processes.Snapshot();
+        var ids = Processes.Tree(root, programs);
+        if (name is not null) ids.UnionWith(programs.Where(p => Processes.Same(p.Value.Name, name)).Select(p => p.Key));
 
         List<ISimpleAudioVolume> playing = [], idle = [];
         foreach (var device in Outputs((IMMDeviceEnumerator)new MMDeviceEnumerator()))

@@ -94,14 +94,15 @@ sealed class WebPane : IDisposable
         if (!IsOurs(uri)) { e.Response = environment.CreateWebResourceResponse(null, 403, "Blocked", ""); return; }
 
         var method = e.Request.Method;
+        var range = e.Request.Headers.Contains("Range") ? e.Request.Headers.GetHeader("Range") : null;
         using var body = new MemoryStream();
         e.Request.Content?.CopyTo(body);
         var deferral = e.GetDeferral();
-        var reply = await Task.Run(() => bridge.HandleAsync(method, new Uri(uri), body.ToArray()));
+        var reply = await Task.Run(() => bridge.HandleAsync(method, new Uri(uri), body.ToArray(), range));
         if (reply.Status >= 500) Failures++;
         try
         {
-            if (!closed) e.Response = environment.CreateWebResourceResponse(new MemoryStream(reply.Body), reply.Status, reply.Status == 200 ? "OK" : "Error", reply.Headers);
+            if (!closed) e.Response = environment.CreateWebResourceResponse(new MemoryStream(reply.Body), reply.Status, reply.Reason, reply.Headers);
             deferral.Complete(); // 頁面收掉了也要說一聲，不然 WebView2 會等它好幾秒才肯結束
         }
         catch (Exception x) when (x is COMException or InvalidOperationException) { Log.Info($"WebView2 停止時還有一個要求沒回（{x.GetType().Name}）"); }

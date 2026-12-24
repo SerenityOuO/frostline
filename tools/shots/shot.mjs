@@ -13,7 +13,7 @@ const EDGE = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C
 const BASE = plan.base || 'http://127.0.0.1:5178/'
 await mkdir(outDir, { recursive: true })
 const profile = await mkdtemp(join(tmpdir(), 'frostline-shot-'))
-const edge = spawn(EDGE, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--hide-scrollbars',
+const edge = spawn(EDGE, ['--headless=new', '--mute-audio', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--hide-scrollbars',
   // 只准連本機：不讓瀏覽器自己在背景抓更新，頁面不小心連外也會馬上看到錯誤
   '--disable-background-networking', '--disable-component-update', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE localhost', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
 const wsUrl = await new Promise((ok, bad) => {

@@ -8,7 +8,7 @@ namespace Frostline.App;
 
 /// <summary>
 /// 換成新版的那一段：挑沒人在用的時候，把自己交給新版的安裝檔（tools/installer/Update.cs），重開之後再接回來。都在畫面執行緒上。
-/// 選角和對局中不連網、不下載、不換；直播中不換。
+/// 選角和對局中不連網、不下載、不換；直播中、正在匯出影片時不換。背景正在剪的可以換，下次打開會接著剪。
 /// </summary>
 sealed partial class AppHost
 {
@@ -19,7 +19,7 @@ sealed partial class AppHost
     long lastSeen;
     bool leaving, cardWanted, rehearsing;
 
-    string? Busy => broadcast.Running ? "live" : InMatch(live.Current.Phase) ? "game" : null;
+    string? Busy => broadcast.Running ? "live" : InMatch(live.Current.Phase) ? "game" : clips.Joining is not null ? "join" : null;
     static bool InMatch(GamePhase phase) => phase is GamePhase.Ready or GamePhase.Select or GamePhase.Loading or GamePhase.Game;
 
     void WireUpdates()

@@ -119,7 +119,7 @@ public sealed class Broadcast : IDisposable
         SoundRow Closed(LiveSound s, bool on) => new(s.Name, s.Process, s.Only, Friendly(s.Name) + ((s.Only ? alive(s.Process) : running(s.Name)) ? "（背景執行中）" : "（未開啟）"), on, false);
     }
 
-    static string Label(OpenWindow w)
+    internal static string Label(OpenWindow w)
     {
         const int Max = 38;
         var title = w.Title;
@@ -127,7 +127,7 @@ public sealed class Broadcast : IDisposable
         return title.Contains(w.Name, StringComparison.OrdinalIgnoreCase) ? title : $"{title} ({w.Name})";
     }
 
-    static string Friendly(string name) => Same(name, "chrome") ? "Chrome 瀏覽器" : Same(name, Game) ? "LOL 遊戲" : name;
+    internal static string Friendly(string name) => Same(name, "chrome") ? "Chrome 瀏覽器" : Same(name, Game) ? "LOL 遊戲" : name;
     static bool Same(string a, string b) => a.Equals(b, StringComparison.OrdinalIgnoreCase);
 
     public void Dispose()

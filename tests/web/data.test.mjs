@@ -81,8 +81,8 @@ test('設定頁：每一站的版本、有沒有算進平均、沒算的原因�
   const cells = await js(`[...document.querySelectorAll('.sites tbody tr')].map(r => [...r.children].map(c => c.innerText.trim()))`)
   assert.deepEqual(cells.map(c => [c[0], c[1], c[2], c[5]]), [['ARAMKit', '國服', '16.24', '有'], ['AramHex', '國服', '16.24', '有'], ['AramMeta', '台服', '16.23', '版本不同，沒算']])
   assert.equal(cells[2][3], '—', '沒有日期')
-  assert.equal(await js(`document.querySelector('.page .fold').open`), false, '來源與聲明平常收著')
-  await click('.page .fold > summary')
+  assert.equal(await js(`document.querySelector('.fold:has(.sources)').open`), false, '來源與聲明平常收著')
+  await click('.fold:has(.sources) > summary')
   assert.match(await text('.sources'), /你的英雄聯盟是 16\.24 版/)
   assert.match(await text('.sources'), /CC BY-NC 4\.0/)
   assert.ok(await js(`[...document.querySelectorAll('.sources a')].some(a => a.textContent === 'Data: AramMeta' && a.href.includes('?ref=frostline'))`))
@@ -211,7 +211,7 @@ test('ARAMKit 的檔拿不到：平均照樣顯示，只少了選取率、藍紅
 })
 
 test('完全沒有資料又連不上：講清楚，連上後按一下就好', async () => {
-  view.give = { 'ak/data/versions.json': null }
+  view.give = { 'ak/data/versions.json': null, live: { ...await read('ui/live.json'), phase: 'idle' } }
   try {
     await open('#/champions', '.page.empty .btn')
     assert.match(await text('.page'), /還沒有統計資料，現在又連不上資料網站/)
@@ -220,6 +220,19 @@ test('完全沒有資料又連不上：講清楚，連上後按一下就好', as
   } finally { view.give = {} }
   await click('.page.empty .btn')
   await until(`!!document.querySelector('.rt-row')`, '連上了')
+})
+
+test('對局中第一次打開：說明是因為在打，不怪網路；打完自己載入，不用按', async () => {
+  const live = await read('ui/live_cards.json')
+  try {
+    for (const phase of ['loading', 'game']) {
+      view.give = { 'ak/data/versions.json': null, live: { ...live, phase } }
+      await open('#/champions', '.page.empty')
+      assert.match(await text('.page'), /對局中不連網，等這場打完會自己載入/, phase)
+      assert.doesNotMatch(await text('.page'), /連不上|網路連線|再試/, phase)
+    }
+  } finally { view.give = {} }
+  await until(`!!document.querySelector('.rt-row')`, '打完自己載入')
 })
 
 test('主程式抓到新資料：開著的頁面換一次新的；已經動過的頁面不換，下次打開才是新的', async () => {
