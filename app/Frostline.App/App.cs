@@ -14,9 +14,9 @@ public static class Program
     static bool told;
 
     [STAThread]
-    public static int Main(string[] args) => args is ["--live"] ? Stream.LiveHost.Run() : Open(args);
+    public static int Main(string[] args) => args switch { ["--live"] => Stream.LiveHost.Run(), ["--clips", ..] => ClipHost.Run(args), _ => Open(args) };
 
-    // 和 Main 分開，直播行程才不會載入用不到的 WPF
+    // 和 Main 分開，直播和剪片的行程才不會載入用不到的 WPF
     [MethodImpl(MethodImplOptions.NoInlining)]
     static int Open(string[] args)
     {

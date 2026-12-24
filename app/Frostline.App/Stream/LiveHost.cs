@@ -28,7 +28,7 @@ static unsafe class LiveHost
     {
         try
         {
-            KeepFullSpeed();
+            Power.KeepFullSpeed();
             Open();
             new Thread(FollowParent) { IsBackground = true }.Start();
             while (GetMessageW(out var message, 0, 0, 0) > 0) DispatchMessageW(message);
@@ -43,16 +43,6 @@ static unsafe class LiveHost
 
     static LiveReport Describe(Exception e) => e is LiveFailure known ? new(known.Message, known.Detail)
         : new("直播出了狀況，先停下來了。再開一次通常就會好。", $"{e.GetType().Name}：{e.Message}");
-
-    /// <summary>霜線在對局中會降優先權，這時開直播會一起被降下來；視窗又整個看不到，系統會當成可以省電的程式。兩個都要講明不要。</summary>
-    static void KeepFullSpeed()
-    {
-        using var me = Process.GetCurrentProcess();
-        me.PriorityClass = ProcessPriorityClass.Normal;
-        const uint speed = 1, timer = 4; // 不省電、不理會畫面被蓋住就放慢計時器的規則
-        var throttling = new Native.PowerThrottling { Version = 1, ControlMask = speed | timer };
-        Native.SetProcessInformation(me.Handle, 4 /* ProcessPowerThrottling */, ref throttling, sizeof(Native.PowerThrottling));
-    }
 
     /// <summary>主程式要求停止、結束或當掉時標準輸入都會關閉，直播不可以自己留下來。</summary>
     static void FollowParent()

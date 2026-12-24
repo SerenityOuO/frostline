@@ -28,7 +28,9 @@ sealed class MainWindow : Window
     readonly DispatcherTimer rest = new() { Interval = RestAfter };
     WebPane? web;
     string hash = "";
-    nint handle;
+    nint handle, style;
+    bool full;
+    PixelRect beforeFull;
 
     public UiState State { get; private set; }
     public bool Quitting { get; set; }
@@ -102,19 +104,43 @@ sealed class MainWindow : Window
 
     public void SavePlace()
     {
-        if (WindowState == WindowState.Minimized) return; // 縮到工作列時量到的不是真的位置
+        if (full || WindowState == WindowState.Minimized) return; // 全螢幕、縮到工作列時量到的不是真的位置
         if (State.Wide) State = State with { Maximized = WindowState == WindowState.Maximized };
         if (WindowState == WindowState.Normal && Native.GetWindowRect(handle, out var r))
             State = State.Wide ? State with { Left = r.Left, Top = r.Top, Width = r.Width, Height = r.Height } : State with { Small = new(r.Left, r.Top, r.Width, r.Height) };
         State.Save();
     }
 
-    void FitContent() => holder.Padding = new Thickness(0, WindowState == WindowState.Maximized ? 0 : TopGrip, 0, 0);
+    void FitContent() => holder.Padding = new Thickness(0, full || WindowState == WindowState.Maximized ? 0 : TopGrip, 0, 0);
+
+    /// <summary>影片全螢幕：視窗蓋住整個螢幕，連工作列也蓋住；看完回到原本的位置和大小。</summary>
+    void SetFull(bool on)
+    {
+        if (on == full) return;
+        if (on)
+        {
+            SavePlace();
+            Native.GetWindowRect(handle, out beforeFull);
+            style = Native.GetWindowLongPtrW(handle, Native.GWL_STYLE);
+        }
+        full = on;
+        MaxWidth = on || State.Wide ? double.PositiveInfinity : SmallMax;
+        // 沒有外框的視窗蓋滿螢幕，系統才會當成全螢幕、把工作列放到後面
+        Native.SetWindowLongPtrW(handle, Native.GWL_STYLE, on ? style & ~Native.WS_FRAME : style);
+        Native.SetDwm(handle, Native.DwmOption.CornerStyle, on ? 1 : 2);
+        FitContent();
+        var place = on ? Native.Screen(handle) : beforeFull;
+        Native.SetWindowPos(handle, 0, place.Left, place.Top, place.Width, place.Height, Native.SWP_FRAMECHANGED | Native.SWP_NOOWNERZORDER);
+    }
 
     unsafe nint OnWindowMessage(nint window, int message, nint w, nint l, ref bool handled)
     {
         switch (message)
         {
+            case Native.WM_NCCALCSIZE when w != 0 && full:
+                handled = true;
+                return 0;
+
             case Native.WM_NCCALCSIZE when w != 0:
                 // 只拿掉上面的標題列，其他邊照系統算
                 var rect = (PixelRect*)l;
@@ -130,7 +156,7 @@ sealed class MainWindow : Window
                 handled = true;
                 return 0;
 
-            case Native.WM_NCHITTEST when WindowState == WindowState.Normal && Native.GetWindowRect(window, out var bounds):
+            case Native.WM_NCHITTEST when !full && WindowState == WindowState.Normal && Native.GetWindowRect(window, out var bounds):
                 int x = (short)(l & 0xFFFF), y = (short)(l >> 16 & 0xFFFF);
                 var scale = Native.GetDpiForWindow(window) / 96.0;
                 if (y < bounds.Top || y >= bounds.Top + TopGrip * scale) break;
@@ -208,7 +234,7 @@ sealed class MainWindow : Window
     {
         if (web is not null) return;
         var pane = web = new WebPane(bridge, Palette.IsDark(settings.Current.Theme));
-        pane.Message += (type, data) => Message?.Invoke(type, data);
+        pane.Message += (type, data) => { if (type == "full") SetFull(data.ValueKind == JsonValueKind.True); else Message?.Invoke(type, data); };
         pane.Crashed += () => Dispatcher.BeginInvoke(() => { if (web == pane) { CloseWeb(); if (IsVisible) _ = OpenWeb(); } });
         holder.Child = pane.View;
         try { await pane.OpenAsync(hash, settings.Current.Theme); }
@@ -234,6 +260,7 @@ sealed class MainWindow : Window
     {
         if (web is null) return;
         hash = web.Hash;
+        SetFull(false);
         holder.Child = null;
         web.Dispose();
         web = null;

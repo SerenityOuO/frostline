@@ -62,12 +62,42 @@ function broadcast(first) {
   return { rows: [row('直播模式（DC 選 720P 也清楚）', null, live, 'live'), title, list, more], dispose: () => { forget(); removeEventListener('focus', refresh) } }
 }
 
+// 影片存在哪裡、錄誰的聲音。平常會勾的（遊戲、麥克風、Discord）固定在上面，其他開著的程式收起來
+function clipRows(films, first) {
+  const problem = h('p', { class: 'problem', role: 'status' }), folder = h('span')
+  const show = ({ problem: why, folder: at }) => {
+    problem.textContent = why ?? ''; problem.hidden = !why
+    folder.textContent = at.split('\\').slice(-2).join('\\'); folder.title = at
+  }
+  const line = (label, on, onChange) => h('label', null, h('span', null, label), toggle({ label, value: on, onChange }))
+  const usual = h('div', { class: 'sounds', role: 'group', 'aria-label': '影片錄誰的聲音' }), others = h('div', { class: 'sounds' })
+  const more = h('details', { class: 'fold others' }, h('summary', null, '其他開著的程式'), others)
+  const has = name => state.clipSounds.some(n => n.toLowerCase() === name.toLowerCase())
+  const program = s => line(s.label, has(s.name), on => set({ clipSounds: [...state.clipSounds.filter(n => n.toLowerCase() !== s.name.toLowerCase()), ...(on ? [s.name] : [])] }))
+  const list = sounds => {
+    const [game, ...rest] = sounds.usual
+    usual.replaceChildren(program(game), line('麥克風', state.clipMic, on => set({ clipMic: on })), ...rest.map(program))
+    others.replaceChildren(...sounds.others.map(program))
+    more.hidden = !sounds.others.length
+  }
+  show(films); list(first)
+  const again = () => api('clips').then(show, () => {})
+  const reopen = () => { if (!more.contains(document.activeElement)) api('clips/sounds').then(list, () => {}) }   // 切出去開了別的程式，回來清單要是新的
+  const forget = [hear('clips', again), onChange(patch => { if ('clipFolders' in patch) again() })]
+  addEventListener('focus', reopen)
+  return {
+    problem, dispose: () => { for (const stop of forget) stop(); removeEventListener('focus', reopen) },
+    rows: [row('影片存在哪裡', '換了地方，之前的影片還是看得到。', h('div', { class: 'set-place' }, folder, h('button', { class: 'btn quiet', type: 'button', onClick: () => send('clipFolder') }, '更改')), 'clipFolder'),
+      row('錄誰的聲音', null, null, 'clipSounds'), usual, more],
+  }
+}
+
 export default async function settings() {
-  const [about, sites, live, cast] = await Promise.all(['about', 'sources', 'live', 'broadcast'].map(p => api(p).catch(() => null)))
+  const [about, sites, live, cast, films, sounds] = await Promise.all(['about', 'sources', 'live', 'broadcast', 'clips', 'clips/sounds'].map(p => api(p).catch(() => null)))
   const controls = {} // 設定名稱 → 畫面上的開關
   const flag = (key, name, why, ...marks) => row(name, why, controls[key] = toggle({ label: name, value: !!state[key], onChange: v => set({ [key]: v }) }), key, ...marks)
   const pick = (key, name, why, options) => row(name, why, controls[key] = segmented({ label: name, value: state[key] ?? options[0].value, options, onChange: v => set({ [key]: v }) }), key)
-  const stream = cast && broadcast(cast)
+  const stream = cast && broadcast(cast), clips = films && sounds && clipRows(films, sounds)
   const el = h('div', { class: 'page settings' },
     h('h1', null, '設定'),
     section('game', '遊戲中', null,
@@ -83,6 +113,10 @@ export default async function settings() {
       flag('foeDamage', '跟著對面換防禦裝', '對面大多打物理、或大多打魔法時，推薦的防禦裝會換成擋得住的。照每位英雄平常打的傷害估的，不是統計出來的，所以寫的勝率不會變。',
         risk('mid', 'Riot 不喜歡工具在對局中替玩家下結論。服務條款也寫了，用未授權的第三方程式可能被處分。')),
       RATINGS && flag('overlayRatings', '開局顯示每個人的隱藏分', '載入畫面時出現，進場後自動收起。按 Alt+` 可以再叫出來。', h('kbd', null, 'Alt+`'), risk('mid', 'Riot 不准工具推算隱藏分，但沒有寫會罰玩家。'))),
+    clips && section('clips', '自動剪片', null,
+      flag('clips', '打完自動剪出精彩片段', '打的時候在背景錄遊戲畫面，打完把擊殺剪成一段一段，放在左邊的「影片」。要裝 ffmpeg，而且只支援 NVIDIA 顯示卡。改了下一場開始算。'), clips.problem, clips.rows,
+      pick('clipHeight', '解析度', '橫式影片的大小，不會比遊戲本身大。直式固定 1080×1920。', [{ value: 1080, label: '1080p' }, { value: 1440, label: '2K' }, { value: 2160, label: '4K' }]),
+      pick('clipLimit', '最多留多少', '超過就從最舊的開始刪，收藏的不刪。', [{ value: 10, label: '10 GB' }, { value: 20, label: '20 GB' }, { value: 50, label: '50 GB' }, { value: 0, label: '不限' }])),
     section('tools', '複製 ID 與直播', null,
       flag('convertId', '自動轉換 ID'),
       flag('idTwoLines', '名稱和 # 分成兩行'),
@@ -116,7 +150,7 @@ export default async function settings() {
     play(at, [{ background: 'var(--raise)' }, { background: 'var(--raise)', offset: .6 }, { background: 'transparent' }], 1600)
   }
   const forget = onChange(patch => { for (const key in patch) controls[key]?.set(patch[key]) })
-  return { el, entered, dispose: () => { forget(); stream?.dispose() } }
+  return { el, entered, dispose: () => { forget(); stream?.dispose(); clips?.dispose() } }
 }
 // 清除不能復原：第一下只是改成確認，再按一次才真的清
 function wipe(button) {

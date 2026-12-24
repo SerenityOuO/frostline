@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Text.Json;
+using Frostline.Live;
 
 namespace Frostline.App.Stream;
 
@@ -135,6 +136,6 @@ sealed class LiveStream : IDisposable
 
     /// <summary>目前開著的視窗，最近用過的在前面。</summary>
     public static IReadOnlyList<OpenWindow> OpenWindows() => Programs.OpenWindows();
-    public static bool IsRunning(string name) => Programs.IsRunning(name);
-    public static bool IsAlive(int process) => Programs.IsAlive(process);
+    public static bool IsRunning(string name) => Processes.IsRunning(name);
+    public static bool IsAlive(int process) => Processes.IsAlive(process);
 }

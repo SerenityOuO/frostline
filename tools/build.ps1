@@ -15,7 +15,7 @@ if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 dotnet publish (Join-Path $root 'app\Frostline.App\Frostline.App.csproj') -c Release -r win-x64 --self-contained false -o $stage `
     --source (Join-Path $env:USERPROFILE '.nuget\packages') -p:DebugType=none -v q -nologo
 if ($LASTEXITCODE -ne 0) { throw '建置沒有成功，原本的版本沒有動。' }
-Copy-Item (Join-Path $root 'docs\使用說明.md'), (Join-Path $root 'docs\風險清單.md') $stage
+Copy-Item (Join-Path $root 'docs\使用說明.md'), (Join-Path $root 'docs\自動剪片.md'), (Join-Path $root 'docs\風險清單.md') $stage
 
 New-Item -ItemType Directory -Force $dist | Out-Null
 Get-ChildItem $dist | Where-Object Name -ne 'data' | Remove-Item -Recurse -Force

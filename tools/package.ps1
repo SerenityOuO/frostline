@@ -15,7 +15,7 @@ foreach ($d in $out, $stage) { if (Test-Path $d) { Remove-Item $d -Recurse -Forc
 dotnet publish (Join-Path $root 'app\Frostline.App\Frostline.App.csproj') -c Release -r win-x64 --self-contained false -o $app `
     --source (Join-Path $env:USERPROFILE '.nuget\packages') -p:DebugType=none -p:AppHostDotNetSearch=AppRelative -p:AppHostRelativeDotNet=dotnet -v q -nologo
 if ($LASTEXITCODE -ne 0) { throw '建置沒有成功。' }
-Copy-Item (Join-Path $root 'docs\使用說明.md'), (Join-Path $root 'docs\風險清單.md'), (Join-Path $root 'LICENSE') $app
+Copy-Item (Join-Path $root 'docs\使用說明.md'), (Join-Path $root 'docs\自動剪片.md'), (Join-Path $root 'docs\風險清單.md'), (Join-Path $root 'LICENSE') $app
 
 '[2/4] 放進 .NET 9'
 $sdk = Split-Path (Get-Command dotnet).Source

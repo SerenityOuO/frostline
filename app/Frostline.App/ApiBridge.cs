@@ -4,18 +4,22 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Frostline.Clips;
 
 namespace Frostline.App;
 
-public sealed record ApiReply(int Status, string ContentType, byte[] Body, string Cache = "no-cache")
+/// <param name="Part">只給檔案的一段時，是哪一段（Content-Range）</param>
+public sealed record ApiReply(int Status, string ContentType, byte[] Body, string Cache = "no-cache", string? Part = null)
 {
-    public string Headers => $"Content-Type: {ContentType}\r\nCache-Control: {Cache}" + (ContentType.StartsWith("text/html") ? "\r\nContent-Security-Policy: " + Policy : "");
+    public string Reason => Status switch { 200 => "OK", 206 => "Partial Content", _ => "Error" };
+    public string Headers => $"Content-Type: {ContentType}\r\nCache-Control: {Cache}" + (Part is null ? "" : $"\r\nAccept-Ranges: bytes\r\nContent-Range: {Part}")
+        + (ContentType.StartsWith("text/html") ? "\r\nContent-Security-Policy: " + Policy : "");
     // 網頁只跟主程式拿東西。WebSocket 之類的連線攔截不到，靠這條擋
     const string Policy = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'";
 }
 
 /// <summary>主程式會變動、又不屬於任何服務的東西，由 AppHost 給。</summary>
-public sealed record ApiSources(Func<LiveState> Live, Func<(bool Running, int Today)> Fill, Func<string?> MyPuuid, Func<long> MemoryBytes, Broadcast? Broadcast = null);
+public sealed record ApiSources(Func<LiveState> Live, Func<(bool Running, int Today)> Fill, Func<string?> MyPuuid, Func<long> MemoryBytes, Broadcast? Broadcast = null, Clipping? Clips = null);
 
 /// <summary>https://frostline.local/ 的內容：web/ 的檔案，加上 docs/架構.md 第 3 節的 /api。不碰 WebView2，方便測試。</summary>
 public sealed partial class ApiBridge(string webRoot, ISettingsStore settings, IStatsSource stats, IRatingService ratings, ApiSources sources)
@@ -32,10 +36,11 @@ public sealed partial class ApiBridge(string webRoot, ISettingsStore settings, I
     /// <summary>目前這次設定變更是不是網頁自己送來的。是的話就不用再通知網頁。</summary>
     public static bool FromPage => patching;
 
-    public async Task<ApiReply> HandleAsync(string method, Uri uri, byte[] body)
+    /// <param name="range">影片播放器一次只要一段，寫在 Range 標頭</param>
+    public async Task<ApiReply> HandleAsync(string method, Uri uri, byte[] body, string? range = null)
     {
         var path = Uri.UnescapeDataString(uri.AbsolutePath);
-        try { return path.StartsWith("/api/") ? await Api(method, path[5..], uri, body) : await WebFile(path); }
+        try { return path.StartsWith("/api/") ? await Api(method, path[5..], uri, body, range) : await WebFile(path); }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException) { return Unreachable(); }
         catch (Exception e)
         {
@@ -52,9 +57,9 @@ public sealed partial class ApiBridge(string webRoot, ISettingsStore settings, I
         return new(200, Types.GetValueOrDefault(Path.GetExtension(file), "application/octet-stream"), await File.ReadAllBytesAsync(file));
     }
 
-    async Task<ApiReply> Api(string method, string path, Uri uri, byte[] body)
+    async Task<ApiReply> Api(string method, string path, Uri uri, byte[] body, string? range)
     {
-        var wanted = path switch { "settings" when method == "PUT" => "PUT", "rating/wipe" or "broadcast/live" or "broadcast/sound" => "POST", _ => "GET" };
+        var wanted = path switch { "settings" when method == "PUT" => "PUT", "rating/wipe" or "broadcast/live" or "broadcast/sound" or "clips/star" or "clips/delete" or "clips/trim" or "clips/open" or "clips/join" or "clips/unjoin" => "POST", _ => "GET" };
         if (method != wanted) return Problem(405, "這個路徑不支援這種要求");
         var (area, rest) = path.IndexOf('/') is var cut and > 0 ? (path[..cut], path[(cut + 1)..]) : (path, "");
         switch (area)
@@ -79,6 +84,10 @@ public sealed partial class ApiBridge(string webRoot, ISettingsStore settings, I
                 return Rating(rest, uri);
             case "broadcast" when sources.Broadcast is { } broadcast:
                 return Live(broadcast, rest, body);
+            case "clips" when sources.Clips is { } clips:
+                return await Film(clips, rest, body, range);
+            case "songs" when sources.Clips is { } clips:
+                return await Song(clips.Songs, rest, range);
             default:
                 return Problem(404, "沒有這個介面");
         }
@@ -114,6 +123,78 @@ public sealed partial class ApiBridge(string webRoot, ISettingsStore settings, I
         }
         return Ok(new { broadcast.Running, sounds = Broadcast.CanCarrySound ? broadcast.Sounds() : null });
     }
+
+    /// <param name="Names">要刪的、或要照順序接起來的那幾段</param>
+    sealed record ClipAsk(string? Name = null, IReadOnlyList<string>? Names = null, bool On = false, bool Tall = false, double From = 0, double To = 0, IReadOnlyList<string>? Cuts = null, string? Song = null);
+
+    /// <summary>剪好的影片：清單、影片內容、收藏、縮短、刪除、接成一支。</summary>
+    static async Task<ApiReply> Film(Clipping clips, string rest, byte[] body, string? range)
+    {
+        if (rest == "") return Ok(new { clips.Problem, clips.Folder, clips.Joining, clips = clips.List().Select(Shown) });
+        if (rest == "sounds") { var (usual, others) = clips.Sounds(); return Ok(new { usual, others }); }
+        if (rest.LastIndexOf('/') is > 0 and var cut)
+        {
+            if (clips.Find(rest[..cut]) is not { } clip) return Problem(404, "這支影片已經不在了");
+            var (file, type) = rest[(cut + 1)..] switch
+            {
+                "wide" => (clip.Wide, "video/mp4"), "tall" => (clip.Tall, "video/mp4"), "poster" => (clip.Poster, "image/jpeg"), "strip" => (clip.Strip, "image/jpeg"), _ => ("", ""),
+            };
+            return File.Exists(file) ? await Piece(file, type, range) : Problem(404, "這支影片已經不在了");
+        }
+        ClipAsk? ask;
+        try { ask = JsonSerializer.Deserialize<ClipAsk>(body, Json.Options); }
+        catch (JsonException) { ask = null; }
+        try
+        {
+            switch (rest)
+            {
+                case "star" when ask?.Name is { } name: clips.Star(name, ask.On); return Ok(new { });
+                case "delete" when ask?.Names is { } names: clips.Delete(names); return Ok(new { });
+                case "open" when ask is not null: clips.Show(ask.Name, ask.Tall); return Ok(new { });
+                case "trim" when ask?.Name is { } name: return await clips.TrimAsync(name, ask.From, ask.To) is { } shorter ? Ok(Shown(shorter)) : Problem(404, "這支影片已經不在了");
+                case "join" when ask is { Names: { } names, Cuts: { } cuts }: clips.Join(names, cuts, ask.Song, ask.From); return Ok(new { });
+                case "unjoin": clips.StopJoining(); return Ok(new { });
+                case "star" or "delete" or "open" or "trim" or "join": return Problem(400, "要求的格式不正確");
+                default: return Problem(404, "沒有這個介面");
+            }
+        }
+        catch (StopException e) { return Problem(500, e.Message); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return Problem(500, "這支影片正被別的程式用著，關掉再試一次。"); }
+    }
+
+    static object Shown(Clip c) => new
+    {
+        id = c.Name, c.Champion, name = c.ChampionName, c.Label, c.Streak, c.At, c.Length, c.Star, c.Kills, c.Match, c.Parts, wide = File.Exists(c.Wide), tall = File.Exists(c.Tall),
+        version = File.GetLastWriteTimeUtc(File.Exists(c.Wide) ? c.Wide : c.Tall).Ticks.ToString("x"), // 縮短後網址要跟著變，才不會放到舊的
+    };
+
+    /// <summary>配樂：有哪些歌、歌的內容。</summary>
+    static async Task<ApiReply> Song(Songs songs, string rest, string? range)
+    {
+        if (rest == "") return Ok(songs.All().Select(f => new { id = f.Name, name = Path.GetFileNameWithoutExtension(f.Name), version = f.LastWriteTimeUtc.Ticks.ToString("x") }));
+        if (songs.Find(rest) is not { } file) return Problem(404, "這首歌已經不在了");
+        return await Piece(file, Path.GetExtension(file).ToLowerInvariant() switch { ".m4a" => "audio/mp4", ".aac" => "audio/aac", ".wav" => "audio/wav", ".flac" => "audio/flac", ".ogg" or ".opus" => "audio/ogg", _ => "audio/mpeg" }, range);
+    }
+
+    /// <summary>影片一支幾十 MB，一次最多給 4 MB，播放器會自己再要下一段。</summary>
+    static async Task<ApiReply> Piece(string file, string type, string? range)
+    {
+        const int Most = 4 << 20;
+        await using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); // 正在看的也要刪得掉
+        var (start, end) = (0L, stream.Length - 1);
+        if (range is not null && RangePattern().Match(range) is { Success: true } asked)
+        {
+            if (asked.Groups[1].Length == 0) start = Math.Max(0, stream.Length - long.Parse(asked.Groups[2].Value)); // 最後那幾個位元組
+            else (start, end) = (long.Parse(asked.Groups[1].Value), asked.Groups[2].Length == 0 ? end : Math.Min(end, long.Parse(asked.Groups[2].Value)));
+            if (start > end) return new(416, type, [], Part: $"bytes */{stream.Length}");
+            end = Math.Min(end, start + Most - 1);
+        }
+        var bytes = new byte[end - start + 1];
+        stream.Position = start;
+        await stream.ReadExactlyAsync(bytes);
+        return new(range is null ? 200 : 206, type, bytes, type.StartsWith("image/") ? Forever : "no-store", range is null ? null : $"bytes {start}-{end}/{stream.Length}");
+    }
+    [GeneratedRegex(@"^bytes=(?=.*\d)(\d{0,15})-(\d{0,15})$")] private static partial Regex RangePattern();
 
     /// <summary>各站平均後的數字，加上每一站自己的。和浮窗用的是同一次計算，提升就是浮窗上寫的那個。</summary>
     async Task<ApiReply> AverageAsync(string rest)

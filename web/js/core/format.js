@@ -17,7 +17,7 @@ export function big(v) {
   if (v >= 1e4) return `${(v / 1e4).toFixed(1)} 萬`
   return nf.format(v)
 }
-export const clock = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
+export const clock = s => (s = Math.round(s), `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`)
 export const day = iso => { const [, m, d] = iso.split('-').map(Number); return `${m} 月 ${d} 日` }
 
 // 95% 誤差的一半寬度。樣本少的時候，畫面上的橫鬚會變長，提醒別太相信。

@@ -30,6 +30,13 @@ public sealed record Settings
     public bool IdTwoLines { get; init; } = true;         // 名稱和 # 分成兩行
     static readonly string[] DefaultSounds = ["chrome", "League of Legends"];
     public IReadOnlyList<string> LiveSounds { get; init; } = DefaultSounds; // 直播帶哪些程式的聲音。內容一樣就要沿用同一份，不然比較時會當成有變
+    public bool Clips { get; init; } = false;             // 自動剪片：打的時候在背景錄，打完把精彩的地方剪出來
+    public IReadOnlyList<string> ClipFolders { get; init; } = []; // 第一個是影片現在存的地方，後面是以前存過的（那裡的影片還是要列出來）；空的＝「影片」裡的「霜線剪片」
+    static readonly string[] DefaultClipSounds = ["League of Legends"];
+    public IReadOnlyList<string> ClipSounds { get; init; } = DefaultClipSounds; // 剪片要錄哪些程式的聲音
+    public bool ClipMic { get; init; } = false;           // 自己的麥克風要不要錄進去
+    public int ClipHeight { get; init; } = 1080;          // 橫式多高：1080 | 1440 | 2160
+    public int ClipLimit { get; init; } = 20;             // 影片最多留幾 GB，超過就從最舊的刪，收藏的不刪；0＝不限
     public string? InstallDirectory { get; init; }        // 英雄聯盟安裝目錄，第一次找到後記住
     public double[]? OverlayPosition { get; init; }       // 隱藏分浮窗左上角，占遊戲視窗的比例
 }

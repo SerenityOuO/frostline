@@ -15,6 +15,16 @@ static class Power
         if (!Native.SetProcessInformation(Native.GetCurrentProcess(), 4 /* ProcessPowerThrottling */, ref throttling, 12)) Log.Warn("省電模式設定失敗");
     }
 
+    /// <summary>給直播和剪片的行程用。霜線在對局中會降優先權，這時才打開它們會一起被降下來；它們又看不到視窗，系統會當成可以省電的程式。兩個都要講明不要。</summary>
+    public static unsafe void KeepFullSpeed()
+    {
+        using var me = Process.GetCurrentProcess();
+        me.PriorityClass = ProcessPriorityClass.Normal;
+        const uint speed = 1, timer = 4; // 不省電、不理會畫面被蓋住就放慢計時器的規則
+        var throttling = new Native.PowerThrottling { Version = 1, ControlMask = speed | timer };
+        Native.SetProcessInformation(me.Handle, 4 /* ProcessPowerThrottling */, ref throttling, sizeof(Native.PowerThrottling));
+    }
+
     public static void Trim()
     {
         GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;

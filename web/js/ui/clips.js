@@ -1,0 +1,83 @@
+// 影片頁共用的部分：拿資料、連殺的叫法、星號、圖示。
+import { h, img } from '../core/dom.js'
+import { api, res } from '../core/data.js'
+import { play, SPRING } from '../core/motion.js'
+
+/** 剪好的影片（新的在前面）、現在的問題，和用遊戲裡的英文代號查英雄 */
+export async function load() {
+  const [data, champions] = await Promise.all([api('clips'), res('champions').catch(() => ({}))])
+  const heroes = new Map(Object.values(champions).map(c => [c.riotId?.toLowerCase(), c]))
+  return { ...data, hero: alias => heroes.get(alias?.toLowerCase()) }
+}
+export const post = (what, body) => api(`clips/${what}`, { method: 'POST', body: JSON.stringify(body) })
+// 縮短之後檔名沒變、內容變了，所以網址要帶版本
+export const file = (clip, what) => `/api/clips/${encodeURIComponent(clip.id)}/${what}?v=${clip.version}`
+export const pathOf = clip => `/videos/${encodeURIComponent(clip.id)}`
+
+/** 這支的頭像：一場的是那個英雄，合輯是裡面前四個 */
+export const face = (clip, data, size) => clip.parts?.length
+  ? h('span', { class: 'faces', style: { '--size': `${size}px` } }, clip.parts.slice(0, 4).map(p => data.hero(p)).map(hero => hero ? img(hero.icon, size >> 1) : h('i')))
+  : data.hero(clip.champion) && img(data.hero(clip.champion).icon, size)
+
+// 正在接的那一支：挑了哪些、怎麼接、放哪首歌。去別頁再回來還在
+export const draft = () => JSON.parse(sessionStorage.getItem('mix') ?? '{"clips":[]}')
+export const keep = mix => sessionStorage.setItem('mix', JSON.stringify(mix))
+
+// 連殺和評級用同一組金屬色：越難的越亮
+export const METAL = { 2: 'C', 3: 'B', 4: 'A', 5: 'S' }
+export const streak = clip => h('b', { class: `streak t${METAL[Math.min(clip.streak, 5)] ?? 'D'}` }, clip.label)
+
+const svg = d => {
+  const [s, p] = ['svg', 'path'].map(t => document.createElementNS('http://www.w3.org/2000/svg', t))
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true')
+  p.setAttribute('d', d); s.append(p)
+  return s
+}
+// 三角形切成左右兩塊，點的順序和兩條直線一樣，才能直接從一個變成另一個
+const PLAY = 'M8 5.2L13.6 8.7L13.6 15.3L8 18.8zM13.5 8.6L19 12L19 12L13.5 15.4z', PAUSE = 'M7.5 5L10.7 5L10.7 19L7.5 19zM13.3 5L16.5 5L16.5 19L13.3 19z'
+export const morphTo = (picture, playing) => picture.firstChild.setAttribute('d', playing ? PAUSE : PLAY)
+const SPEAKER = 'M4 9.5v5h3.5L12 19V5L7.5 9.5z'
+export const icon = {
+  star: () => svg('M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1L3.2 9.6l6.1-.8z'),
+  join: () => svg('M5 7l7 5-7 5zM19 7l-7 5 7 5z'),
+  cross: () => svg('M7 7l10 10M17 7L7 17'),
+  plus: () => svg('M12 5v14M5 12h14'),
+  out: () => svg('M9 6h9v9M18 6L7 17'),
+  play: () => svg(PLAY),
+  full: () => svg('M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5'),
+  loud: () => svg(SPEAKER + 'M15.5 9a4 4 0 0 1 0 6M18.2 6.4a8 8 0 0 1 0 11.2'),
+  mute: () => svg(SPEAKER + 'M16 9.7l4.6 4.6M20.6 9.7L16 14.3'),
+}
+
+/** 收藏的不會被自動刪掉。沒有存成就變回來 */
+export function starButton(clip) {
+  const b = h('button', { class: 'star', type: 'button', 'aria-label': '收藏', 'aria-pressed': String(clip.star), title: '收藏的不會被自動刪掉' }, icon.star())
+  const show = on => { clip.star = on; b.setAttribute('aria-pressed', String(on)) }
+  b.addEventListener('click', () => {
+    const on = !clip.star
+    show(on)
+    play(b.firstChild, [{ scale: on ? .4 : .8 }, { scale: 1 }], on ? 760 : 420, 0, SPRING)
+    if (on) play(b, [{ opacity: .9, scale: .35 }, { opacity: 0, scale: 1.5 }], 620, 60, undefined, '::after')
+    post('star', { name: clip.id, on }).catch(() => show(!on))
+  })
+  return b
+}
+
+// 格子裡正在播的那支直接交給播放頁，不用重新打開，畫面不會斷。從播放頁回來時，也知道要縮回哪一格
+let lent = null, seen = null, doomed = null
+export const lend = (id, film) => { lent = { id, film } }
+export function borrow(id) { const it = lent?.id === id ? lent.film : null; lent = null; seen = id; return it }
+export function returning() { const id = seen; seen = null; return id }
+// 影片頁和「接成一支」之間，挑的那幾張一路飛過去：離開的那頁說有哪些、各在哪裡，到的那頁取一樣的名字，瀏覽器就會接起來
+let flock = []
+const dub = (el, i) => {
+  Object.assign(el.style, { viewTransitionName: `pick-${i}`, viewTransitionClass: 'pick' })
+  setTimeout(() => Object.assign(el.style, { viewTransitionName: '', viewTransitionClass: '' }), 1500)
+}
+const near = r => r.width && r.bottom > 0 && r.top < innerHeight
+export const fly = pairs => { flock = pairs.map(([id, el], i) => { if (i < 8 && el && near(el.getBoundingClientRect())) dub(el, i); return id }) }
+export function flying() { const ids = flock; flock = []; return ids }
+export const alight = (ids, find) => ids.slice(0, 8).forEach((id, i) => { const el = find(id); if (el) dub(el, i) })
+// 在播放頁按了刪除：先回清單，縮回那一格之後才由清單刪，跟勾起來刪走同一條路
+export const doom = id => { doomed = id }
+export function condemned() { const id = doomed; doomed = null; return id }
