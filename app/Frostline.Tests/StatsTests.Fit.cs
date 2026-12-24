@@ -585,6 +585,30 @@ public static partial class StatsTests
         }
     }
 
+    [Test("跟著換：說得出身上哪幾件是這一套用不到的。核心、後面接的、鞋子、半成品、起手裝、任務獎勵都不算；該湊的材料、該配的那件也不算；統計裡沒有的成裝一樣認得；進化過的寫進化前的編號")]
+    public static void FitOdd()
+    {
+        var fit = Small([Crit, Magic], new() { [1] = .5, [Hat] = .5 });
+        var crit = Check.NotNull(fit.Choose([], []));
+        string Odd(int[] held, params int[] worn) => string.Join(',', fit.Odd(held, worn, crit));
+        Check.Equal("", Odd([]), "身上是空的");
+        Check.Equal("", Odd([], 3032, 3036, 3006, 3020, 1038, 3177, 228002, 2003), "核心、後面接的、鞋子、半成品、起手裝、任務獎勵、藥水");
+        Check.Equal("3118", Odd([], 3032, 3118), "別套的核心");
+        Check.Equal("2503,3084", Odd([], 2503, 3032, 3084), "統計裡沒有的成裝");
+        Check.Equal("126697", Odd([], 126697), "大亂鬥自己的編號");
+        Check.Equal("3089", Odd([], 3089), "手上沒有烏莉特的法帽");
+        Check.Equal("", Odd([Hat], 3089, 3157), "任務要湊的材料");
+        Check.Equal(0, fit.Odd([], [3118], crit with { From = null }).Count, "認不出是哪一套");
+
+        var must = Small([Crit, Magic], new() { [1] = .55 }, [(1, 3118, .9, .6)]);
+        var plain = Check.NotNull(must.Choose([], []));
+        Check.Equal(("3118", ""), (string.Join(',', must.Odd([], [3118], plain)), string.Join(',', must.Odd([1], [3118], plain))), "拿了海克斯就該配的那件");
+
+        var tear = Small([Crit, new("ap", [3003, 4005, 4628], .52, 200_000)], new() { [1] = .5 });
+        var usual = Check.NotNull(tear.Choose([], []));
+        Check.Equal("3003", string.Join(',', tear.Odd([], [3040], usual)), "大天使之杖疊滿，還是同一件");
+    }
+
     [Test("跟著換：資料缺一塊就照原本的，不丟例外")]
     public static void FitMissing()
     {

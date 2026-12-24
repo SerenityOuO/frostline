@@ -20,7 +20,7 @@ sealed class Recorder : IDisposable
     readonly string folder, list;
     readonly Task<string> errors;
     readonly Task<bool> yields;
-    int read;
+    long read;
     string repeated = "0", total = "0";
 
     public bool Running => !process.HasExited;
@@ -36,12 +36,13 @@ sealed class Recorder : IDisposable
         // 不能拖慢遊戲：每多抓一張、多一道處理，遊戲就少一點。所以最多只抓 60 張，也不開會用到顯示卡運算的加強功能（aq、lookahead、multipass）
         var filter = $"gfxcapture=hwnd={window}:capture_cursor=1:display_border=0:width=-2:height=-2:resize_mode=scale_aspect:max_framerate=60,settb=1/1000000,"
             + $"setpts='PTS-STARTPTS+if(eq(N,0),st(0,RTCTIME-({Clock.UnixMicroseconds(begin)})),ld(0))'[v]"; // 把影片時間換成整個程式共用的時鐘
+        // p2：編碼晶片只用兩成（p4 要四成五），檔案一樣大，縮成成品的大小後畫質分數只差 0.1（VMAF 98.9 對 98.9、直式 97.2 對 97.3）
         process = new()
         {
             StartInfo = new(ffmpeg.Encoder,
             [
                 "-hide_banner", "-y", "-v", "error", "-nostats", "-progress", "pipe:1", "-stats_period", "5", "-filter_complex", filter, "-map", "[v]", "-r", "60", "-fps_mode", "cfr",
-                "-c:v", ffmpeg.Codec, "-preset", "p4", "-tune", "hq", "-rc", "vbr", "-cq", "23", "-b:v", "0", "-maxrate", "80M", "-bufsize", "160M", "-bf", "0", "-g", "60",
+                "-c:v", ffmpeg.Codec, "-preset", "p2", "-tune", "hq", "-rc", "vbr", "-cq", "23", "-b:v", "0", "-maxrate", "80M", "-bufsize", "160M", "-bf", "0", "-g", "60",
                 "-f", "segment", "-segment_time", $"{SegmentLength}", "-segment_format", "matroska", "-reset_timestamps", "1", "-segment_list", Path.GetFileName(list), "-segment_list_type", "csv", $"畫面{number}_%05d.mkv",
             ])
             { WorkingDirectory = folder, UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true },
@@ -63,13 +64,15 @@ sealed class Recorder : IDisposable
         var lines = "";
         Files.Try(() =>
         {
-            using var file = new StreamReader(new FileStream(list, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
-            lines = file.ReadToEnd();
+            using var file = new FileStream(list, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (file.Length <= read) return;
+            file.Position = read; // 只讀新的：打越久清單越長，不用每次從頭看
+            lines = new StreamReader(file).ReadToEnd();
         });
         lines = lines[..(lines.LastIndexOf('\n') + 1)]; // 最後一行可能還沒寫完
-        foreach (var line in lines.Split('\n', StringSplitOptions.RemoveEmptyEntries).Skip(read))
+        read += System.Text.Encoding.UTF8.GetByteCount(lines);
+        foreach (var line in lines.Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {
-            read++;
             if (line.Trim().Split(',') is [var name, var start, var end]) match.Segments.Add(new(name, begin + double.Parse(start, CultureInfo.InvariantCulture), begin + double.Parse(end, CultureInfo.InvariantCulture)));
         }
         match.Segments.RemoveAll(s => !needed(s) && Files.Try(() => File.Delete(Path.Combine(folder, s.File))));

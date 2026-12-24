@@ -133,28 +133,28 @@ test('拉寬拉窄：一欄看頭像，兩欄看十人表，不會兩種一起�
 test('小視窗的標題列就是選單；放大縮小會跟主程式說，也記得上次看的資料頁', async () => {
   const bar = () => js(`[...document.querySelectorAll('#titlebar > button, #titlebar > .win button')].filter(e => e.checkVisibility()).map(e => e.innerText.replace(/\\s+/g, ' ').trim() || e.getAttribute('aria-label'))`)
   const last = async () => (await sent()).at(-1)
-  for (const [width, menu, buttons] of [[460, false, ['霜線', '搜尋', '影片', '資料', '設定', '最小化', '收到系統匣']], [899, false, ['霜線', '搜尋', '影片', '資料', '設定', '最小化', '收到系統匣']], [900, true, ['搜尋英雄、海克斯、裝備或功能 Ctrl K', '小視窗', '最小化', '放大或還原', '收到系統匣']]]) {
+  for (const [width, menu, buttons] of [[460, false, ['霜線，回到對局', '搜尋', '影片', '資料', '設定', '最小化', '收到系統匣']], [899, false, ['霜線，回到對局', '搜尋', '影片', '資料', '設定', '最小化', '收到系統匣']], [900, true, ['霜線，回到對局', '搜尋', '小視窗', '最小化', '放大或還原', '收到系統匣']]]) {
     await size(width)
     await open('#/live', '.live')
     assert.equal(await js(`document.querySelector('#nav').checkVisibility()`), menu, `${width} 寬的選單`)
     assert.deepEqual(await bar(), buttons, `${width} 寬`)
   }
   await size(460)
-  await click('.tab[title^="展開"]')
+  await click('#titlebar [title^="展開"]')
   assert.deepEqual(await last(), { type: 'size', data: { small: false } })
   await at('#/', '總覽')
   await size(1280)
   await click('#nav a[href="#/augments"]')
   await at('#/augments')
-  await click('.tab[title^="收成"]')
+  await click('#titlebar [title^="收成"]')
   assert.deepEqual(await last(), { type: 'size', data: { small: true } })
   await at('#/live')
   await size(460)
-  await click('.tab.at-settings')
+  await click('#titlebar .at-settings')
   await at('#/settings')
   await click('#titlebar .brand')
   await at('#/live', '點霜線回到對局')
-  await click('.tab[title^="展開"]')
+  await click('#titlebar [title^="展開"]')
   await at('#/augments', '上次看的資料頁')
 })
 

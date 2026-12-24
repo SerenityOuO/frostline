@@ -20,6 +20,13 @@ export function append(el, kids) {
   return el
 }
 export const $ = (sel, root = document) => root.querySelector(sel)
+/** 線條畫的小圖示，跟著字的顏色。每一段是 16×16 裡的一條路徑 */
+export function sign(...paths) {
+  const make = tag => document.createElementNS('http://www.w3.org/2000/svg', tag), s = make('svg')
+  s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('class', 'sign'); s.setAttribute('aria-hidden', 'true')
+  for (const d of paths) { const p = make('path'); p.setAttribute('d', d); s.append(p) }
+  return s
+}
 // 換成這幾個、照這個順序。沒變的不動：整批抽掉再放回去，捲到一半的頁面會跳回最上面，焦點也會不見
 export function arrange(el, nodes) {
   nodes.forEach((node, i) => { if (el.children[i] !== node) el.insertBefore(node, el.children[i] ?? null) })

@@ -2,7 +2,7 @@
 html, body { height: 100%; margin: 0; }
 html { overflow: clip; }
 body {
-  display: grid; grid-template: var(--title-h) 1fr / var(--nav-w) 1fr;
+  display: grid; grid-template: var(--title-h) minmax(0, 1fr) / var(--nav-w) minmax(0, 1fr);
   background: var(--ground); color: var(--ink);
   font: 400 var(--t-m)/1.65 var(--font-body);
   overflow: clip; -webkit-font-smoothing: antialiased; user-select: none; cursor: default;
@@ -24,15 +24,23 @@ b, strong { font-weight: 600; }
 ::selection { background: color-mix(in srgb, var(--gain) 35%, transparent); }
 
 /* 標題列 */
-.titlebar { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--s4); padding: 0 var(--s3) 0 calc(var(--nav-w) + var(--s6)); app-region: drag; -webkit-app-region: drag; position: relative; z-index: 5; }
+.titlebar { grid-column: 1 / -1; display: flex; align-items: center; gap: 2px; padding: 0 var(--s3) 0 var(--s5); app-region: drag; -webkit-app-region: drag; position: relative; z-index: 5; }
 .titlebar > * { app-region: no-drag; -webkit-app-region: no-drag; }
 .titlebar .grow { app-region: drag; -webkit-app-region: drag; align-self: stretch; }
-.titlebar .meta { font-size: var(--t-xs); color: var(--ink-3); white-space: nowrap; } .titlebar .meta.late { color: var(--loss); }
-.find { display: flex; align-items: center; gap: var(--s4); height: 26px; font-size: var(--t-xs); color: var(--ink-3); transition: color var(--d1); }
-.find:hover { color: var(--ink); }
+/* 圖示按鈕：滑過去亮起來，放大鏡往前探一下 */
+.sign { width: 16px; height: 16px; display: block; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.act { flex: none; width: 36px; height: 30px; display: grid; place-items: center; border-radius: 9px; color: var(--ink-3); transition: color var(--d1), background var(--d2); }
+.act:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.act .sign, .act .sign path { transition: transform var(--d3) cubic-bezier(.3, 1.6, .5, 1), opacity var(--d1); transform-box: fill-box; transform-origin: 50% 50%; }
+.find:hover .sign { transform: scale(1.14) rotate(-10deg); } .at-settings:hover .sign { transform: rotate(60deg); } .at-videos:hover path + path { transform: scale(1.28); }
+.at-data path { transform-origin: 50% 100% !important; } .at-data:hover path { transform: scaleY(1.32); } .at-data:hover path:nth-child(2) { transform: scaleY(.62); transition-delay: 40ms; } .at-data:hover path:nth-child(3) { transition-delay: 80ms; }
+/* 標誌：滑過去羽毛輕輕抬起來，底下那條線重畫一次 */
+.mark { display: block; width: 25px; height: 23px; } .mark svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.rime { fill: none; stroke: var(--line); stroke-width: 1.4; stroke-linecap: round; stroke-dasharray: 1; } .brand:hover .rime { animation: rime 640ms var(--ease); } @keyframes rime { from { stroke-dashoffset: 1; } }
+.feather { transform-origin: 1.6px 15.9px; transition: transform var(--d3) cubic-bezier(.3, 1.6, .5, 1); } .brand:hover .feather { transform: rotate(-7deg); }
 kbd { font: 400 11px/1 var(--font-num); padding: 4px 6px; border-radius: 4px; background: var(--sink); color: var(--ink-2); }
-.win { display: flex; margin-right: calc(var(--s3) * -1); }
-.win button { width: 44px; height: var(--title-h); display: grid; place-items: center; transition: background var(--d1); }
+.win { display: flex; margin-right: calc(var(--s3) * -1); } @media (min-width: 900px) { .win { margin-left: 6px; } .tab.fresh { margin-right: 6px; } }
+.win button { width: 46px; height: var(--title-h); display: grid; place-items: center; transition: background var(--d1); }
 .win button:hover { background: var(--hair); }
 .win .x:hover { background: #C42B1C; color: #fff; }
 .win i { width: 10px; height: 10px; display: block; position: relative; }
@@ -40,8 +48,7 @@ kbd { font: 400 11px/1 var(--font-num); padding: 4px 6px; border-radius: 4px; ba
 .w-x::before, .w-x::after { content: ""; position: absolute; inset: 4.5px -1px auto; height: 1px; background: currentColor; rotate: 45deg; } .w-x::after { rotate: -45deg; }
 
 /* 左側選單：只有字，和一條會滑動的短線 */
-.nav { position: relative; display: flex; flex-direction: column; padding: var(--s2) 0 var(--s5) var(--s5); }
-.brand { font: 600 21px/1 var(--font-title); letter-spacing: .12em; margin: 0 0 var(--s6); }
+.nav { position: relative; display: flex; flex-direction: column; padding: 26px 0 var(--s5) var(--s5); }
 .nav-group { display: flex; flex-direction: column; margin-bottom: var(--s5); }
 .nav-group.last { margin-top: auto; margin-bottom: 0; }
 .nav a { padding: 5px 0; font-size: var(--t-m); color: var(--ink-3); transition: color var(--d1); }

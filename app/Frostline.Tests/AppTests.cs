@@ -442,7 +442,7 @@ public static partial class AppTests
         Check.Equal(0, Overlays().Count, "設定關掉就不出現");
     });
 
-    [Test("換出裝的提醒：核心三件換了才出現，選海克斯、買裝備造成的都算；第一次給的、多買一件、三件都買齊了不出現；放在遊戲上方正中間，約 8 秒自己收；收回選擇、設定關掉、打完都收掉；沒有圖就不出現")]
+    [Test("換出裝的提醒：選了海克斯、核心三件換了才出現，買裝備造成的不算；他買過推薦裡沒有的，這一場就不再出現，正在提醒的也馬上收；第一次給的、多買一件、三件都買齊了不出現；放在遊戲上方正中間，約 8 秒自己收；收回選擇、設定關掉、打完都收掉；沒有圖就不出現")]
     public static void BuildHint() => OnUi(() =>
     {
         PixelRect? game = new(-9600, -9000, 1920, 1080);
@@ -453,10 +453,11 @@ public static partial class AppTests
         using var c = new OverlayController(settings, stats, keys.Handle, () => game, () => 0);
         int[] crit = [3032, 3085, 3031], ap = [3118, 4005, 4628], hit = [3153, 3085, 3031];
         var more = 0.0;   // 手上的海克斯讓各流派多贏多少
+        var own = false;  // 買過推薦裡沒有的
         int After(int[] core, int picks, params int[] bought)
         {
             var sample = Sample(GamePhase.Game);
-            c.Update(sample with { Picked = [.. Enumerable.Range(1, picks)], Build = sample.Build! with { Core = core, Items = core, Bought = bought }, Ways = [.. sample.Ways!.Select(w => w with { Rate = w.Rate + more })] });
+            c.Update(sample with { Picked = [.. Enumerable.Range(1, picks)], Build = sample.Build! with { Core = core, Items = core, Bought = bought, OwnWay = own }, Ways = [.. sample.Ways!.Select(w => w with { Rate = w.Rate + more })] });
             Pump(TimeSpan.FromMilliseconds(150)); // 圖是在背景讀的
             return Overlays().Count;
         }
@@ -490,9 +491,14 @@ public static partial class AppTests
         settings.Update(s => s with { OverlayAugments = false }); c.Arrange();
         Check.Equal(0, Overlays().Count, "設定關掉");
         settings.Update(s => s with { OverlayAugments = true });
-        Check.Equal(1, After(hit, 4, 3153), "海克斯沒變，是買了裝備才換的");
-        Check.Equal(0, After(crit, 4, crit), "三件都買齊了，沒有要他改什麼");
-        Check.Equal(1, After(ap, 5));
+        Check.Equal(0, After(hit, 4, 3153), "海克斯沒變，是買了裝備才換的：他自己決定的，不用說");
+        Check.Equal(0, After(crit, 5, crit), "三件都買齊了，沒有要他改什麼");
+        Check.Equal(1, After(ap, 6));
+        own = true;
+        Check.Equal(0, After(ap, 6), "提醒到一半買了別的，馬上收");
+        Check.Equal(0, After(hit, 7) + After(crit, 8), "他有自己的出法，再選海克斯也不說");
+        own = false;
+        Check.Equal(1, After(ap, 9), "下一場照樣說");
         c.Update(Sample(GamePhase.Ended));
         Check.Equal(0, Overlays().Count, "打完就收");
         After(crit, 0);
@@ -551,13 +557,14 @@ public static partial class AppTests
         settings.Update(s => s with { Motion = "off", OverlayRatings = false });
         using var keys = new HwndSource(new HwndSourceParameters("測試快速鍵") { WindowStyle = unchecked((int)0x80000000) });
         using var c = new OverlayController(settings, new FakeStats { Picture = AppIcon.Png(white) }, keys.Handle, () => game, () => 0);
+        var own = false;   // 買過推薦裡沒有的
         int After(GamePhase phase, int[] guards, int[]? core = null, params int[] bought)
         {
             var sample = Sample(phase);
             c.Update(sample with
             {
                 Foes = new(.8, guards, [.. guards.Select(i => $"{i}.webp")]), Picked = core is null ? [] : [1],
-                Build = sample.Build! with { Core = core ?? sample.Build.Core, Items = [.. core ?? sample.Build.Core, .. guards], Bought = bought },
+                Build = sample.Build! with { Core = core ?? sample.Build.Core, Items = [.. core ?? sample.Build.Core, .. guards], Bought = bought, OwnWay = own },
             });
             Pump(TimeSpan.FromMilliseconds(150)); // 圖是在背景讀的
             return Overlays().Count;
@@ -593,6 +600,11 @@ public static partial class AppTests
         Check.Equal(foe, Wide(), "接著說對面");
         Pump(TimeSpan.FromSeconds(8.2));
         Check.Equal(0, Overlays().Count, "都說完了");
+
+        After(GamePhase.Ended, []);
+        own = true;
+        Check.Equal(0, After(GamePhase.Game, [3047]), "他買過推薦裡沒有的，就不說了");
+        own = false;
 
         c.Update(Sample(GamePhase.Ended));
         settings.Update(s => s with { OverlayAugments = false });

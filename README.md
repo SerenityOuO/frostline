@@ -68,7 +68,7 @@
 
 ## 🗡️ 出裝：自動放進遊戲商店
 
-選好英雄，出裝就已經在商店裡了。打到一半該改走別的流派時，畫面上方會提醒你，幾秒後自己消失。
+選好英雄，出裝就已經在商店裡了。選了海克斯、該改走別的流派時，畫面上方會提醒你，幾秒後自己消失；你買了推薦以外的，這一場它就不再提醒。
 
 <img src="assets/switch.jpg" alt="遊戲畫面上方出現 AP 流派的三件核心裝備和勝率" width="100%">
 
@@ -93,14 +93,14 @@
 | 🔮 | **海克斯推薦** | 評級、流派、各流派勝率，跟著你手上的東西變 |
 | 🗡️ | **自動出裝** | 直接寫進遊戲商店，最多三種流派 |
 | 🛡️ | **看對面換防裝** | 對面偏物理或魔法時，換上擋得住的裝備 |
-| 🎬 | **自動剪片** | 打完自動把擊殺剪成一段一段，橫式直式都有；還能挑幾段接成一支，加轉場和配樂。**一開始是關的**，要 NVIDIA 顯示卡，看[怎麼打開](docs/自動剪片.md) |
+| 🎬 | **自動剪片** | 打完自動把連殺、還有一瞬間打掉對面一大截血的「爆發」剪成一段一段，橫式直式都有；還能挑幾段接成一支，加轉場和配樂。**一開始是關的**，要 NVIDIA 顯示卡，看[怎麼打開](docs/自動剪片.md) |
 | ✅ | **自動接受** | 找到對局約 1 秒後幫你按接受。**一開始是關的**，要用再到設定打開 |
 | 📚 | **資料庫** | 英雄、海克斯、裝備、海克斯機率，`Ctrl` + `K` 快速搜尋 |
 | 📒 | **自己的戰績** | 自動記下你打的每場大混戰，看得出常玩哪些英雄、哪一派贏得多。只記自己，只存在這台電腦 |
 | 📋 | **自動轉換 ID** | 複製玩家 ID 時，自動清掉看不見的字元 |
 | 📺 | **直播模式** | Discord 分享 720P 也清楚，只帶你勾選的程式聲音 |
 | 🔄 | **自動更新** | 有新版會自己下載，挑你沒在用的時候換好，設定和紀錄都留著 |
-| 🌗 | **深色／淺色** | 還有開機啟動、收到系統匣 |
+| 🌗 | **外觀** | 深色、淺色，三種字體（遊戲裡的標籤一起換），`Ctrl` 加 `+` 放大。還有開機啟動、收到系統匣 |
 
 每個功能怎麼用，看[使用說明](docs/使用說明.md)。
 
@@ -194,6 +194,6 @@ dotnet run --project app/Frostline.App
 
 ## 📜 授權
 
-程式碼採 [MIT 授權](LICENSE)。統計資料屬於各網站，遊戲圖片與名稱屬於 Riot Games，都不在 MIT 的範圍內。
+程式碼採 [MIT 授權](LICENSE)。統計資料屬於各網站，遊戲圖片與名稱屬於 Riot Games，都不在 MIT 的範圍內。字體改自 [Noto Sans TC](https://github.com/notofonts/noto-cjk)、[滑油字](https://github.com/NightFurySL2001/WD-XL-font)、[昭源環方](https://github.com/chiron-fonts/chiron-go-round-tc)，是 [SIL OFL 1.1](web/fonts/OFL.txt)。
 
 <sub>霜線（Frostline）isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</sub>

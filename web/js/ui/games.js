@@ -3,7 +3,7 @@ import { arrange, h, img } from '../core/dom.js'
 import { api, res } from '../core/data.js'
 import { hear } from '../core/host.js'
 import { go, link } from '../core/router.js'
-import { play } from '../core/motion.js'
+import { play, zoomed } from '../core/motion.js'
 import { when } from '../core/format.js'
 import { tooltip } from './tooltip.js'
 
@@ -43,7 +43,7 @@ export function trail(champions, styles, open) {
     if (first) play(el, [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0)' }], 700)
     for (const [i, g] of next.entries()) {
       const node = nodes.get(g.id), was = from.get(g.id), left = node.getBoundingClientRect().left
-      if (was != null) { if (Math.abs(was - left) > .5) play(node, [{ transform: `translateX(${was - left}px)` }, { transform: 'none' }], 420) }
+      if (was != null) { if (Math.abs(was - left) > .5) play(node, [{ transform: `translateX(${(was - left) / zoomed(node)}px)` }, { transform: 'none' }], 420) }
       else play(node.lastChild, [{ opacity: 0, transform: 'scale(.5)' }, { transform: 'scale(.8)', offset: .3 }, {}], 560, first ? Math.max(0, left - el.getBoundingClientRect().left) * .45 : i * 20)   // 從線上走到自己的位置
     }
   }

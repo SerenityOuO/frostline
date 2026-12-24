@@ -10,7 +10,7 @@ export default async function champions() {
   const rows = withKit(mixed.champions, kit?.rows).filter(r => info[r.id])
   let role = '', query = ''
   const table = rankTable({
-    label: '英雄', keyOf: r => r.id, baseline: { value: .5, label: '五成' }, sortKey: null, limit: 50,
+    label: '英雄', keyOf: r => r.id, baseline: { value: .5, label: '五成' }, sortKey: null, limit: 50, pair: true,
     name: r => champName(info, r.id, { t: r.tier }), columns: [{ ...col.win, class: 'strong' }, ...siteCols(rows), ...(kit ? [col.pick, col.blue, col.red] : [])],
     empty: '沒有這位英雄。可以試試稱號或換個職業。',
   })

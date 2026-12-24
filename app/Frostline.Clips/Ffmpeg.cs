@@ -61,6 +61,19 @@ sealed record Ffmpeg(string Encoder, string Prober, string Codec)
         throw new StopException($"剪接失敗（{code}）：{string.Join('\n', useful)}");
     }
 
+    /// <summary>一張一張看，每個像素紅綠藍各一個位元組。看完一張才拿下一張，記憶體裡只有一張。filter 裡要有 showinfo，回傳每一張是第幾秒。</summary>
+    /// <param name="size">一張幾個位元組</param>
+    public async Task<List<double>> WatchAsync(string folder, IEnumerable<string> args, int size, Action<byte[]> look, CancellationToken ct)
+    {
+        var picture = new byte[size];
+        var (code, _, error) = await RunAsync(Encoder, ["-hide_banner", "-nostdin", "-nostats", "-v", "info", .. args, "-f", "rawvideo", "-"], ct, folder, watch: async stream =>
+        {
+            while (await stream.ReadAtLeastAsync(picture, size, false, ct) == size) look(picture);
+        });
+        if (code != 0) throw new StopException($"畫面看不了（{code}）");
+        return [.. Regex.Matches(error, @"pts_time:(-?[\d.]+)").Select(m => double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture))];
+    }
+
     /// <summary>取一張畫面，每個像素紅綠藍各一個位元組。取不到就是空的。</summary>
     public async Task<byte[]> PictureAsync(string file, double time, string filter, CancellationToken ct) =>
         (await RunAsync(Encoder, ["-v", "error", "-nostdin", "-hwaccel", "cuda", "-ss", N(time), "-i", file, "-frames:v", "1", "-vf", filter + ",format=rgb24", "-f", "rawvideo", "-"], ct)).Output;
@@ -71,7 +84,7 @@ sealed record Ffmpeg(string Encoder, string Prober, string Codec)
     /// <summary>ffmpeg 看得懂的數字。</summary>
     public static string N(double value) => value.ToString("0.######", CultureInfo.InvariantCulture);
 
-    static async Task<(int Code, byte[] Output, string Error)> RunAsync(string program, IEnumerable<string> args, CancellationToken ct, string? folder = null, Action<string>? hear = null)
+    static async Task<(int Code, byte[] Output, string Error)> RunAsync(string program, IEnumerable<string> args, CancellationToken ct, string? folder = null, Action<string>? hear = null, Func<Stream, Task>? watch = null)
     {
         using var process = new Process { StartInfo = new(program, args) { WorkingDirectory = folder ?? "", UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardErrorEncoding = Encoding.UTF8 } };
         process.Start();
@@ -80,7 +93,8 @@ sealed record Ffmpeg(string Encoder, string Prober, string Codec)
         {
             using var output = new MemoryStream();
             var error = process.StandardError.ReadToEndAsync(ct);
-            if (hear is null) await process.StandardOutput.BaseStream.CopyToAsync(output, ct);
+            if (watch is not null) await watch(process.StandardOutput.BaseStream);
+            else if (hear is null) await process.StandardOutput.BaseStream.CopyToAsync(output, ct);
             else while (await process.StandardOutput.ReadLineAsync(ct) is { } line) hear(line);
             await process.WaitForExitAsync(ct);
             return (process.ExitCode, output.ToArray(), await error);

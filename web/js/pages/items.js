@@ -13,7 +13,7 @@ export default async function items() {
   const [ranks, info, roles] = await Promise.all([stats('item-rankings'), res('items'), res('roles')])
   let role = '', slot = 'all', kind = '', query = ''
   const table = rankTable({
-    label: '裝備', keyOf: r => r.id, baseline: { value: .5, label: '五成' }, sortKey: null, limit: 50,
+    label: '裝備', keyOf: r => r.id, baseline: { value: .5, label: '五成' }, sortKey: null, limit: 50, pair: true,
     name: r => itemName(info, r.id, { t: r.tier }), columns: [{ ...col.win, class: 'strong' }, col.pick],
     empty: '沒有符合條件的裝備。放寬其中一個條件再試。',
   })

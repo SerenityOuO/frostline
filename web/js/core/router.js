@@ -37,9 +37,14 @@ export function go(path, { shared = null, from = null, focus = null } = {}) {
   history.pushState(now = { key: ++seq, from, focus, parent: here() }, '', '#' + path)
   return show(shared, 0)
 }
+// 上一頁，返回鈕和 Esc 都走這裡。不是從別頁過來的（例如剛打開程式）就去它平常的上一層，不留紀錄，再按才會繼續往上；到最上層就不動
 export function back() {
   if (history.state?.parent) return history.back()
-  go(parse().route.meta.parent || HOME)
+  const up = parse().route.meta.parent || HOME
+  if (up === here()) return
+  scrolls.set(keyOf(), outlet.scrollTop)
+  history.replaceState(now = { key: ++seq, from: null, focus: null, parent: null }, '', '#' + up)
+  return show(null, 0)
 }
 export const backLabel = () => {
   const s = history.state

@@ -54,7 +54,8 @@ export function swarm({ items, maxHeight = 440, domain, describe, setup }) {
     if (!width || (moved !== true && Math.abs(width - last) < 1)) return
     const first = last === 0
     last = width
-    const { size, placed, height, axis: mid0 } = fit(items, width, maxHeight, domain)
+    const high = width > 1300 ? Math.max(maxHeight, innerHeight - 640) : maxHeight   // 全螢幕：下面還有空位就排大一點
+    const { size, placed, height, axis: mid0 } = fit(items, width, high, domain)
     field.style.setProperty('--size', `${size}px`)
     field.style.height = `${height}px`
     const mid = (0.5 - domain[0]) / (domain[1] - domain[0]) * width

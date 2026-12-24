@@ -25,7 +25,10 @@ export const keep = mix => sessionStorage.setItem('mix', JSON.stringify(mix))
 
 // 連殺和評級用同一組金屬色：越難的越亮
 export const METAL = { 2: 'C', 3: 'B', 4: 'A', 5: 'S' }
-export const streak = clip => h('b', { class: `streak t${METAL[Math.min(clip.streak, 5)] ?? 'D'}` }, clip.label)
+const metalOf = clip => METAL[Math.min(clip.streak, 5)] ?? (clip.peak == null ? 'D' : 'B')   // 沒有連殺、但一瞬間打掉對面一大截血的，和三殺同一種顏色
+export const streak = clip => h('b', { class: `streak t${metalOf(clip)}` }, clip.label)
+/** 時間軸上要標的：每一個擊殺，和一瞬間打掉很多血的那一刻 */
+export const marksOf = clip => clip.peak == null ? clip.kills : [...clip.kills, { at: clip.peak, burst: true }].sort((a, b) => a.at - b.at)
 
 const svg = d => {
   const [s, p] = ['svg', 'path'].map(t => document.createElementNS('http://www.w3.org/2000/svg', t))
@@ -41,6 +44,7 @@ export const icon = {
   star: () => svg('M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1L3.2 9.6l6.1-.8z'),
   join: () => svg('M5 7l7 5-7 5zM19 7l-7 5 7 5z'),
   cross: () => svg('M7 7l10 10M17 7L7 17'),
+  bolt: () => svg('M13 3L5.5 13.4h5.3L10 21l8.5-11.2h-5.8z'),
   plus: () => svg('M12 5v14M5 12h14'),
   out: () => svg('M9 6h9v9M18 6L7 17'),
   play: () => svg(PLAY),

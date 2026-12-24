@@ -5,7 +5,8 @@ import { h, $ } from './dom.js'
 const cache = new Map()
 const listeners = new Set()
 
-export const state = { bracket: 'all', version: 'latest', theme: 'system', info: null }
+export const state = { bracket: 'all', version: 'latest', theme: 'system', font: 'sans', zoom: 100, info: null }
+export const ZOOMS = [90, 100, 110, 125, 150]   // 介面可以放大幾 %，主程式也只認這幾個
 export const onChange = fn => { listeners.add(fn); return () => listeners.delete(fn) }
 
 export async function api(path, options) {
@@ -71,7 +72,6 @@ export function set(patch) {
   apply(patch)
 }
 
-export const matches = () => (state.bracket === 'high' ? state.info.highMatches : state.info.allMatches)
 export const stats = file => {
   const p = `ak/${state.info.dataPath}/stats/${state.bracket}/${file}.json`
   return once(p, () => api(p))

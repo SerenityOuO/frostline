@@ -67,9 +67,13 @@ sealed class Round(IReadOnlySet<string> party, CancellationToken life)
     public double? Physical { get; private set; }
     /// <summary>已經記進紀錄檔的、統計裡沒有的裝備。</summary>
     public HashSet<int> Unknown { get; } = [];
+    /// <summary>這一場買過推薦裡沒有的成裝，代表他有自己的出法。</summary>
+    public bool OwnWay => _astray.Count > 0;
     Fit? _fit;
     (Outfit? Outfit, IReadOnlyList<Outfit>? Ways) _before;   // 選最近那一張之前的那幾套
     IReadOnlyList<int>? _worn;   // 現在這一套是照身上有這些算的；手上的變了就要重算，是 null
+    IReadOnlyList<int> _had = [];   // 上一次算的時候身上有什麼
+    readonly HashSet<int> _astray = [];   // 買的當下推薦裡沒有的成裝
     readonly Dictionary<int, IReadOnlyList<LiveStyle>> _styles = [];
 
     public IReadOnlyDictionary<int, AugmentInfo> Augments { get; set; } = new Dictionary<int, AugmentInfo>();
@@ -142,10 +146,15 @@ sealed class Round(IReadOnlySet<string> party, CancellationToken life)
     {
         var physical = foes ? Facing() : null;
         if (_worn?.SequenceEqual(worn) == true && physical == Physical) return;
-        (_worn, Physical) = (worn, physical);
+        // 和買的當下推的那一套比：買了之後，推的就會跟著他換
+        if (Fit is { } fit && Outfit is { } shown && !_had.SequenceEqual(worn)) _astray.UnionWith(fit.Odd(_picked, worn, shown).Except(fit.Odd(_picked, _had, shown)));
+        (_had, _worn, Physical) = (worn, worn, physical);
         _styles.Clear();
         (Outfit, Ways) = (Fit?.Choose(_picked, worn, Outfit, physical), Fit?.Ways(_picked, worn, Outfit, Ways, physical));
     }
+
+    /// <summary>這一套跟不上他自己買的：還在身上，這一套卻用不到。</summary>
+    public bool Lags(Outfit outfit) => OwnWay && Fit?.Odd(_picked, _had, outfit).Any(_astray.Contains) == true;
 
     double? Facing()
     {

@@ -1,0 +1,30 @@
+/* 毛玻璃。最上面那條、左邊選單和浮出來的面板是同一種：後面有圖、有字經過，就透出模糊的顏色；什麼都沒有的時候和底色一樣，看不出有一塊。
+   內容鋪滿整個視窗，從玻璃底下捲過去，英雄的圖也才頂得到最上緣 */
+:root { --frost: blur(22px) saturate(1.4); --pane: color-mix(in srgb, var(--ground) 58%, transparent); --pane-up: color-mix(in srgb, var(--raise) 66%, transparent); --edge: color-mix(in srgb, var(--ink) 10%, transparent); }
+
+.outlet { grid-area: 1 / 1 / -1 / -1; padding: var(--title-h) 0 0 var(--nav-w); scroll-padding-top: calc(var(--title-h) + var(--s3)); isolation: isolate; }
+.titlebar { grid-area: 1 / 1 / 2 / -1; } .nav { grid-area: 2 / 1; z-index: 4; }
+.titlebar, .nav, .rt-head { background: var(--pane); }
+/* 模糊很吃顯示卡，後面真的有東西經過才做：左邊選單後面只有英雄的圖會到，其他頁面底下是一片底色，做了也看不出來 */
+.titlebar, .rt-head, :root:has(.splash, .lead .art) .nav { backdrop-filter: var(--frost); }
+/* 捲動之後，玻璃的下緣才有一條細線 */
+.titlebar::after { content: ""; position: absolute; inset: auto 0 0; height: 1px; background: var(--edge); opacity: 0; transition: opacity var(--d2); pointer-events: none; } .scrolled .titlebar::after { opacity: 1; }
+
+/* 英雄的圖延伸到玻璃底下：往上到視窗最上緣，往左到選單後面。多出來的那一塊被玻璃蓋著，人要往另一邊讓，臉才在看得到的地方 */
+.lead .art { background-position: 38% 20%; inset: calc(var(--title-h) * -1) 0 0 calc(-1 * (var(--nav-w) + max(0px, (100vw - var(--nav-w) - 1280px) / 2))); }
+.splash { top: calc(var(--s5) * -1 - var(--title-h)); height: calc(430px + var(--title-h)); }
+
+/* 浮出來的面板：亮一點的玻璃，最上緣有一道光 */
+.find-body, .fresh-card, .clip-picked, .tip { background: var(--pane-up); backdrop-filter: var(--frost); box-shadow: inset 0 0 0 1px var(--edge), inset 0 1px 0 rgb(255 255 255 / .09), var(--shadow); }
+.tip { background: color-mix(in srgb, var(--raise) 82%, transparent); }
+.finder::backdrop { background: color-mix(in srgb, var(--veil) 60%, transparent); }
+
+/* 換頁時標題列和選單是另外拍下來的一張，玻璃要跟著補上，不然會突然變透明；飛過去的縮圖也從玻璃底下走 */
+::view-transition-group(titlebar), ::view-transition-group(nav) { z-index: 6; }
+::view-transition-group(titlebar), :root:has(.splash, .lead .art)::view-transition-group(nav) { backdrop-filter: var(--frost); }
+
+@media (max-width: 1199px) { .lead .art { left: calc(50% - (100vw - var(--nav-w)) / 2 - var(--nav-w)); right: calc(50% - (100vw - var(--nav-w)) / 2); background-position: 50% 4%; } }
+@media (max-width: 899px) { .outlet { padding-left: 0; } .lead .art { left: calc(50% - 50vw); right: calc(50% - 50vw); } .champion .splash { height: calc(380px + var(--title-h)); } }
+@media (min-width: 1700px) { .lead .art { left: calc(var(--nav-w) * -1); } .splash { height: calc(600px + var(--title-h)); } }
+/* Windows 關掉透明效果的人：整塊實色 */
+@media (prefers-reduced-transparency: reduce) { :root { --frost: none; --pane: var(--ground); --pane-up: var(--raise); } .tip { background: var(--raise); } }

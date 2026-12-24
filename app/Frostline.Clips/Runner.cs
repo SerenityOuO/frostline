@@ -11,6 +11,8 @@ sealed class Runner(Func<Wishes> wishes, Voice voice, Uri game, Func<(nint Windo
     /// <summary>片段前後多留一點，之後想改秒數重剪也夠用。</summary>
     const double Spare = 14;
     const long EnoughSpace = 10L << 30, LeastSpace = 2L << 30;
+    /// <summary>空間夠的話整場都先留著，打完才看得出哪裡一瞬間打掉很多血。4K 一場大約 5～10 GB，剪完就刪。</summary>
+    const long PlentyOfSpace = 30L << 30;
     const string Raw = "暫存", Done = "已剪完";
 
     /// <summary>剪完留著原始片段，開發時檢查用。</summary>
@@ -73,10 +75,10 @@ sealed class Runner(Func<Wishes> wishes, Voice voice, Uri game, Func<(nint Windo
         voice.Working?.Invoke(true); // 到剪完才說 false：中間沒有空檔，霜線不會剛好挑在打完、還沒開始剪的時候更新
         voice.Note("開始錄");
 
-        var moments = new List<Moment>();
+        var (moments, whole) = (new List<Moment>(), Space(now) > PlentyOfSpace);
         var busy = new List<int>();
         var error = "";
-        var (asked, saved, listened) = (0.0, 0.0, 0.0);
+        var (asked, saved, listened, collected) = (0.0, 0.0, 0.0, 0.0);
         var (number, failures, begun, retry) = (1, 0, Clock.Now, 0.0);
         var recorder = new Recorder(ffmpeg, target.Window, folder, number);
         using var sounds = new Sounds(now, target.Process, folder, match);
@@ -96,12 +98,13 @@ sealed class Runner(Func<Wishes> wishes, Voice voice, Uri game, Func<(nint Windo
                     if (time - live.Answered > 10 && find()?.Process != target.Process) break; // 打完關掉了、沒打完就離開，或斷線重連
                     moments = Highlights.Find(match);
                 }
-                recorder.Collect(match, Needed);
-                if (time - saved > 2)
+                if (time - collected > Recorder.SegmentLength) { recorder.Collect(match, Needed); collected = time; } // 兩秒才多一個小檔
+                if (time - saved > 5)
                 {
                     match.Save(folder);
                     saved = time;
                     if (!wishes().On) break;
+                    if (Space(now) < EnoughSpace) whole = false;
                     if (Space(now) < LeastSpace) throw new StopException("放影片的硬碟快滿了，先停止錄影。已經錄到的打完會剪好。");
                 }
 
@@ -132,7 +135,7 @@ sealed class Runner(Func<Wishes> wishes, Voice voice, Uri game, Func<(nint Windo
         if (match.Segments.Count == 0) return "這場沒有錄到畫面。遊戲要用「無邊框」或「視窗」模式。";
         return sounds.Problem is { } silent ? $"這場錄不到{silent}。" : null;
 
-        bool Needed(Segment s) => s.End > Clock.Now - Recent || moments.Any(m => s.End > m.Start - Spare && s.Start < m.End + Spare);
+        bool Needed(Segment s) => whole || s.End > Clock.Now - Recent || moments.Any(m => s.End > m.Start - Spare && s.Start < m.End + Spare);
     }
 
     static long Space(Wishes now)
@@ -180,12 +183,22 @@ sealed class Runner(Func<Wishes> wishes, Voice voice, Uri game, Func<(nint Windo
     {
         var (match, now) = (Match.Load(folder), wishes());
         var cutter = new Cutter(ffmpeg, folder, match, now with { Folders = [output] });
+        bool Playing() => find() is { } open && open.Process != finished;
+        if (match.Bursts is null)
+        {
+            var began = Clock.Now;
+            try { match.Bursts = await Bursts.FindAsync(ffmpeg, folder, match, Playing, ct); }
+            catch (StopException e) { match.Bursts = []; voice.Note($"找爆發出錯：{e.Message}"); } // 其他的照樣剪
+            if (match.Bursts is null) return false;
+            match.Save(folder);
+            voice.Note($"整場看過一遍：一瞬間打掉很多血 {match.Bursts.Count} 次，花了 {Clock.Now - began:0} 秒");
+        }
         var all = Highlights.Find(match);
         var moments = all.Where(cutter.Has).ToList(); // 程式中途才開的話，前面的擊殺沒有畫面
         foreach (var moment in moments)
         {
             if (match.Made.Contains(moment.Start) || cutter.Recorded(Highlights.Around(moment, match)) is not { } cut) continue;
-            if (find() is { } playing && playing.Process != finished) return false;
+            if (Playing()) return false;
             await cutter.MakeAsync(moment, cut, moments, ct);
             match.Made.Add(moment.Start);
             match.Save(folder);

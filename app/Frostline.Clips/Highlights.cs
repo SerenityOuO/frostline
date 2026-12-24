@@ -1,12 +1,12 @@
 namespace Frostline.Clips;
 
-/// <summary>一段精彩的：從第一殺到最後一殺，最高幾連殺，幾分，為什麼精彩。</summary>
-sealed record Moment(IReadOnlyList<Kill> Kills, int Streak, int Score, string Why)
+/// <summary>一段精彩的：從第一殺到最後一殺，最高幾連殺，幾分，為什麼精彩。Burst＝一瞬間打掉對面一大截血；有它的話，可以一殺都沒有。</summary>
+sealed record Moment(IReadOnlyList<Kill> Kills, int Streak, int Score, string Why, Burst? Burst = null)
 {
-    public double Start => Kills[0].Time;
-    public double End => Kills[^1].Time;
+    public double Start => Math.Min(Kills.Count > 0 ? Kills[0].Time : double.MaxValue, Burst?.From ?? double.MaxValue);
+    public double End => Math.Max(Kills.Count > 0 ? Kills[^1].Time : 0, Burst?.To ?? 0);
     /// <summary>畫面和檔名上寫的。單殺是「沒有隊友幫忙」的意思。</summary>
-    public string Label => Streak == 1 ? Kills[0].Alone ? "單殺" : "擊殺" : Highlights.Label(Streak);
+    public string Label => Streak >= 2 ? Highlights.Label(Streak) : Burst is not null ? "爆發" : Kills[0].Alone ? "單殺" : "擊殺";
 }
 
 /// <summary>從哪一秒到哪一秒。</summary>
@@ -27,6 +27,8 @@ static class Highlights
     const double SameFight = 12, LongestFight = 40;
     /// <summary>不是連殺的話，要有這個分數才留。</summary>
     const int Enough = 3;
+    /// <summary>一殺都沒有的話，一瞬間要打掉這麼多條血才自己剪一段。</summary>
+    const double WholeBar = 1;
     /// <summary>開打前留 8 秒看鋪陳，打完留 3 秒。</summary>
     const double Before = 8, After = 3;
 
@@ -36,7 +38,9 @@ static class Highlights
         foreach (var kill in match.Kills.OrderBy(k => k.Time))
             if (fights.LastOrDefault() is { } fight && Joins(fight, kill)) fight.Add(kill);
             else fights.Add([kill]);
-        return [.. fights.Select(f => Judge(f, match)).Where(m => m.Streak >= 2 || m.Score >= Enough)];
+        // 一瞬間打掉很多血：離哪一波擊殺近就算那一波的，都不近就自己一段
+        var bursts = (match.Bursts ?? []).ToLookup(b => fights.Find(f => b.From >= f[0].Time - SameFight && b.From <= f[^1].Time + SameFight && Math.Max(b.To, f[^1].Time) - Math.Min(b.From, f[0].Time) <= LongestFight));
+        return [.. fights.Select(f => Judge(f, match, bursts[f].MaxBy(b => b.Taken))).Concat(bursts[null].Where(b => b.Taken >= WholeBar).Select(b => Judge([], match, b))).Where(m => m.Streak >= 2 || m.Burst is not null || m.Score >= Enough).OrderBy(m => m.Start)];
     }
 
     static bool Joins(List<Kill> fight, Kill kill)
@@ -60,13 +64,15 @@ static class Highlights
         }
     }
 
-    static Moment Judge(List<Kill> kills, Match match)
+    static Moment Judge(List<Kill> kills, Match match, Burst? burst)
     {
-        var (start, end, streak) = (kills[0].Time, kills[^1].Time, Streaks(kills).Max());
-        var why = new List<string> { Label(streak) };
-        var score = streak switch { 1 => 1, 2 => 3, 3 => 6, 4 => 10, _ => 15 } + kills.Count - streak;
+        var (start, end, streak) = kills.Count > 0 ? (kills[0].Time, kills[^1].Time, Streaks(kills).Max()) : (burst!.From, burst.To, 0);
+        var why = new List<string>();
+        if (streak > 0) why.Add(Label(streak));
+        var score = streak switch { 0 => 0, 1 => 1, 2 => 3, 3 => 6, 4 => 10, _ => 15 } + kills.Count - streak;
         void Add(bool yes, int points, string reason) { if (yes) { score += points; why.Add(reason); } }
 
+        if (burst is not null) Add(true, burst.Taken >= 2 ? 5 : 3, $"一瞬間打掉 {burst.Taken:0.0} 條血");
         var alone = kills.Count(k => k.Alone);
         Add(kills.Count == 1 && alone == 1, 1, "單挑");
         Add(alone >= 2, 2, "一打" + alone switch { <= 2 => "二", 3 => "三", 4 => "四", _ => "五" });
@@ -74,12 +80,12 @@ static class Highlights
         var lying = match.Greys.Any(g => g.From <= end && g.To >= end); // 死了之後才拿到的
         var lowest = match.Health.Where(h => h.Left > 0 && h.Time >= start - 6 && h.Time <= end + 3).Select(h => h.Left).DefaultIfEmpty(1).Min();
         Add(!died && !lying && lowest <= 0.25, lowest <= 0.10 ? 3 : 2, $"只剩 {Math.Max(1, lowest * 100):0}% 血");
-        var ended = kills.Max(k => k.EndedStreak);
+        var ended = kills.Select(k => k.EndedStreak).DefaultIfEmpty().Max();
         Add(ended >= 3, ended >= 5 ? 2 : 1, "終結對方連殺");
         Add(match.Aces.Any(t => t >= start - 0.5 && t <= end + 3), 1, "團滅");
         Add(streak >= 2 && end - start <= 3, 1, "一瞬間");
         Add(died, -1, "同歸於盡");
-        return new(kills, streak, score, string.Join("、", why));
+        return new(kills, streak, score, string.Join("、", why), burst);
     }
 
     public static string Label(int streak) => streak switch { 1 => "擊殺", 2 => "雙殺", 3 => "三殺", 4 => "四殺", _ => "五殺" };

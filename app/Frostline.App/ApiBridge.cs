@@ -29,7 +29,7 @@ public sealed partial class ApiBridge(string webRoot, ISettingsStore settings, I
     static readonly Dictionary<string, string> Types = new(StringComparer.OrdinalIgnoreCase)
     {
         [".html"] = "text/html; charset=utf-8", [".css"] = "text/css; charset=utf-8", [".js"] = "text/javascript; charset=utf-8",
-        [".json"] = JsonType, [".svg"] = "image/svg+xml", [".png"] = "image/png", [".jpg"] = "image/jpeg", [".webp"] = "image/webp", [".woff2"] = "font/woff2",
+        [".json"] = JsonType, [".svg"] = "image/svg+xml", [".png"] = "image/png", [".jpg"] = "image/jpeg", [".webp"] = "image/webp", [".ttf"] = "font/ttf",
     };
     [GeneratedRegex("^[A-Za-z0-9._/-]+$")] private static partial Regex SafePath();
     [ThreadStatic] static bool patching;
@@ -209,7 +209,7 @@ public sealed partial class ApiBridge(string webRoot, ISettingsStore settings, I
 
     static object Shown(Clip c) => new
     {
-        id = c.Name, c.Champion, name = c.ChampionName, c.Label, c.Streak, c.At, c.Length, c.Star, c.Kills, c.Match, c.Parts, wide = File.Exists(c.Wide), tall = File.Exists(c.Tall),
+        id = c.Name, c.Champion, name = c.ChampionName, c.Label, c.Streak, c.At, c.Length, c.Star, c.Kills, c.Peak, c.Match, c.Parts, wide = File.Exists(c.Wide), tall = File.Exists(c.Tall),
         version = File.GetLastWriteTimeUtc(File.Exists(c.Wide) ? c.Wide : c.Tall).Ticks.ToString("x"), // 縮短後網址要跟著變，才不會放到舊的
     };
 

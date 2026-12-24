@@ -40,6 +40,21 @@ public static partial class AppTests
         test(c);
     });
 
+    /// <summary>三種字體都試一遍。每種的字寬不一樣，放不放得下也會不一樣。</summary>
+    static void EachFont(Action test)
+    {
+        try
+        {
+            foreach (var font in (string[])["line", "round", "sans"])
+            {
+                Palette.UseFont(font);
+                try { test(); }
+                catch (CheckFailed e) { throw new CheckFailed($"字體 {font}：{e.Message}"); }
+            }
+        }
+        finally { Palette.UseFont("sans"); }
+    }
+
     /// <summary>畫了哪些東西、各在哪裡。</summary>
     static List<(Drawing What, Rect At)> Drawn(Visual visual)
     {
@@ -64,7 +79,7 @@ public static partial class AppTests
     }));
 
     [Test("海克斯標籤：勝率變化後面寫兩派的勝率，這張是哪一派的牌就排第一、亮起來，兩派都是就都亮，第二個留給現在推的；只有一派就寫一派，沒有就只寫變化；不壓到卡片的內框，放不下只留一派")]
-    public static void LabelsStyles() => OnUi(() =>
+    public static void LabelsStyles() => OnUi(() => EachFont(() =>
     {
         LiveStyle tank = new("tank", "坦克", .4462, false), fighter = new("bruiser", "戰士", .5209, false), hit = new("on_hit", "特效", .5021, false);
         static LiveStyle Fits(LiveStyle s) => s with { Fits = true };
@@ -93,10 +108,10 @@ public static partial class AppTests
         Check.Equal("− 12.8 % [坦克] 44.6 (戰士) (52.1)", Line(-.1284, "tank", Fits(tank), fighter), "最寬也放得下");
         Check.Equal("− 12.8 % [lethality] 50.0", Line(-.1284, "lethality", new("lethality", "lethality", .5, true), fighter), "沒有中文名，放不下兩派");
         Check.Equal("+6.7 %", Line(.0668, "tank"), "沒有流派的數字");
-    });
+    }));
 
     [Test("海克斯標籤：評級後面接這張是哪一派的牌，每一派都合寫通用，三派合兩派就都寫，整組置中、不超出卡片；沒有資料、名字太長、英雄只有一種出法就只寫評級；不寫數字的模式一樣有")]
-    public static void LabelsCrest() => OnUi(() =>
+    public static void LabelsCrest() => OnUi(() => EachFont(() =>
     {
         LiveStyle tank = new("tank", "坦克", .4462, true), ap = new("ap", "AP", .5209, false);
         static double Middle(Rect r) => (r.Left + r.Right) / 2;
@@ -143,7 +158,7 @@ public static partial class AppTests
                 kinds = 1;
                 Check.True(Same(With(tank), plain), $"{tier}：只有一種出法的英雄");
             }
-    });
+    }));
 
     [Test("海克斯標籤：這位英雄的牌一共分成幾派，看有哪幾派的牌；都是同一派的，評級後面就不寫")]
     public static void LabelsKinds() => OnUi(() =>
@@ -249,6 +264,56 @@ public static partial class AppTests
         c.Update(Sample(GamePhase.Ended));
         Check.Equal(0, Overlays().Count, "離開對局才關掉");
     });
+
+    [Test("換字體：開著的標籤馬上用新的字重畫，內容一樣；三種字體都讀得到檔案，評級和流派的字一個都不缺")]
+    public static void LabelsChangeFont() => WithLabels(c =>
+    {
+        try
+        {
+            c.Update(Cards(true, true, true));
+            Pump(TimeSpan.FromMilliseconds(500));
+            var before = Overlays().Single();
+            var said = Labels(before).Select(Said).ToList();
+            var looks = new HashSet<string>();
+            foreach (var (font, big, small) in ((string, string, string)[])[("line", "line.ttf", "sans-black.ttf"), ("round", "round-black.ttf", "round-black.ttf"), ("sans", "sans-black.ttf", "sans-black.ttf")])
+            {
+                Palette.UseFont(font);
+                c.Recast();
+                Pump(TimeSpan.FromMilliseconds(500));
+                var now = Overlays().Single(w => w != before);
+                before = now;
+                var labels = Labels(now);
+                Check.True(labels.Count == 3 && labels.All(l => l.Opacity == 1 && Whole(l)), font);
+                Check.True(labels.Select(Said).SequenceEqual(said), font + "：字一樣");
+                looks.Add(string.Join(' ', labels.SelectMany(Drawn).Select(d => $"{d.At.Width:0.0}")));
+                foreach (var (face, file) in ((Typeface, string)[])[(Palette.HeavyAt(40), big), (Palette.HeavyAt(18), small)])
+                {
+                    Check.True(face.TryGetGlyphTypeface(out var glyphs) && glyphs.FontUri.AbsolutePath.EndsWith("/web/fonts/" + file, StringComparison.OrdinalIgnoreCase), $"{font} 要用 {file}：{(glyphs is null ? "讀不到" : glyphs.FontUri)}");
+                    foreach (var one in "夯頂級人上拉完了推薦通用暴擊戰士法師坦克射手特效穿甲攻速召喚0123456789.%TNPCSABD") Check.True(glyphs!.CharacterToGlyphMap.ContainsKey(one), $"{file} 沒有「{one}」");
+                }
+            }
+            Check.Equal(3, looks.Count, "三種字體畫出來的樣子");
+            foreach (var (face, file) in ((Typeface, string)[])[(Palette.Number, "sans.ttf"), (Palette.NumberStrong, "sans-bold.ttf")])
+            {
+                var minus = new DrawingVisual();
+                using (var dc = minus.RenderOpen()) dc.DrawText(new FormattedText("−", System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, face, 26, Brushes.White, 2), default);
+                var from = ((GlyphRunDrawing)Drawn(minus).Single().What).GlyphRun.GlyphTypeface.FontUri.AbsolutePath;
+                Check.True(from.EndsWith("/web/fonts/" + file, StringComparison.OrdinalIgnoreCase), $"數字的字體沒有負號，要用 {file} 補上，不能讓電腦隨便挑：{from}");
+            }
+        }
+        finally { Palette.UseFont("sans"); }
+    });
+
+    [Test("放大縮小：大視窗放大不會變成小視窗的排法，小視窗縮小不會變成大視窗的，也不會放不下")]
+    public static void ZoomFits()
+    {
+        foreach (var (width, percent, want) in ((double, int, double)[])[(2194, 150, 1.5), (2194, 90, .9), (1262, 150, 1262 / 901.0), (1262, 125, 1.25), (900, 150, 1), (460, 100, 1), (460, 150, 460 / 360.0), (460, 110, 1.1), (899, 90, 1), (665, 90, .9), (340, 150, 1), (0, 125, 1.25)])
+        {
+            var got = WebPane.Fitting(width, percent);
+            Check.True(Math.Abs(got - want) < 1e-9, $"{width} 寬、{percent}%：應該是 {want:0.###}，結果是 {got:0.###}");
+            if (width > 0) Check.True(width >= 900 == width / got >= 900, $"{width} 寬、{percent}%：換了排法");
+        }
+    }
 
     [Test("海克斯標籤：重抽或蓋住一張時，另外兩張從頭到尾不動")]
     public static void LabelsAreSeparate() => WithLabels(c =>

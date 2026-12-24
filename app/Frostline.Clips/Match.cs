@@ -42,6 +42,10 @@ sealed partial class Match
     public List<double> Deaths { get; set; } = [];
     /// <summary>我方團滅對面的時間。</summary>
     public List<double> Aces { get; set; } = [];
+    /// <summary>對面有人倒下的時間，不管是誰殺的。</summary>
+    public List<double> Falls { get; set; } = [];
+    /// <summary>一瞬間打掉對面一大截血的地方。打完才看得出來，null＝還沒看過。</summary>
+    public List<Burst>? Bursts { get; set; }
     public List<Health> Health { get; set; } = [];
     public List<Grey> Greys { get; set; } = [];
     public List<Segment> Segments { get; set; } = [];

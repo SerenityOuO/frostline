@@ -13,7 +13,7 @@ sealed class LiveGame : IDisposable
     public static readonly Uri Official = new("https://127.0.0.1:2999");
 
     readonly HttpClient http;
-    readonly HashSet<string> me = new(StringComparer.Ordinal);
+    readonly HashSet<string> me = new(StringComparer.Ordinal), foes = new(StringComparer.Ordinal);
     readonly Dictionary<string, string> heroes = new(StringComparer.Ordinal); // 玩家名字 → 用哪位英雄（英文代號）。只留在記憶體裡
     readonly Dictionary<string, int> streaks = new(StringComparer.Ordinal);
     readonly Queue<double> offsets = new();
@@ -41,6 +41,7 @@ sealed class LiveGame : IDisposable
         me.UnionWith(Names(mine));
         foreach (var player in players) foreach (var one in Names(player)) heroes[one] = Alias(player);
         team = mine["team"]?.ToString() ?? "";
+        foreach (var player in players) if (player?["team"]?.ToString() != team) foes.UnionWith(Names(player));
         return new() { Champion = mine["championName"]?.ToString() ?? "", Alias = Alias(mine), Zero = Clock.Now };
     }
 
@@ -123,6 +124,7 @@ sealed class LiveGame : IDisposable
                 streaks[victim] = 0;
                 streaks[killer] = streaks.GetValueOrDefault(killer) + 1;
                 if (me.Contains(killer)) { match.Kills.Add(new(time, happened["Assisters"] is not JsonArray { Count: > 0 }, ended, heroes.GetValueOrDefault(victim, ""))); looks = 3; }
+                if (foes.Contains(victim)) match.Falls.Add(time);
                 if (!me.Contains(victim)) break;
                 match.Deaths.Add(time);
                 match.Health.RemoveAll(h => h.Time >= time);

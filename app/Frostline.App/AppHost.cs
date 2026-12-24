@@ -60,6 +60,7 @@ sealed partial class AppHost
         tray.Open += () => Reveal();
         tray.Quit += chosen => _ = QuitAsync(chosen);
         tray.HintClicked += OnHintClicked;
+        Palette.UseFont(settings.Current.Font);
         overlays = new(settings, stats, tray.Handle, GameWindow.Foreground, () => ClientWindow.Find());
         tray.HotKey += _ => overlays.Toggle();
 
@@ -193,6 +194,8 @@ sealed partial class AppHost
             catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException) { Log.Warn($"開機啟動沒有設定成功：{e.GetType().Name}"); }
         }
         if (old.Theme != now.Theme) window?.ApplyTheme();
+        if (old.Font != now.Font) { Palette.UseFont(now.Font); overlays.Recast(); }
+        if (old.Zoom != now.Zoom && window?.Web is { } pane) pane.Zoom = now.Zoom;
         if (old.Updates != now.Updates) { updates.Updater?.Wake(); OnUpdates(); }
         overlays.Arrange();
         tray.ShowState();

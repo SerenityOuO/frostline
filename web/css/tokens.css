@@ -52,9 +52,8 @@
   color-scheme: dark;
 }
 :root {
-  --font-title: "Noto Serif TC", "PMingLiU", serif;
-  --font-body: "Noto Sans TC", "Microsoft JhengHei UI", sans-serif;
-  --font-num: "Bahnschrift", "Noto Sans TC", sans-serif;
+  --font-body: "Frostline Sans", "Microsoft JhengHei UI", sans-serif; --font-title: var(--font-body);
+  --font-num: "Bahnschrift", "Frostline Sans", sans-serif;
 
   /* 字級：12 / 13.5 / 15 / 18 / 24 / 60 */
   --t-xs: 12px; --t-s: 13.5px; --t-m: 15px; --t-l: 18px; --t-xl: 24px; --t-hero: 60px;
@@ -62,9 +61,23 @@
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 40px; --s7: 64px;
   --r: 6px;
   --nav-w: 148px;
-  --title-h: 36px;
+  --title-h: 46px;
 
   /* 動態只有一種手感：快起、慢停，像冰面上滑到定點 */
   --ease: cubic-bezier(.2, .8, .2, 1);
   --d1: 160ms; --d2: 320ms; --d3: 560ms;
 }
+
+/* 字體跟著程式一起帶，不靠電腦上有沒有裝：以前用電腦裡的思源宋體，沒有的人會看到新細明體。設定可以三選一，遊戲裡的標籤讀同一份檔。
+   剛硬的只用在標題和大字（--font-title），小字一律用 --font-body，不然筆畫會糊在一起。
+   怎麼做出來的見 tools/fonts/build.py */
+@font-face { font-family: "Frostline Sans"; src: url(/fonts/sans.ttf); font-weight: 400; }
+@font-face { font-family: "Frostline Sans"; src: url(/fonts/sans-bold.ttf); font-weight: 500 700; }
+@font-face { font-family: "Frostline Sans"; src: url(/fonts/sans-black.ttf); font-weight: 900; }
+@font-face { font-family: "Frostline Line"; src: url(/fonts/line.ttf); font-weight: 100 900; }
+@font-face { font-family: "Frostline Round"; src: url(/fonts/round.ttf); font-weight: 400; }
+@font-face { font-family: "Frostline Round"; src: url(/fonts/round-bold.ttf); font-weight: 500 700; }
+@font-face { font-family: "Frostline Round"; src: url(/fonts/round-black.ttf); font-weight: 900; }
+:root[data-font="line"] { --font-title: "Frostline Line", "Frostline Sans", "Microsoft JhengHei UI", sans-serif; }
+:root[data-font="round"] { --font-body: "Frostline Round", "Frostline Sans", "Microsoft JhengHei UI", sans-serif; }
+.face-sans { font-family: "Frostline Sans"; } .face-line { font-family: "Frostline Line"; } .face-round { font-family: "Frostline Round"; }

@@ -6,8 +6,7 @@
   background: linear-gradient(var(--tint), var(--tint)) 0 / calc(var(--p, 1) * 100%) 100% no-repeat, color-mix(in srgb, var(--gain) 9%, transparent); transition: background-size var(--d3) var(--ease); }
 .tab.fresh[data-state="ready"]:hover { --tint: color-mix(in srgb, var(--gain) 36%, transparent); }
 .titlebar > :is(.brand, .find, .fresh) { flex: none; white-space: nowrap; }
-@media (min-width: 900px) and (max-width: 979px) { .titlebar:has(.fresh:not([hidden])) .find kbd { display: none; } }
-@media (max-width: 479px) { .titlebar:has(.fresh:not([hidden])) { gap: var(--s2); } .tab.fresh:is([data-state="ready"], [data-state="downloading"]) { padding-inline: 9px; } .tab.fresh:is([data-state="ready"], [data-state="downloading"]) i { display: none; } }
+@media (max-width: 479px) { .titlebar:has(.fresh:not([hidden])) { gap: 0; } .titlebar:has(.fresh:not([hidden])) .win button { width: 40px; } .tab.fresh:is([data-state="ready"], [data-state="downloading"]) { padding-inline: 9px; } .tab.fresh:is([data-state="ready"], [data-state="downloading"]) i { display: none; } }
 .fresh-card .btn:disabled { opacity: .5; cursor: default; }
 .sweep { position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--gain)); transform-origin: 0 50%; pointer-events: none; }
 

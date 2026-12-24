@@ -26,7 +26,7 @@ abstract class GildedView : OverlayView
     /// <summary>由左到右、由上到下依序浮現：第 card 張卡片上排在第 late 個的東西，現在出現了幾成。</summary>
     protected double Shown(double card, double late) => 1 - Math.Pow(1 - Math.Clamp((Progress * 6 - card * .8 - late * .6) / 2.4, 0, 1), 3);
 
-    /// <summary>評級：金屬色的宋體大字，左右各一條淡出的細線，線的外端離中心 reach。</summary>
+    /// <summary>評級：金屬色的大字，左右各一條淡出的細線，線的外端離中心 reach。</summary>
     /// <param name="style">是哪個流派的牌，用菱形隔開接在大字後面，整組置中；太長就不寫</param>
     protected static void Crest(DrawingContext dc, string text, double size, Metal metal, double x, double y, double reach, string style = "")
     {
@@ -97,7 +97,7 @@ abstract class GildedView : OverlayView
     protected static double WordWide(string text, double size) => Shape(text, size).Bounds.Width;
 
     static Geometry Shape(string text, double size, Typeface? face = null) =>
-        new FormattedText(text, CultureInfo.GetCultureInfo("zh-TW"), FlowDirection.LeftToRight, face ?? Palette.Heavy, size, Brushes.White, 2).BuildGeometry(default);
+        new FormattedText(text, CultureInfo.GetCultureInfo("zh-TW"), FlowDirection.LeftToRight, face ?? Palette.HeavyAt(size), size, Brushes.White, 2).BuildGeometry(default);
 
     protected static void Diamond(DrawingContext dc, Brush brush, double x, double y, double r)
     {

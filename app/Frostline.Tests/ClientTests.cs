@@ -831,6 +831,53 @@ public static class ClientTests
         await rig.Until(s => s.Worn.SequenceEqual([6657]), "評級關掉");
     }
 
+    [Test("附身：維爾戈附身時看到的是對方的裝備，最久 10 秒，不當成自己換的；陣亡時買的馬上算，活著時撐得比附身久才算；別的英雄一律馬上算")]
+    public static void Possessing()
+    {
+        int[] own = [3134, 3177], foe = [3084, 3158], other = [2503], more = [3177, 126697];
+        var (watch, known) = (new Possession(), own);
+        bool Sees(int[] worn, double time, bool dead = false, int champion = 234)
+        {
+            var mine = watch.Mine(champion, worn, known, dead, time);
+            if (mine) known = worn;
+            return mine;
+        }
+        Check.True(Sees(own, 100), "沒有變");
+        Check.True(!Sees(foe, 104) && !Sees(foe, 108) && !Sees(foe, 114), "附身中");
+        Check.True(!Sees(other, 115) && !Sees(other, 125), "緊接著附身下一個人，重新算");
+        Check.True(Sees(own, 127), "換回來了");
+        Check.True(!Sees(foe, 128) && !Sees(foe, 138), "再附身同一個人，不可以接著上次的算");
+        Check.True(Sees(own, 140) && known.SequenceEqual(own), "從頭到尾都是自己那一身");
+        Check.True(Sees(more, 200, dead: true), "陣亡時買的");
+        Check.True(!Sees([.. more, 1037], 210) && !Sees([.. more, 1037], 218) && Sees([.. more, 1037], 222), "復活後在泉水又買的，撐過附身的時間才算");
+        Check.True(!Sees([], 300) && Sees(foe, 304, champion: 157), "別的英雄");
+        Check.True(new Possession().Mine(234, [], [], false, 5), "剛開打，什麼都還沒買");
+    }
+
+    [Test("附身：維爾戈附身的那幾秒，狀況裡還是自己的裝備，也不多通知；撐得比附身久才當成自己換的")]
+    public static async Task PossessingLive()
+    {
+        await using var rig = await Rig.AtAsync("InProgress", prepare: m => m.Tweak = (path, json) =>
+        {
+            if (path != SessionPath) return;
+            foreach (var team in (string[])["teamOne", "teamTwo", "playerChampionSelections"])
+                foreach (var one in json["gameData"]![team]!.AsArray()) if ((int)one!["championId"]! == 157) one["championId"] = 234;
+        });
+        string Now() => string.Join(',', rig.Client.Current.Worn);
+        (rig.Mock.Worn, rig.Mock.Game) = ([3134, 3177], (3, true, 100));
+        await rig.Until(s => s.MyChampionId == 234 && s.Worn.Count == 2, "陣亡時買的");
+        (rig.Mock.Worn, rig.Mock.Game) = ([3084, 3158], (3, false, 110));
+        await Task.Delay(1500);   // 復活也會通知一次，等它過去
+        var seen = rig.Seen.Count;
+        await Task.Delay(3500);
+        Check.Equal("3134,3177", Now(), "附身中");
+        rig.Mock.Game = (3, false, 118);
+        await Task.Delay(4500);
+        Check.Equal(("3134,3177", seen), (Now(), rig.Seen.Count), "還在附身，沒有東西要通知");
+        rig.Mock.Game = (3, false, 125);
+        await rig.Until(s => s.Worn.SequenceEqual([3084, 3158]), "撐得比附身久，那就真的是自己換的");
+    }
+
     // ───────────── 自動接受 ─────────────
 
     /// <summary>跑完一段流程，回傳這段期間自動接受寫進紀錄檔的句子。</summary>

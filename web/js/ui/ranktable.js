@@ -12,26 +12,29 @@ export function niceDomain(devs) {
 }
 
 /* columns: [{ key, label, width, value:row=>number, format, sort:'desc'|'asc', class, wide }]，wide 是視窗夠寬才列的欄
-   baseOf：每一列有自己的基準時用（例如「這位英雄平常的勝率」），線仍然畫在同一個位置。 */
-export function rankTable({ label, columns, name, baseline, baseOf, ranked = true, winRate = r => r.winRate, samples = r => r.sampleCount, keyOf, sortKey, limit = 40, empty = '沒有符合條件的項目。' }) {
+   baseOf：每一列有自己的基準時用（例如「這位英雄平常的勝率」），線仍然畫在同一個位置。
+   pair：很長的表，全螢幕時排成左右兩半（wide.css），所以表頭和基準線各準備兩份，平常第二份收著。 */
+export function rankTable({ label, columns, name, baseline, baseOf, ranked = true, winRate = r => r.winRate, samples = r => r.sampleCount, keyOf, sortKey, limit = 40, pair = false, empty = '沒有符合條件的項目。' }) {
+  const halves = pair ? [0, 1] : [0]
   const body = h('div', { class: 'rt-body', role: 'rowgroup' })
-  const guide = h('div', { class: 'rt-guide', 'aria-hidden': 'true' }, h('i', { class: 'frostline' }))
-  const axis = h('div', { class: 'rt-axis' })
+  const guides = halves.map(() => h('div', { class: 'rt-guide', 'aria-hidden': 'true' }, h('i', { class: 'frostline' })))
+  const axes = halves.map(() => h('div', { class: 'rt-axis' }))
   const more = h('button', { class: 'btn quiet more', type: 'button', onClick: () => { shown += 60; draw(true) } })
   const none = h('p', { class: 'note', hidden: true }, empty)
   let sort = { key: sortKey, dir: 1 }
   let rows = [], base = baseline, domain = .1, shown = limit
   const nodes = new Map()
   const from = row => (baseOf ? baseOf(row) : base.value)
-  const template = list => ['36px', 'minmax(196px, 1.2fr)', 'minmax(96px, 1.7fr)', ...list.map(c => c.width || '62px')].join(' ')
+  const HALF = '30px minmax(212px, 1.5fr)'
+  const template = (list, first = '36px minmax(196px, 1.2fr)', each = '62px') => [first, 'minmax(96px, 1.7fr)', ...list.map(c => c.width || each)].join(' ')
 
-  const head = h('div', { class: 'rt-head', role: 'row' },
+  const heads = axes.map(axis => h('div', { class: 'rt-head', role: 'row' },
     h('span'), h('span', { class: 'rt-label', role: 'columnheader' }, label), axis,
     columns.map(c => h('button', {
       class: `rt-sort${c.wide ? ' wide' : ''}`, type: 'button', role: 'columnheader', data: { key: c.key },
       onClick: () => { sort = { key: c.key, dir: sort.key === c.key ? -sort.dir : 1 }; draw() },
-    }, c.label)))
-  const el = h('div', { class: 'rt', role: 'table', 'aria-label': label, style: { '--cols': template(columns), '--cols-few': template(columns.filter(c => !c.wide)) } }, head, h('div', { class: 'rt-main' }, guide, body), none, more)
+    }, c.label))))
+  const el = h('div', { class: `rt${pair ? ' pair' : ''}`, role: 'table', 'aria-label': label, style: { '--cols': template(columns), '--cols-few': template(columns.filter(c => !c.wide)), ...(pair && { '--cols-half': template(columns, HALF, '54px'), '--cols-half-few': template(columns.filter(c => !c.wide), HALF, '54px') }) } }, heads, h('div', { class: 'rt-main' }, guides, body), none, more)
 
   function node(row) {
     const k = keyOf(row)
@@ -75,7 +78,7 @@ export function rankTable({ label, columns, name, baseline, baseOf, ranked = tru
     const step = domain <= .03 ? .01 : domain <= .05 ? .025 : domain <= .1 ? .05 : .1
     const ticks = []
     for (let t = step; t <= domain + 1e-9; t += step) ticks.push(-t, t)
-    axis.replaceChildren(
+    for (const axis of axes) axis.replaceChildren(
       ...ticks.map(t => h('span', { class: 'num tick', style: { '--v': (t / domain).toFixed(4) } }, `${t > 0 ? '+' : '−'}${+(Math.abs(t) * 100).toFixed(1)}`)),
       h('span', { class: 'rt-base' }, base.label, base.value == null ? null : h('b', { class: 'num' }, pct(base.value))))
   }
@@ -84,14 +87,16 @@ export function rankTable({ label, columns, name, baseline, baseOf, ranked = tru
     const change = () => {
       body.replaceChildren(...list.map(r => node(r).el))
       list.forEach((r, i) => paint(node(r), r, i))
+      body.style.setProperty('--half', Math.ceil(list.length / 2))
     }
     grow || !el.isConnected ? change() : flip(body, change)
-    for (const b of head.querySelectorAll('.rt-sort')) {
+    for (const b of heads.flatMap(x => [...x.querySelectorAll('.rt-sort')])) {
       const on = b.dataset.key === sort.key
       b.setAttribute('aria-sort', on ? (sort.dir > 0 ? 'descending' : 'ascending') : 'none')
     }
     none.hidden = rows.length > 0
-    guide.hidden = rows.length === 0
+    for (const x of guides) x.hidden = rows.length === 0
+    el.classList.toggle('lone', list.length < 2)   // 分兩半的表，右邊沒有東西時不留空的表頭
     more.hidden = rows.length <= shown
     more.textContent = `再顯示 ${Math.min(60, rows.length - shown)} 個，還有 ${rows.length - shown} 個`
   }

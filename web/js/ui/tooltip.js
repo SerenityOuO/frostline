@@ -1,5 +1,5 @@
 import { h, img } from '../core/dom.js'
-import { still } from '../core/motion.js'
+import { still, zoomed } from '../core/motion.js'
 
 let tip, timer, turn = 0
 export function closeTip() { turn++; clearTimeout(timer); tip?.hidePopover?.() }
@@ -14,14 +14,15 @@ export function tooltip(el, content) {
     timer = setTimeout(async () => {
       const body = await content()
       if (!body || mine !== turn || !el.isConnected) return
-      const t = box()
+      const t = box(), much = zoomed(el)   // 指的那一塊放大多少，提示框就跟著放大多少
+      t.style.zoom = much
       t.replaceChildren(...[body].flat())
       t.showPopover?.()
       const r = el.getBoundingClientRect(), b = t.getBoundingClientRect(), gap = 10
       const x = Math.max(12, Math.min(innerWidth - b.width - 12, r.left + r.width / 2 - b.width / 2))
-      const below = r.top - b.height - gap < 44
-      t.style.left = `${x}px`
-      t.style.top = `${below ? Math.min(r.bottom + gap, innerHeight - b.height - 12) : r.top - b.height - gap}px`
+      const below = r.top - b.height - gap < 54
+      t.style.left = `${x / much}px`
+      t.style.top = `${(below ? Math.min(r.bottom + gap, innerHeight - b.height - 12) : r.top - b.height - gap) / much}px`
       if (!still()) t.animate([{ opacity: 0, transform: `translateY(${below ? -4 : 4}px)` }, { opacity: 1, transform: 'none' }], { duration: 160, easing: 'ease-out' })
     }, 120)
   }

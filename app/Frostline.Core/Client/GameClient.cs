@@ -463,6 +463,7 @@ public sealed class GameClient : IGameClient
     {
         string? name = null; // 自己在局內的名字，同一場不會變
         var fallen = false;  // 名單上一次說自己陣亡了
+        var possession = new Possession();
         for (var (up, silent, rest, hear) = (false, 0, 0, 0); ;) // rest：再過幾毫秒才看裝備；hear：再過幾毫秒才聽打完了沒
         {
             var wait = 2000;
@@ -489,7 +490,7 @@ public sealed class GameClient : IGameClient
                     {
                         var me = await MeAsync();
                         if (me.ValueKind == JsonValueKind.Object) fallen = me.Flag("isDead");
-                        if (rest <= 0) { TakeWorn(me); rest = 4000; }
+                        if (rest <= 0) { TakeWorn(me, possession, time); rest = 4000; }
                     }
                     if (Pending(self.Int("level"), fallen || health <= 0, time)) wait = 1000;
                 }
@@ -546,13 +547,14 @@ public sealed class GameClient : IGameClient
         if (_clock.At != 0 && Stopwatch.GetElapsedTime(_clock.At) < JustNow) Update(s => s.Over is null ? s with { Over = new(null, (int)_clock.Time) } : s);
     }
 
-    /// <summary>記下身上的裝備。讀不到、找不到自己時維持上一次的。</summary>
-    void TakeWorn(JsonElement me)
+    /// <summary>記下身上的裝備。讀不到、找不到自己、或那是附身的對象身上的，就維持上一次的。</summary>
+    void TakeWorn(JsonElement me, Possession possession, double time)
     {
         const int trinket = 6; // 第七格放飾品
         if (me.At("items") is not { ValueKind: JsonValueKind.Array } items) return;
         // 照編號排，換了格子不算有變
         List<int> worn = [.. items.Items().Where(i => !i.Flag("consumable") && i.Int("slot") != trinket).Select(i => i.Int("itemID")).Where(id => id > 0).Order()];
+        if (!possession.Mine(Current.MyChampionId, worn, Current.Worn, me.Flag("isDead"), time)) return;
         Update(s => s.Phase == GamePhase.Game ? s with { Worn = worn } : s); // 可能剛好打完
     }
 

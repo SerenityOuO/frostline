@@ -25,7 +25,7 @@
 /* 一場一列 */
 .games-list { margin-top: var(--s6); } .games-day { margin-top: var(--s5); }
 .game { position: relative; margin: 0 -8px; padding: 0 8px; display: grid; grid-template-columns: 34px 40px calc(50% - 312px) 158px 265px 1fr 48px; column-gap: var(--s4); align-items: center; height: 58px; border-radius: var(--r); transition: background var(--d1); } .game:hover { background: var(--raise); }
-.game-said { font: 600 18px/1 var(--font-title); text-align: center; white-space: nowrap; color: var(--ink-3); } .game[data-result="win"] .game-said { color: var(--gain); } .game[data-result="loss"] .game-said { color: var(--loss); }
+.game-said { font: 600 18px/1 var(--font-body); text-align: center; white-space: nowrap; color: var(--ink-3); } .game[data-result="win"] .game-said { color: var(--gain); } .game[data-result="loss"] .game-said { color: var(--loss); }
 .game-name { display: grid; line-height: 1.35; } .game-name small:empty { display: none; }
 .game-augs, .game-items { display: flex; gap: 5px; } .game-items { padding-left: 48px; } .game > .num { text-align: right; color: var(--ink-2); font-size: var(--t-s); } .game > .game-time { color: var(--ink-3); }
 .game[data-result="remake"] > :not(.game-said, .game-time, .game-drop) { opacity: .45; } .game[data-result="remake"] .game-said { font: 400 var(--t-xs)/1 var(--font-body); }

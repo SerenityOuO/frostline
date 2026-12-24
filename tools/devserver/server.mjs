@@ -21,7 +21,7 @@ const SPLASH = 'https://cdn.communitydragon.org/latest/champion/'
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.wav': 'audio/wav',
+  '.json': 'application/json; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.mp4': 'video/mp4', '.wav': 'audio/wav',
 }
 
 let queue = Promise.resolve()
@@ -76,7 +76,7 @@ async function taiwan(path) {
 }
 
 // 和 Contracts.cs 的 Settings 一樣
-let settings = { bracket: 'all', theme: 'system', version: 'latest', motion: 'on', autoAccept: false, overlaySelect: true, fitMine: true, fitMates: true, foeDamage: true, writeBuilds: true, overlayAugments: true, augmentStyle: 'number', tierNames: 'words', overlayRatings: true, idleFill: false, startWithWindows: false, sleepInGame: true, clips: false, clipFolders: [], clipSounds: ['League of Legends'], clipMic: false, clipHeight: 1080, clipLimit: 20, installDirectory: null, overlayPosition: null }
+let settings = { bracket: 'all', theme: 'system', version: 'latest', motion: 'on', font: 'sans', zoom: 100, autoAccept: false, overlaySelect: true, fitMine: true, fitMates: true, foeDamage: true, writeBuilds: true, overlayAugments: true, augmentStyle: 'number', tierNames: 'words', overlayRatings: true, idleFill: false, startWithWindows: false, sleepInGame: true, clips: false, clipFolders: [], clipSounds: ['League of Legends'], clipMic: false, clipHeight: 1080, clipLimit: 20, installDirectory: null, overlayPosition: null }
 
 // 影片和聲音要能只拿一段，不然拖不動
 function part(req, res, type, body) {

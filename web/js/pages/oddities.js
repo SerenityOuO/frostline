@@ -45,11 +45,11 @@ export default async function oddities() {
     const [first, ...rest] = rows
     return h('section', { class: 'board' }, tooltip(h('h2', { tabindex: '0' }, title), () => h('p', null, note)),
       h('div', { class: 'crown' },
-        h('span', { class: 'faces' }, parts(first).map(p => pic(p, 52))),
+        h('span', { class: 'board-faces' }, parts(first).map(p => pic(p, 52))),
         h('div', null, h('strong', null, names(first)), sub(first) ? h('small', null, sub(first)) : null),
         h('b', { class: 'num' }, read(first)[1])),
       rest.map(r => h('div', { class: 'runner', title: sub(r) },
-        h('span', { class: 'faces' }, parts(r).map(p => pic(p, 26))),
+        h('span', { class: 'board-faces' }, parts(r).map(p => pic(p, 26))),
         h('span', null, names(r), sub(r) ? h('small', null, `　${sub(r)}`) : null),
         h('b', { class: 'num' }, read(r)[1]),
         h('i', { 'aria-hidden': 'true', style: { transform: `scaleX(${((read(r)[0] - min) / (max - min || 1)).toFixed(3)})` } }))))

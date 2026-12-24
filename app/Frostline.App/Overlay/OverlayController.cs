@@ -69,10 +69,11 @@ sealed class OverlayController : IDisposable
         if (!Same(Core(next), Core(before)))
         {
             change = ([], [], null);
-            // 第一次給的那套不必提醒。收回剛才的選擇、或三件都已經買齊了，也沒有要他改什麼
-            if (next is { Phase: GamePhase.Game, Build: { } build } && Core(before).Count > 0 && next.Picked.Count >= before.Picked.Count
+            // 選了海克斯才提醒，買了什麼是他自己決定的，對局頁會跟著換。第一次給的那套不必提醒；三件都已經買齊了，也沒有要他改什麼
+            if (next is { Phase: GamePhase.Game, Build: { } build } && Core(before).Count > 0 && next.Picked.Count > before.Picked.Count
                 && build.Core.Except(build.Bought).Any()) _ = RemindAsync(build.Core, build.Icons, null);
         }
+        if (Own(next)) change = ([], [], null);   // 他有自己的出法，這一場都不再說
         if (next.Phase is not (GamePhase.Loading or GamePhase.Game)) faced = false;
         Face();
         countdown.IsEnabled = gate.Enter(next.Phase) || countdown.IsEnabled && next.Phase == GamePhase.Game;
@@ -84,6 +85,7 @@ sealed class OverlayController : IDisposable
     }
 
     static IReadOnlyList<int> Core(LiveState live) => live.Build?.Core ?? [];
+    static bool Own(LiveState live) => live.Build is { OwnWay: true };
     public static string Foe(LiveFoes foes) => foes.Physical > .5 ? "對面物理" : "對面魔法";
     /// <summary>現在推的那一套是哪個流派、勝率多少；不知道是 null。</summary>
     public static (string Name, double? Rate)? Way(LiveState live) => live.Ways?.FirstOrDefault(w => w.Key == live.Build?.Key) is { Rate: { } rate } way ? (way.Name, rate) : null;
@@ -97,7 +99,7 @@ sealed class OverlayController : IDisposable
     /// <summary>對面大多打同一種傷害、也因此換了裝備，一場說一次就好。正在提醒換核心裝備時，等它說完再說。</summary>
     void Face()
     {
-        if (faced || change.Items.Count > 0 || state is not { Phase: GamePhase.Game, Foes: { Guards.Count: > 0 } foes }) return;
+        if (faced || change.Items.Count > 0 || Own(state) || state is not { Phase: GamePhase.Game, Foes: { Guards.Count: > 0 } foes }) return;
         faced = true;
         _ = RemindAsync(foes.Guards, foes.Icons, Foe(foes));
     }
@@ -191,6 +193,14 @@ sealed class OverlayController : IDisposable
             window.Place(content.Bounds, content.Unit, client);
             window.Appear(Animate);
         }
+    }
+
+    /// <summary>換了字體：畫好的收掉，要顯示的馬上用新的字重畫。</summary>
+    public void Recast()
+    {
+        foreach (var window in new[] { ratings?.Window, augments?.Window, select?.Window, hint?.Window }) window?.Leave(animate: false);
+        (ratings, augments, select, hint) = (null, null, null, null);
+        Arrange();
     }
 
     IReadOnlyList<SelectView.Piece> Pieces() => settings.Current.OverlaySelect ? SelectView.Read(state, portraits.Get, pointed) : [];

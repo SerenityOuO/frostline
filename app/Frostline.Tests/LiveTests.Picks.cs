@@ -229,6 +229,33 @@ public static partial class LiveTests
         Check.Equal("3118,4005,4628|3118,4005,4628,3020,3115,3003|3118,4005,4628,3020|3115", Outfit(rig), "核心買齊了");
     }
 
+    [Test("自己的出法：照著買的不算，之後推薦換了也不算；買了推薦裡沒有的成裝就一直記著。推薦跟得上的照樣框下一件；跟不上的不框，才不會一直停在同一件；賣掉又恢復")]
+    public static async Task OwnWay()
+    {
+        await using var rig = await StartAsheAsync();
+        (bool, int?) Now() => (rig.Live.Current.Build!.OwnWay, rig.Live.Current.Build.Next);
+        void Ways(string why) => Check.Equal(Now().Item2, rig.Live.Current.Ways!.Single(w => w.Key == rig.Live.Current.Build!.Key).Next, $"{why}：各流派裡的那一套也一樣");
+        await rig.WearAsync(1038, 3177);
+        Check.Equal((false, 3032), Now(), "半成品和起手裝");
+        await rig.WearAsync(3008, 3085);
+        Check.Equal((false, 3032), Now(), "照著買");
+        await rig.PickAsync(1, [Mage, 4, 5], 0);
+        Check.Equal((false, "ap", 3118), (Now().Item1, rig.Live.Current.Build!.Key!, Now().Item2!.Value), "推薦自己換了，之前照著買的不能算他沒照著買");
+
+        await rig.WearAsync(3008, 3085, 3084);
+        Check.Equal((true, null), Now(), "買了雄心之鋼，哪一套都用不到，不要一直叫他買惡意");
+        Ways("跟不上");
+        Check.True(rig.Live.Current.Build!.Items.Contains(3118) && rig.Live.Current.Ways!.All(w => w.Next is null), "出裝還在，只是不框");
+        await rig.WearAsync(3008, 3085);
+        Check.Equal((true, 3118), Now(), "賣掉了，這一場還是記得");
+        Ways("賣掉了");
+
+        // 推的是暴擊，他買了法術那套的：推薦會跟過去，跟得上就照樣框
+        await using var other = await StartAsheAsync();
+        await other.WearAsync(3118);
+        Check.Equal((true, "ap", 4005), (other.Live.Current.Build!.OwnWay, other.Live.Current.Build.Key!, other.Live.Current.Build.Next!.Value), "推薦跟著他換了一套");
+    }
+
     [Test("流派：每個流派各一套，現在推的在裡面而且和出裝一樣，有中文名和勝率；選海克斯、買裝備都跟著換；手上和身上都空時不框下一件")]
     public static async Task Ways()
     {

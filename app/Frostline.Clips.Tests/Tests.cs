@@ -182,7 +182,7 @@ if (args is ["--rounds", var many, var lab, .. var real])
     return 0;
 }
 
-var root = Path.GetFullPath(args.FirstOrDefault(a => !a.StartsWith('-')) ?? Path.GetTempPath()) + Path.DirectorySeparatorChar + $"霜線 剪片測試 {Environment.ProcessId}";
+var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(args.FirstOrDefault(a => !a.StartsWith('-')) ?? Path.GetTempPath())) + Path.DirectorySeparatorChar + $"霜線 剪片測試 {Environment.ProcessId}";
 var (passed, failed) = (0, 0);
 var gate = new Lock();
 // 只跑名稱裡有這個字的：--only 錄影
@@ -246,6 +246,58 @@ static Process StartSelf(string? name, params string[] arguments)
     return process;
 }
 
+// 這幾項要畫很多張畫面，很吃處理器，先跑完，假遊戲還沒打開，不和真的在錄影的搶
+await Try("找血條：對面的一條都不漏，剩多少差不到 2%；小兵、隊友、紅光都不會認錯", async () =>
+{
+    var random = new Random(11);
+    for (var seed = 0; seed < 25; seed++)
+    {
+        var foes = Enumerable.Range(0, random.Next(6)).Select(i => (X: 60 + i * 350 + random.Next(180), Y: random.Next(20, 1040), Left: random.Next(4, 101) / 100.0)).ToArray();
+        var found = HealthBars.Find(Painted.Screen(seed, foes), Painted.Width);
+        Same(foes.Length, found.Count, $"第 {seed} 張有幾條");
+        foreach (var foe in foes) True(found.Exists(f => Math.Abs(f.X - foe.X) <= 1 && Math.Abs(f.Y - foe.Y) <= 1 && Math.Abs(f.Left - foe.Left) < .02), $"第 {seed} 張 {foe}，看到的是 {string.Join('、', found)}");
+    }
+    True(HealthBars.Digits(Painted.Screen(1, [], (900, 500)), Painted.Width).Count(d => d.X is >= 900 and < 960 && d.Y is >= 500 and < 524) > 300, "傷害數字");
+    return null;
+});
+await Try("爆發：一瞬間掉很多血、旁邊有你的傷害數字才算；慢慢掉、隊友打的、走出畫面的都不算", async () =>
+{
+    // 十分之一秒一張，共三秒；第 10 張開始掉血
+    IEnumerable<((int, int, double)[], (int, int)[])> Fight(int over, double less, bool mine = true, bool leave = false, double left = .9) => Enumerable.Range(0, 30).Select(i =>
+    {
+        var now = left - less * Math.Clamp((i - 9) / (double)over, 0, 1);
+        (int, int, double)[] foes = [(500 + i * 4, 300, now), (900 - i * 3, 420, now), (1300, 500 + i * 2, now)];
+        return (leave && i > 12 ? [] : foes, i is > 9 and < 24 && mine ? ((int, int)[])[(500 + i * 4, 350), (900 - i * 3, 480), (1310, 560 + i * 2)] : []);
+    });
+    Burst? See(IEnumerable<((int, int, double)[], (int, int)[])> scenes, params double[] falls) => Bursts.Judge(Painted.Look(3, 100, scenes), falls);
+    var burst = See(Fight(5, .5));
+    True(burst is { Taken: > 1.4 and < 1.6, From: > 100.9 and < 101.1, To: > 101.2 and < 101.6 }, $"三個人各掉一半：{burst}");
+    Same(null, See(Fight(5, .5, mine: false)), "沒有你的數字，是隊友打的");
+    Same(null, See(Fight(5, .2)), "掉得不夠多");
+    Same(null, See(Fight(60, .9)), "慢慢掉的");
+    Same(null, See(Fight(5, .1, leave: true)), "走出畫面，不是被打掉的");
+    True(See(Fight(3, .3, leave: true), 101.35, 101.35, 101.4) is { Taken: > 2.5 }, "三個人都倒下，剩下的血也算你打掉的");
+    return null;
+});
+await Try("爆發：從真的錄影小檔找得到，時間對得上；又開打了就先停", async () =>
+{
+    var folder = Directory.CreateDirectory(Path.Combine(root, "找爆發")).FullName;
+    var tool = await Ffmpeg.FindAsync(default);
+    // 十二秒，第 6 秒的時候三個人一起掉六成
+    using (var film = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(tool.Encoder, ["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", $"{Painted.Width}x{Painted.Height}", "-r", "10", "-i", "-", "-vf", "scale=out_color_matrix=smpte170m:out_range=tv,format=nv12,setparams=colorspace=unknown", "-r", "60", "-c:v", tool.Codec, "-preset", "p4", "-rc", "vbr", "-cq", "23", "-b:v", "0", "-bf", "0", "-g", "60",
+        "-f", "segment", "-segment_time", "2", "-segment_format", "matroska", "-reset_timestamps", "1", "畫面1_%05d.mkv"]) { WorkingDirectory = folder, RedirectStandardInput = true })!)
+    {
+        for (var i = 0; i < 120; i++) { var left = .95 - .6 * Math.Clamp((i - 60) / 4.0, 0, 1); film.StandardInput.BaseStream.Write(Painted.Screen(5, [(500, 300, left), (900, 420, left), (1300, 500, left)], i is >= 60 and < 74 ? [(520, 350), (920, 480), (1320, 560)] : [])); }
+        film.StandardInput.Close();
+        await film.WaitForExitAsync();
+    }
+    var match = new Match { Segments = [.. Enumerable.Range(0, 6).Select(i => new Segment($"畫面1_{i:00000}.mkv", 200 + i * 2, 202 + i * 2))] };
+    Same(null, await Bursts.FindAsync(tool, folder, match, () => true, default), "又開打了");
+    var found = await Bursts.FindAsync(tool, folder, match, () => false, default);
+    True(found is [{ Taken: > 1.6 and < 2, From: > 205.8 and < 206.2 }], $"找到 {string.Join('、', found ?? [])}");
+    return $"打掉 {found![0].Taken} 條血";
+});
+
 // 要錄影的測試共用同一個假遊戲，開兩個視窗會互相蓋住。打到第 18 秒會把視窗關掉重開
 double[] kills = [11, 14.5, 30];
 var begin = FakeWindow.UnixMilliseconds + 2500;
@@ -307,6 +359,22 @@ await Task.WhenAll(
                 True(Highlights.Around(moment, match) is var cut && cut.From <= moment.Start && cut.To >= moment.End && cut.Length is > 2 and < 82, "時段不對");
         }
         return "另外隨機試了 300 場";
+    }),
+    Try("算法：一瞬間打掉很多血，離哪一波擊殺近就算那一波的，都不近就自己一段", async () =>
+    {
+        string Look(Match m) => string.Join(' ', Highlights.Find(m).Select(x => (x.Label, x.Why, Highlights.Around(x, m)) is var (label, why, cut) ? $"{label}（{why}）{cut.From:0.#}-{cut.To:0.#}" : ""));
+        Match With(double[] kills, params Burst[] bursts) { var match = Played(kills); match.Bursts = [.. bursts]; return match; }
+        Same("爆發（一瞬間打掉 1.4 條血）22-34", Look(With([], new Burst(30, 31, 1.4))), "一殺都沒有");
+        Same("爆發（擊殺、一瞬間打掉 0.9 條血）20-33", Look(With([30], new Burst(28, 29, .9))), "普通的一殺本來不留");
+        Same("", Look(With([], new Burst(30, 31, .9))), "一殺都沒有，要打掉一整條才留");
+        Same("雙殺（雙殺、一瞬間打掉 2.3 條血）14-37", Look(With([30, 34], new Burst(22, 23, 2.3))), "在那一波前面，開頭往前拉");
+        Same("雙殺（雙殺、一瞬間打掉 1.0 條血）22-44", Look(With([30, 34], new Burst(40, 41, 1))), "在那一波後面，結尾往後拉");
+        Same("爆發（一瞬間打掉 1.1 條血）2-14 雙殺（雙殺）52-67", Look(With([60, 64], new Burst(10, 11, 1.1))), "離得遠，各自一段");
+        Same("雙殺（雙殺、一瞬間打掉 1.8 條血）22-37", Look(With([30, 34], new Burst(30, 31, 1.2), new Burst(33, 34, 1.8))), "同一波有兩次，說比較多的那一次");
+        var died = With([], new Burst(30, 31, 1.4)); died.Deaths.Add(31.5);
+        Same("爆發（一瞬間打掉 1.4 條血、同歸於盡）22-32.5", Look(died), "打完就死也留，死了就收");
+        Same("爆發", Highlights.Find(With([], new Burst(30, 31, 1.4))).Single().Label, "畫面上寫的字");
+        return null;
     }),
     Try("找技能列：各種大小都找得到，沒有就說沒有", async () =>
     {

@@ -61,6 +61,20 @@ public static class SettingsTests
         Check.True(again.InstallDirectory is null && again.OverlayPosition is null);
     }
 
+    [Test("字體和大小：預設俐落、100%；三種字體、五種大小都存得住")]
+    public static void Looks()
+    {
+        var file = NewFile();
+        var store = new SettingsStore(file);
+        Check.Equal(("sans", 100), (store.Current.Font, store.Current.Zoom));
+        foreach (var font in (string[])["line", "round", "sans"]) Check.Equal(font, store.Patch(Parse($$"""{"font":"{{font}}"}""")).Font);
+        foreach (var zoom in (int[])[90, 110, 125, 150])
+        {
+            Check.Equal(zoom, store.Patch(Parse($$"""{"zoom":{{zoom}}}""")).Zoom);
+            Check.Equal(zoom, new SettingsStore(file).Current.Zoom, "重開後");
+        }
+    }
+
     [Test("不認識、型別不對、不在允許值內的欄位都忽略")]
     public static void BadFields()
     {
@@ -70,6 +84,7 @@ public static class SettingsTests
         foreach (var patch in new[]
         {
             """{"theme":"pink","motion":true,"bracket":"HIGH","augmentStyle":null,"version":"../../x"}""",
+            """{"font":"PMingLiU","zoom":105}""", """{"font":1,"zoom":"110"}""", """{"zoom":110.5}""", """{"zoom":null,"font":null}""",
             """{"autoAccept":"true","idleFill":1,"writeBuilds":null,"sleepInGame":[],"startWithWindows":{}}""",
             """{"overlayPosition":[0.1],"installDirectory":5}""",
             """{"overlayPosition":[0.1,"0.2"],"installDirectory":"相對路徑"}""",

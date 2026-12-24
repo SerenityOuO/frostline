@@ -27,7 +27,7 @@ namespace Frostline.App;
 ///                                                       路徑之間可以夾步驟：click:選擇器（真的滑鼠點下去）、js:程式（印出結果）、shot:檔名。
 ///                                                       平常不搶焦點；加上 --front 會像真的在用一樣拿到焦點，檢查全螢幕才需要
 ///   --serve 埠號 [--web 資料夾]                           不開視窗，把網頁和 /api 放在 http://127.0.0.1:埠號/ 給瀏覽器看；有 --mock 才有對局
-///   --render-overlay live.json 輸出.png [ratings|augments|tiers|letters|select|build|foes] [畫面高度] [背景圖]  把浮窗畫成圖檔；select:2 是滑鼠停在由上往下第三位隊友那一列
+///   --render-overlay live.json 輸出.png [ratings|augments|tiers|letters|select|build|foes] [畫面高度] [背景圖] [--font sans|line|round]  把浮窗畫成圖檔；select:2 是滑鼠停在由上往下第三位隊友那一列
 /// </summary>
 static class DevCommands
 {
@@ -48,7 +48,10 @@ static class DevCommands
                 case "--shots": return Run(app => ShotsAsync(app, args[1], args));
                 case "--serve": ServeAsync(int.Parse(args[1]), args).GetAwaiter().GetResult(); return 0;
 
-                default: RenderOverlay(args[1], args[2], args.ElementAtOrDefault(3) ?? "ratings", int.Parse(args.ElementAtOrDefault(4) ?? "2160"), args.ElementAtOrDefault(5)); return 0;
+                default:
+                    if (args.SkipWhile(a => a != "--font").ElementAtOrDefault(1) is { } font) Palette.UseFont(font);
+                    RenderOverlay(args[1], args[2], args.ElementAtOrDefault(3) ?? "ratings", int.Parse(args.ElementAtOrDefault(4) ?? "2160"), args.ElementAtOrDefault(5) is { } back && back != "--font" ? back : null);
+                    return 0;
             }
         }
         catch (Exception e) { Console.WriteLine("失敗：" + e); return 1; }

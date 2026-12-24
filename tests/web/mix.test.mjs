@@ -429,7 +429,7 @@ test('系統關掉動畫：挑轉場、播放、匯出都照常', async () => {
 
 const roomy = async () => {
   const bad = []
-  try { for (const width of WIDTHS) { await size(width); await wait(120); for (const b of await squeezed()) bad.push(`${width} 寬：${b}`) } } finally { await size(1190) }
+  try { for (const width of WIDTHS) { await size(width); await wait(120); for (const b of await squeezed()) bad.push(`${width} 寬：${b}`) } } finally { await size(1190); await until('innerWidth === 1190', '視窗回到原本的寬') }
   assert.deepEqual(bad, [])
 }
 test('每一種寬度都不會擠破', async () => {

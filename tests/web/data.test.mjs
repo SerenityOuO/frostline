@@ -106,23 +106,23 @@ test('問不到各站狀況時，設定頁其他部分照常', async () => {
   } finally { view.give = {} }
 })
 
-test('標題列：遊戲和資料差一版才提醒，自己挑舊版本看時不提醒', async () => {
-  const live = await read('ui/live.json')
-  await open('#/champions', '.rt-row')
-  assert.equal(await text('.meta'), '16.24 版')
-  await push({ ...live, gameVersion: '16.25' })
-  assert.equal(await text('.meta'), '遊戲已經是 16.25 版，資料還是 16.24 版')
-  await push({ ...live, gameVersion: '16.9' })
-  assert.equal(await text('.meta'), '資料已經是 16.24 版，遊戲還是 16.9 版')
-  await push({ ...live, gameVersion: null })
-  assert.equal(await text('.meta'), '16.24 版', '客戶端沒開')
-  view.give = { live: { ...live, gameVersion: '16.25' } }
+test('遊戲和資料差一版時，標在設定的「看哪個版本的統計」旁邊；平常、自己挑舊版本看時都沒有', async () => {
+  const live = await read('ui/live.json'), marks = () => js(`[...document.querySelectorAll('#set-version .behind')].map(e => e.innerText)`)
   try {
-    await open('#/settings', '.set-row')
-    await until(`document.querySelector('.meta').innerText.includes('遊戲已經是')`, '一打開就提醒')
-    await open('#/settings', '.set-row', { version: '16.23' })
-    assert.doesNotMatch(await text('.meta'), /遊戲已經是/)
+    for (const [gameVersion, want, change] of [['16.24', []], [null, []], ['16.25', ['遊戲已經是 16.25 版，資料還是 16.24 版']], ['16.9', ['資料已經是 16.24 版，遊戲還是 16.9 版']], ['16.25', [], { version: '16.23' }]]) {
+      view.give = { live: { ...live, gameVersion } }
+      await open('#/settings', '#set-version', change)
+      assert.deepEqual(await marks(), want, `遊戲 ${gameVersion}，看 ${change?.version ?? '最新'}`)
+    }
   } finally { view.give = {} }
+})
+
+test('最上面只留搜尋和視窗的按鈕，不寫版本和分段', async () => {
+  for (const path of ['#/live', '#/champions', '#/settings']) {
+    await open(path, '.page')
+    assert.doesNotMatch(await js(`document.querySelector('#titlebar').innerText`), /版|分段|英雄/, path)
+    assert.equal(await js(`document.querySelectorAll('#titlebar input').length`), 0, path)
+  }
 })
 
 // 157 的第幾次選都改成一張有資料、一張三站都沒有而且估得最高
@@ -273,7 +273,6 @@ test('ARAMKit 出了新的一份：版本清單跟著換，選取率拿新的那
   try {
     await js(`location.hash = '#/champions'`)
     await until(`!!document.querySelector('.rt-row')`, '英雄排行')
-    assert.match(await hint('.meta'), /12 月 22 日更新/)
     assert.ok(view.asked.includes('ak/data/16.24-20261222-aaaaaaaaaaaa/stats/all/champion-rankings.json'))
     assert.equal(view.asked.filter(p => p === 'ak/data/versions.json').length, 1, '不可以一直重問')
   } finally { view.give = {} }

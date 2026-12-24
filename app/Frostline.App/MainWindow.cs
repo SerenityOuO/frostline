@@ -234,7 +234,7 @@ sealed partial class MainWindow : Window
     async Task OpenWeb()
     {
         if (web is not null) return;
-        var pane = web = new WebPane(bridge, Palette.IsDark(settings.Current.Theme));
+        var pane = web = new WebPane(bridge, Palette.IsDark(settings.Current.Theme)) { Zoom = settings.Current.Zoom };
         pane.Message += (type, data) => { if (type == "full") SetFull(data.ValueKind == JsonValueKind.True); else Message?.Invoke(type, data); };
         pane.Crashed += () => Dispatcher.BeginInvoke(() => { if (web == pane) { CloseWeb(); if (IsVisible) _ = OpenWeb(); } });
         holder.Child = pane.View;

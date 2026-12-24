@@ -163,12 +163,12 @@ static class LiveView
         if (round.Advice is not { Builds: [var usual, ..] }) return new(shop.Written, shop.Problem, null, [], [], [], [], null);
         IEnumerable<int> boots = usual.Boots is { } id ? [id] : [];
         var now = round.Outfit ?? new(usual.Key, usual.Core, usual.Icons, [.. usual.Core.Concat(boots).Concat(usual.Later).Distinct().Take(BuildSlots)], [], null);
-        return new(shop.Written, shop.Problem, now.Key, now.Core, now.Icons, now.Items, now.Bought, Started(round, worn) ? now.Next : null);
+        return new(shop.Written, shop.Problem, now.Key, now.Core, now.Icons, now.Items, now.Bought, Next(round, worn, now)) { OwnWay = round.OwnWay };
     }
 
     static List<LiveWay>? Ways(Round round, IReadOnlyList<int> worn) => round.Ways is not { Count: > 0 } ways ? null
-        : [.. ways.Select(w => new LiveWay(w.Key, round.Style(w.Key), w.Rate, w.Core, w.Items, w.Bought, Started(round, worn) ? w.Next : null) { Guards = w.Guards })];
+        : [.. ways.Select(w => new LiveWay(w.Key, round.Style(w.Key), w.Rate, w.Core, w.Items, w.Bought, Next(round, worn, w)) { Guards = w.Guards })];
 
-    /// <summary>手上或身上已經有東西了。</summary>
-    static bool Started(Round round, IReadOnlyList<int> worn) => round.Picked.Count + worn.Count > 0;
+    /// <summary>該框出來的下一件。手上和身上都還空著不框；他買了推薦裡沒有的、這一套又跟不上時也不框，不然會一直停在同一件。</summary>
+    static int? Next(Round round, IReadOnlyList<int> worn, Outfit outfit) => round.Picked.Count + worn.Count == 0 || round.Lags(outfit) ? null : outfit.Next;
 }

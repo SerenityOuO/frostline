@@ -1,0 +1,59 @@
+/* 全螢幕：視窗放到最大時，查資料的頁面把東西並排，對局頁整個放大，坐遠一點瞄一眼就看得到。
+   全部寫在這個界線裡，平常大小完全不受影響。 */
+@media (min-width: 1700px) {
+  :root { --nav-w: 172px; --t-xs: 13px; --t-s: 14.5px; --t-m: 16px; --t-l: 20px; --t-xl: 27px; --t-hero: 80px; --s6: 48px; --s7: 72px; --beside: 72px; }
+  h1 { font-size: 42px; }
+  .page { max-width: 1776px; }
+  .btn { height: 36px; }
+
+  /* 長的排行表：左右兩半，各有自己的表頭和基準線 */
+  .rt.pair:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--beside); }
+  .rt.pair > .rt-head { grid-area: 1 / 1; align-self: start; } .rt.pair > .rt-head + .rt-head { display: grid; grid-column: 2; }
+  .rt.pair > .rt-main { grid-area: 1 / 1 / auto / -1; margin-top: 40px; } .rt.pair > :not(.rt-head, .rt-main) { grid-column: 1 / -1; justify-self: start; }
+  .rt.pair .rt-body { display: grid; grid-auto-flow: column; grid-template: repeat(var(--half), auto) / repeat(2, minmax(0, 1fr)); column-gap: var(--beside); }
+  .rt.pair .rt-guide { right: calc(50% + var(--beside) / 2); } .rt.pair .rt-guide + .rt-guide { display: grid; right: 0; left: calc(50% + var(--beside) / 2); }
+  .rt-guide + .rt-guide .frostline { view-transition-name: none; } .rt.pair.lone > .rt-head + .rt-head, .rt.pair.lone .rt-guide + .rt-guide { display: none; }
+  .rt.pair :is(.rt-head, .rt-row, .rt-guide) { grid-template-columns: var(--cols-half); } :is(.rt.pair, .champion, .thing) :is(.rt-head, .rt-row, .rt-guide) { column-gap: var(--s3); }
+  .rt .dev { overflow: clip; overflow-clip-margin: 7px; }   /* 圖比較窄，誤差線不要畫到旁邊的數字上 */
+
+  .mini-lists { gap: var(--beside); }
+
+  /* 英雄：出裝在左、海克斯在右，後面的也兩兩並排。海克斯和裝備：英雄在左、另一張表在右 */
+  .champion, .thing { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; column-gap: var(--beside); align-items: start; }
+  :is(.champion, .thing) > :is(.hero, .detail, #combos, #stages, #slots) { grid-column: 1 / -1; } .thing > #champions:not(:has(~ #items, ~ #augments)) { grid-column: 1 / -1; }
+  .splash { width: min(1320px, 78%); } .back { margin-bottom: 150px; }
+  .path { gap: var(--s5); }
+  .detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--beside); } .says { max-width: none; }
+
+  .run { grid-template-columns: 76px 196px 1fr 56px; }
+  .map { grid-template-columns: 216px minmax(0, 1fr); column-gap: var(--s5); align-content: center; } .map img { grid-row: span 4; height: 144px; margin: 0; }
+  .boards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+  /* 戰績：左邊是常玩的英雄和流派，右邊一場一列 */
+  .games { display: grid; grid-template-columns: 420px minmax(0, 1fr); column-gap: var(--beside); align-items: start; }
+  .games > * { grid-column: 2; } .games > :is(.page-head, .trail, .games-none) { grid-column: 1 / -1; }
+  .games > .tallies { grid-column: 1; grid-row: span 3; grid-template-columns: minmax(0, 1fr); row-gap: var(--s6); } .games-list > :first-child { margin-top: 0; }
+
+  /* 影片和接片：框剛好和影片一樣寬，兩邊不用補模糊的底 */
+  .page.video { max-width: max(1196px, (100vh - var(--title-h) - 286px) * 16 / 9 + 2 * var(--s6)); } .page.montage.video { max-width: max(1196px, (100vh - var(--title-h) - 380px) * 16 / 9 + 2 * var(--s6)); }
+  .clips { --row: 5; gap: 12px; grid-auto-rows: calc((100cqw - 12px * (var(--row) - 1)) / var(--row) * 9 / 16); } .clip-game { grid-template-columns: 172px minmax(0, 1fr); }
+
+  /* 設定：左右兩邊 */
+  .settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 96px; align-items: start; }
+  .settings > * { max-width: none; } .settings > h1 { grid-column: 1 / -1; } .half { display: block; } .half > * { max-width: none; }
+
+  /* 對局：左邊整片是這位英雄，右邊由上往下是候補席、隊友、出裝、海克斯 */
+  .live { --much: 1.25; max-width: none; gap: 0 var(--beside); grid-template: repeat(5, auto) 1fr auto / minmax(560px, 38%) minmax(0, 1fr); }
+  .live section, .live .lacks { zoom: var(--much); } .live section { grid-column: 2; margin-bottom: var(--s5); } .live section .lacks { zoom: 1; }
+  .live-main, .live-side { display: contents; }
+  .live > .live-head { margin-bottom: var(--s6); } .live h1 { font-size: 56px; }
+  .lead { grid-area: 1 / 1 / 7 / 2; } .live.plain:not(:has(#mates:not([hidden]))) .lead, .lead { height: clamp(420px, 66vh, 780px); } .lead-name { --big: 68px; } .lead .metal { font-size: 80px; } .lead .rate { font-size: 38px; }
+  .live :is(#bench, #mates) .seats { justify-content: flex-start; }
+  .live :is(.picking, .tops, .recent), .live:has(.picking:not([hidden])) .mates { grid-column: 1 / -1; }
+  .deal { gap: 18px; } .deal-card { height: min(760px, 64vh); } .picking { margin-bottom: var(--s6); }
+  .live-foot { grid-row: 7; }
+}
+/* 欄位太多，兩半就放不下全部；詳細頁的圖也比較窄，刻度會碰到中間的字 */
+@media (min-width: 1700px) and (max-width: 1869px) { .rt.pair :is(.rt-head, .rt-row, .rt-guide) { grid-template-columns: var(--cols-half-few); } .rt.pair .wide, :is(.champion, .thing) .rt-axis .tick { display: none; } }
+/* 夠寬又夠高，再大一點 */
+@media (min-width: 1900px) and (min-height: 980px) { .live { --much: 1.5; } }

@@ -30,7 +30,7 @@
 .combos { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: var(--s2) var(--s6); }
 .combo { display: flex; align-items: center; gap: var(--s2); height: 52px; } .combo > span { flex: 1; font-size: var(--t-s); color: var(--ink-2); margin-left: var(--s2); line-height: 1.4; } .combo small.up { color: var(--gain); width: 44px; text-align: right; }
 @media (max-width: 1040px) { .path { gap: var(--s5); } }
-@media (max-width: 899px) { .path { flex-wrap: wrap; } .path::before { display: none; } .titlebar .meta { display: none; } }
+@media (max-width: 899px) { .path { flex-wrap: wrap; } .path::before { display: none; } }
 
 .mod { margin-right: var(--s4); white-space: nowrap; } .balance .mod b { margin: 0; }
 .ways { display: flex; align-items: center; gap: var(--s3); min-height: 30px; margin-bottom: var(--s4); font-size: var(--t-xs); color: var(--ink-3); flex-wrap: wrap; } .ways:empty { display: none; }
@@ -75,7 +75,7 @@
 
 /* 趣味 */
 .boards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--s6); margin-top: var(--s5); }
-.board > h2 { width: fit-content; } .faces { display: inline-flex; gap: 4px; }
+.board > h2 { width: fit-content; } .board-faces { display: inline-flex; gap: 4px; }
 .crown { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--s3); margin: var(--s4) 0 var(--s3); min-height: 58px; } .crown strong { display: block; line-height: 1.35; } .crown > b { font-size: var(--t-xl); }
 .runner { position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--s3); height: 38px; font-size: var(--t-s); color: var(--ink-2); }
 .runner > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .runner b { color: var(--ink); font-size: var(--t-m); } .runner > i { position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--ink-3); opacity: .55; transform-origin: 0 50%; }
@@ -115,7 +115,7 @@ a.pick:hover { background: var(--raise); } .pick.best { box-shadow: inset 0 0 0 
 .problem { color: var(--ink-2); font-size: var(--t-s); margin-bottom: var(--s3); }
 
 /* 設定 */
-.settings > * { max-width: 780px; } .settings .block { margin-top: var(--s6); }
+.half { display: contents; } .settings > *, .half > * { max-width: 780px; } .settings .block { margin-top: var(--s6); }
 .set-row { display: grid; grid-template-columns: 1fr auto; gap: var(--s6); align-items: center; min-height: 52px; padding: var(--s2) 0; border-top: 1px solid var(--hair); } .set-row strong { font-weight: 500; } .set-row kbd { margin-left: var(--s3); }
 .risk { display: inline-block; margin-left: var(--s3); padding: 0 7px; border-radius: 4px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 48%, transparent); font: 500 var(--t-xs)/1.7 var(--font-body); color: var(--c); vertical-align: 1px; } .risk.high { --c: var(--red-side); } .risk.mid { --c: var(--gold); }
 .set-row[hidden], .sounds[hidden] { display: none; } .sounds { padding: 0 0 var(--s3) var(--s4); } .others { padding-left: var(--s4); font-size: var(--t-s); color: var(--ink-3); } .others > summary:hover { color: var(--ink-2); } .others[open] > summary { margin-bottom: var(--s2); } .others + .set-row { margin-top: var(--s4); } .others .sounds { padding-left: 0; } .sounds label { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s6); align-items: center; padding: 6px 0; font-size: var(--t-s); color: var(--ink-2); cursor: pointer; } .sounds label > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -147,7 +147,7 @@ a.pick:hover { background: var(--raise); } .pick.best { box-shadow: inset 0 0 0 
 
 /* 小視窗：左邊的選單收掉（標題列有「資料」和「設定」），表格只留名稱和第一個數字 */
 @media (max-width: 899px) {
-  body { grid-template: var(--title-h) 1fr / minmax(0, 1fr); } .nav { display: none; }
+  body { grid-template: var(--title-h) minmax(0, 1fr) / minmax(0, 1fr); } .nav { display: none; }
   .titlebar { padding: 0 var(--s4); }
   .page { padding: var(--s4) var(--s4) var(--s6); } .bar .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .river-heads { grid-template-columns: repeat(4, minmax(0, 1fr)); } .river-heads .seg { display: inline-grid; grid-template-columns: auto auto; margin-left: -7px; } .river-heads .seg label { padding: 3px 7px; }

@@ -124,6 +124,7 @@ public sealed class Fit
     readonly bool[] _plenty;            // 這位英雄買過的滿 1 萬場
     readonly double[] _own;             // 每張海克斯自己比平均多贏多少
     readonly HashSet<int> _parts;       // 半成品和藥水，這裡是編號
+    readonly HashSet<int> _whole;       // 商店賣的成裝，不含鞋子，統計裡沒有的也算。這裡也是編號
     readonly float[,] _match;           // [海克斯, 裝備] 放在一起，比各自的提升加起來多贏多少
     readonly float[,] _likely, _proven; // [海克斯, 海克斯] 從兩張各自會出的裝備推的；真的常一起拿的，再多出多少
     readonly bool[,] _alike, _apart;    // 同類，只能買一件；從來沒有人一起買，多半是不搭
@@ -158,6 +159,7 @@ public sealed class Fit
         _plenty = [.. items.Select(r => r.SampleCount >= AdviceBuilder.Plenty)];
         _own = [.. augments.Select(r => r.WinRate - average)];
         _parts = [.. shop.Where(x => !x.Value.Final).Select(x => x.Key)];
+        _whole = [.. shop.Where(x => x.Value is { Final: true, Sold: true, Boots: false }).Select(x => x.Key)];
         // 統計只列進化前的，對局裡看到的是進化後的
         foreach (var (id, item) in shop) if (_items.TryGetValue(item.Before, out var i)) _items.TryAdd(id, i);
         // 同一件在大亂鬥可能是另一個六位數編號，後四碼相同
@@ -321,6 +323,19 @@ public sealed class Fit
 
     /// <summary>身上這些裡面，統計沒有的成品。編號可能和想的不一樣，要記下來核對。</summary>
     public IEnumerable<int> Unknown(IEnumerable<int> worn) => worn.Where(id => Find(id) < 0 && !_parts.Contains(id % 10000));
+
+    /// <summary>
+    /// 身上買來的成裝裡，這一套用不到的。半成品、起手裝、鞋子看不出想出什麼，任務獎勵不是買的，都不算。
+    /// 任務要湊的材料、拿了海克斯就該配的那件也不算，那是推薦要他買的。進化過的寫進化前的編號。
+    /// </summary>
+    public IReadOnlyList<int> Odd(IEnumerable<int> held, IReadOnlyList<int> worn, Outfit outfit)
+    {
+        if (Shown(outfit) is not { } set) return [];
+        var now = Look(held, worn);
+        List<int> wanted = [.. now.Needs, .. now.First, .. now.Last];
+        return [.. worn.Select(id => (Id: id, At: Find(id))).Where(x => x.At < 0 || Uses(set, x.At) == 0 && !wanted.Contains(x.At))
+            .Select(x => x.At < 0 ? x.Id : _ids[x.At]).Where(id => _whole.Contains(id) || _whole.Contains(id % 10000))];
+    }
 
     /// <summary>手上有這些海克斯、身上有這些裝備時，拿這一張比平常多贏多少。沒有資料是 0。</summary>
     /// <param name="now">畫面上現在推的那一套。身上已經照它買了，就當作會把它買完：評級的高低，會和 Styles 寫的這一派勝率一樣</param>

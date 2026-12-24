@@ -1,7 +1,8 @@
-import { h, img, $ } from '../core/dom.js'
+import { h, img, sign, $ } from '../core/dom.js'
 import { RATINGS } from '../core/features.js'
 import { res } from '../core/data.js'
 import { go } from '../core/router.js'
+import { play } from '../core/motion.js'
 import { RARITY } from './controls.js'
 import { NICKNAMES } from './nicknames.js'
 
@@ -17,7 +18,7 @@ const FEATURES = [
   ['自動轉換 ID', '/settings', '複製 剪貼簿 名稱', 'convertId'], ['名稱和 # 分成兩行', '/settings', '複製 換行', 'idTwoLines'],
   ['直播模式', '/settings', 'dc discord 720p 分享畫面', 'live'], ['直播帶哪些聲音', '/settings', 'dc discord 音效', 'sounds'],
   ['打完自動剪出精彩片段', '/settings', '自動剪片 影片 錄影 擊殺 highlight', 'clips'], ['影片存在哪裡', '/settings', '剪片 資料夾 位置 硬碟', 'clipFolder'], ['影片錄誰的聲音', '/settings', '剪片 麥克風 discord dc 音效', 'clipSounds'], ['影片解析度', '/settings', '剪片 畫質 1080p 2k 4k 橫式', 'clipHeight'], ['影片最多留多少', '/settings', '剪片 空間 容量 gb 刪除 舊的', 'clipLimit'],
-  ['顏色', '/settings', '主題 深色 淺色', 'theme'], ['動畫', '/settings', '動態', 'motion'], ['開機自動啟動', '/settings', '開機時啟動', 'startWithWindows'],
+  ['顏色', '/settings', '主題 深色 淺色', 'theme'], ['字體', '/settings', '字型 黑體 圓體 俐落 剛硬 圓潤 新細明體', 'font'], ['大小', '/settings', '放大 縮小 字太小 縮放 ctrl', 'zoom'], ['動畫', '/settings', '動態', 'motion'], ['開機自動啟動', '/settings', '開機時啟動', 'startWithWindows'],
   ['遊戲時收起視窗', '/settings', '記憶體 省 主視窗 休息', 'sleepInGame'], ['自動更新', '/settings', '新版 升級 下載', 'updates'], ['檢查更新', '/settings', '新版 版本 升級', 'version-now'], ['看哪個版本的統計', '/settings', '版本', 'version'], ['看哪些分段的統計', '/settings', '高分段 全分段', 'bracket'], ['資料來源', '/settings', 'aramkit aramhex arammeta', 'sources'],
 ]
 let index
@@ -46,11 +47,15 @@ function find(q) {
   return hits.sort((a, b) => b[0] - a[0]).slice(0, 12).map(x => x[1])
 }
 
-let dialog, input, list, active = 0, results = []
+/** 放大鏡：標題列上的和面板裡的是同一個 */
+export const glass = () => sign('M11.6 7a4.6 4.6 0 1 1-9.2 0a4.6 4.6 0 0 1 9.2 0', 'M10.5 10.5l3.4 3.4')
+
+let dialog, body, lens, input, list, active = 0, results = []
 function create() {
-  input = h('input', { type: 'text', id: 'q', placeholder: '輸入名稱、俗稱或英文', autocomplete: 'off', spellcheck: 'false', 'aria-label': '搜尋', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'q-list' })
+  input = h('input', { type: 'text', id: 'q', autocomplete: 'off', spellcheck: 'false', 'aria-label': '搜尋', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'q-list' })
   list = h('div', { class: 'find-list', id: 'q-list', role: 'listbox' })
-  dialog = h('dialog', { class: 'finder', 'aria-label': '搜尋' }, input, list)
+  body = h('div', { class: 'find-body' }, input, list)
+  dialog = h('dialog', { class: 'finder', 'aria-label': '搜尋' }, body, lens = glass())
   dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close() })
   input.addEventListener('input', draw)
   input.addEventListener('keydown', e => {
@@ -73,6 +78,7 @@ function draw() {
 }
 function open(e) {
   const q = input.value
+  dialog.style.transition = 'none'   // 接著就換頁，面板直接收掉，不要跟換頁的動畫疊在一起
   dialog.close()
   $('#outlet').focus({ preventScroll: true }) // 不然焦點會回到搜尋鈕，換頁後還留著外框
   go(e.path, e.kind === '功能' ? { focus: e.focus } : { from: { kind: 'search', q } })
@@ -83,8 +89,21 @@ export async function openSearch(q = '') {
   if (dialog.open) return
   input.value = q
   draw()
+  dialog.style.transition = ''
   dialog.showModal()
   input.select()
+  unfold()
+}
+// 標題列的放大鏡飛進輸入框，面板從它那裡長出來，結果一列一列浮上來
+function unfold() {
+  const from = $('.titlebar .find .sign')?.getBoundingClientRect(), box = body.getBoundingClientRect(), to = lens.getBoundingClientRect()
+  if (!from?.width) return
+  body.style.transformOrigin = `${from.left + from.width / 2 - box.left}px ${from.top + from.height / 2 - box.top}px`
+  play(body, [{ opacity: 0, transform: 'scale(.92)' }, { opacity: 1, transform: 'none' }], 380)
+  // 左右和上下分開走，快慢不一樣，飛的路線就是一道弧
+  play(lens, [{ translate: `${from.left - to.left}px 0` }, { translate: '0 0' }], 520)
+  play(lens, [{ transform: `translateY(${from.top - to.top}px) scale(${from.width / to.width})` }, { transform: 'none' }], 520, 0, 'cubic-bezier(.45, 0, .15, 1)')
+  ;[...list.children].slice(0, 9).forEach((row, i) => play(row, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], 360, 110 + i * 26))
 }
 export function bindSearch() {
   addEventListener('keydown', e => {

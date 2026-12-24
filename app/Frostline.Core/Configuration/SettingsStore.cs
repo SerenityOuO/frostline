@@ -86,6 +86,8 @@ public sealed partial class SettingsStore : ISettingsStore
     {
         "theme" => s with { Theme = OneOf(value, "system", "dark", "light") ?? s.Theme },
         "motion" => s with { Motion = OneOf(value, "on", "off") ?? s.Motion },
+        "font" => s with { Font = OneOf(value, "sans", "line", "round") ?? s.Font },
+        "zoom" => s with { Zoom = OneOf(value, 90, 100, 110, 125, 150) ?? s.Zoom },
         "bracket" => s with { Bracket = OneOf(value, "all", "high") ?? s.Bracket },
         "augmentStyle" => s with { AugmentStyle = OneOf(value, "tier", "number") ?? s.AugmentStyle },
         "tierNames" => s with { TierNames = OneOf(value, "words", "letters") ?? s.TierNames },

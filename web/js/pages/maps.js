@@ -21,11 +21,11 @@ export default async function maps() {
     h('span', { class: 'sides-label' }, h('span', null, '藍方勝率'), h('span', null, '紅方勝率')))))
 
   const champTable = rankTable({
-    label: '英雄', keyOf: r => r.id, baseline: { value: .5, label: '五成' }, sortKey: null, limit: 20, name: r => champName(champions, r.id, { t: r.tier }),
+    label: '英雄', keyOf: r => r.id, baseline: { value: .5, label: '五成' }, sortKey: null, limit: 20, pair: true, name: r => champName(champions, r.id, { t: r.tier }),
     columns: [{ ...col.win, class: 'strong' }, col.gain(r => normal.get(r.id) ?? r.winRate, '比平常'), col.pick, col.blue, col.red], empty: '沒有這位英雄。',
   })
   const augTable = rankTable({
-    label: '海克斯', keyOf: r => r.id, baseline: { value: .5, label: '五成' }, sortKey: null, limit: 20, name: r => augName(augments, r.id, { t: r.tier }),
+    label: '海克斯', keyOf: r => r.id, baseline: { value: .5, label: '五成' }, sortKey: null, limit: 20, pair: true, name: r => augName(augments, r.id, { t: r.tier }),
     columns: [{ ...col.win, class: 'strong' }, col.pick, col.blue, col.red], empty: '沒有符合條件的海克斯。',
   })
   const roleSeg = segmented({ label: '職業', value: '', options: roleOptions(roles), onChange: v => { role = v; draw() } })

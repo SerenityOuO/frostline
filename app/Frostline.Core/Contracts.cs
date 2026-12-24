@@ -11,6 +11,8 @@ public sealed record Settings
 {
     public string Theme { get; init; } = "system";        // system | dark | light
     public string Motion { get; init; } = "on";           // on | off
+    public string Font { get; init; } = "sans";           // sans 俐落 | line 剛硬 | round 圓潤。網頁和遊戲裡的標籤一起換
+    public int Zoom { get; init; } = 100;                 // 介面放大幾 %：90 | 100 | 110 | 125 | 150
     public string Bracket { get; init; } = "all";         // all | high
     public string Version { get; init; } = "latest";
     public bool AutoAccept { get; init; } = false;        // 使用者 2026-12-24 決定預設改成關（0.1.0 是開的）：人不在也會按，進場沒人打會被當成掛機
@@ -365,8 +367,12 @@ public sealed record LivePlayer(string Key, string? Name, bool Hidden, bool Me, 
 /// <param name="Icons">這三件的圖示路徑，順序和 Core 一樣</param>
 /// <param name="Items">六格，照買的順序。身上已經滿了的話，沒買的核心不會在裡面</param>
 /// <param name="Bought">Items 裡已經買了的</param>
-/// <param name="Next">下一件該買的；買齊了、或手上和身上都還是空的是 null</param>
-public sealed record LiveBuild(bool Written, string? Problem, string? Key, IReadOnlyList<int> Core, IReadOnlyList<string> Icons, IReadOnlyList<int> Items, IReadOnlyList<int> Bought, int? Next);
+/// <param name="Next">下一件該買的；買齊了、手上和身上都還是空的、或他買了別的而這一套跟不上，是 null</param>
+public sealed record LiveBuild(bool Written, string? Problem, string? Key, IReadOnlyList<int> Core, IReadOnlyList<string> Icons, IReadOnlyList<int> Items, IReadOnlyList<int> Bought, int? Next)
+{
+    /// <summary>這一場買過推薦裡沒有的成裝，代表他有自己的出法：遊戲畫面上不再提醒換出裝。</summary>
+    public bool OwnWay { get; init; }
+}
 /// <summary>一個流派現在最好的那一套。Core、Items、Bought、Next 和 LiveBuild 的一樣。</summary>
 /// <param name="Name">流派的中文名，例如 坦克</param>
 /// <param name="Rate">手上有這些海克斯時，出這一套大約贏多少，0～1</param>

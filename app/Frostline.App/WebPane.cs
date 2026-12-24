@@ -27,6 +27,20 @@ sealed class WebPane : IDisposable
     {
         this.bridge = bridge;
         SetGround(dark);
+        View.SizeChanged += (_, _) => Fit();
+    }
+
+    /// <summary>介面放大幾 %。</summary>
+    public int Zoom { get => zoom; set { zoom = value; Fit(); } }
+    int zoom = 100;
+    void Fit() => View.ZoomFactor = Fitting(View.ActualWidth, zoom);
+
+    /// <summary>網頁看寬度換版面（900 以上是大視窗的），放大等於變窄、縮小等於變寬，所以不能越過那條線；小視窗也不能窄到放不下。</summary>
+    internal static double Fitting(double width, int percent)
+    {
+        const double wide = 900, least = 360;
+        var asked = percent / 100.0;
+        return width <= 0 ? asked : width >= wide ? Math.Min(asked, Math.Max(1, width / (wide + 1))) : Math.Clamp(asked, Math.Min(1, width / (wide - 2)), Math.Max(1, width / least));
     }
 
     void SetGround(bool dark) => View.DefaultBackgroundColor = dark ? System.Drawing.Color.FromArgb(0x15, 0x1A, 0x21) : System.Drawing.Color.FromArgb(0xEF, 0xF2, 0xF5);

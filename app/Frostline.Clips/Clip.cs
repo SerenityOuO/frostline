@@ -17,13 +17,15 @@ public sealed record Clip
     public string Champion { get; init; } = "";
     /// <summary>遊戲裡寫的英雄名字，查不到代號時用。</summary>
     public string ChampionName { get; init; } = "";
-    /// <summary>五殺、四殺……單殺。</summary>
+    /// <summary>五殺、四殺……單殺、爆發。</summary>
     public string Label { get; init; } = "";
     public int Streak { get; init; }
-    /// <summary>第一殺是什麼時候。</summary>
+    /// <summary>從什麼時候開始打，通常是第一殺。</summary>
     public DateTime At { get; init; }
     public double Length { get; init; }
     public IReadOnlyList<ClipKill> Kills { get; init; } = [];
+    /// <summary>第幾秒開始一瞬間打掉對面一大截血，沒有就是 null。</summary>
+    public double? Peak { get; init; }
     /// <summary>收藏的不會被自動刪掉。</summary>
     public bool Star { get; init; }
     /// <summary>從哪一場剪出來的。</summary>

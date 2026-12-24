@@ -5,7 +5,7 @@ import { clock, when } from '../core/format.js'
 import { hear } from '../core/host.js'
 import { play, still, SWEEP } from '../core/motion.js'
 import { pageHead } from '../ui/controls.js'
-import { load, post, file, pathOf, streak, starButton, face, draft, keep as save, fly, flying, alight, lend, returning, condemned } from '../ui/clips.js'
+import { load, post, file, pathOf, streak, marksOf, starButton, face, draft, keep as save, fly, flying, alight, lend, returning, condemned } from '../ui/clips.js'
 
 const PAUSE = 140   // 滑鼠停在一格上多久才開始播（毫秒），只是經過的不算
 const LEAD = 2.4    // 從第一殺前面幾秒開始播
@@ -50,7 +50,7 @@ export default async function videos() {
     if (!box.isConnected || document.hidden) return
     const film = h('video', { class: 'clip-film', playsInline: true, preload: 'auto', loop: true, src: file(clip, clip.wide ? 'wide' : 'tall') })
     film.muted = true
-    film.currentTime = Math.max(0, (clip.kills[0]?.at ?? 0) - LEAD)
+    film.currentTime = Math.max(0, (marksOf(clip)[0]?.at ?? 0) - LEAD)
     // 下面那條白線跟著走。從頭再來時重走
     let line = null
     const walk = () => {
@@ -87,7 +87,8 @@ export default async function videos() {
     mark()
   }
   // 一場一排：左邊是那場的英雄和幾點開始打，右邊最精彩的在最前面
-  const best = (a, b) => b.streak - a.streak || a.at.localeCompare(b.at)
+  const grand = c => c.streak >= 2 ? c.streak : c.peak == null ? c.streak : 1.5
+  const best = (a, b) => grand(b) - grand(a) || a.at.localeCompare(b.at)
   const title = clip => {
     const [, hour, minute] = clip.match?.match(/_(\d\d)(\d\d)_/) ?? clip.at.match(/T(\d\d):(\d\d)/)
     return h('header', { class: 'clip-game-name' }, face(clip, data, 52), h('strong', null, data.hero(clip.champion)?.name ?? clip.name), h('span', { class: 'num' }, `${+hour}:${minute}`))
@@ -181,7 +182,7 @@ export default async function videos() {
 
   draw()
   const forget = [hear('clips', refresh), onChange(patch => { if ('clips' in patch) draw() })]
-  const escape = e => { if (e.key === 'Escape' && picked.size) clear() }
+  const escape = e => { if (e.key === 'Escape' && picked.size) { e.preventDefault(); clear() } }
   addEventListener('keydown', escape)
   append(el, [pageHead('影片', h('button', { class: 'textlink', type: 'button', onClick: () => post('open', {}).catch(() => {}) }, '打開資料夾'),
     h('button', { class: 'textlink', type: 'button', onClick: () => go('/settings', { focus: 'clips' }) }, '設定')), problem, days, bar])
@@ -194,7 +195,7 @@ export default async function videos() {
     // 看完回來：影片縮回它原本那一格
     home: came && (() => {
       const pic = picOf(came), r = pic?.getBoundingClientRect()
-      return r && r.bottom > 40 && r.top < innerHeight - 40 ? pic : null
+      return r && r.bottom > 70 && r.top < innerHeight - 40 ? pic : null
     }),
     dispose: () => { rest(); for (const stop of forget) stop(); removeEventListener('keydown', escape) },
   }

@@ -105,6 +105,30 @@ test('點開就播；擊殺照時間立在上面、不疊在一起，點了從�
   await until(`location.hash === '#/videos' && !!document.querySelector('.clip')`, '回到清單')
 })
 
+test('爆發：一瞬間打掉很多血的，沒有擊殺也有自己的一段；時間軸上是閃電，點了從前面一點點開始', async () => {
+  const BURST = clip('雷茲_爆發', 'Ryze', '雷茲', '爆發', 0, at(0, 19), { kills: [], peak: 8, match: '2026-12-24_1900_雷茲' }), BOTH = clip('雷茲_三殺', 'Ryze', '雷茲', '三殺', 3, at(0, 20), { kills: [kill(8, 'Garen'), kill(9, 'Lux')], peak: 7.5, match: '2026-12-24_1900_雷茲' }), two = { ...TWO, match: '2026-12-24_1900_雷茲' }
+  await show(two, BURST, BOTH, NEW)
+  assert.deepEqual(await js(NAMES), ['雷茲三殺', '雷茲雙殺', '雷茲爆發', '新英雄單殺'], '同一場裡排在雙殺後面')
+  assert.equal(await js(`document.querySelector('${card(BURST)} .streak').className`), 'streak tB')
+  await click(`${card(BURST)} .clip-open`)
+  await until(`${FILM} && document.querySelectorAll('.kill').length === 1`, '時間軸上有一個')
+  assert.equal(await js(`document.querySelector('.kill').getAttribute('aria-label')`), '爆發，0:08')
+  await click('.kill')
+  await until(`${FILM}.currentTime > 6.4 && ${FILM}.currentTime < 8 && !${FILM}.paused`, '從那前面開始播')
+  await watchFilm(BOTH)
+  assert.deepEqual(await js(`[...document.querySelectorAll('.kill')].map(e => e.getAttribute('aria-label'))`), ['爆發，0:07', '擊殺蓋倫，0:08', '擊殺拉克絲，0:09'])
+  view.give['clips/trim'] = { ...BOTH, length: 6, version: 'b2', kills: [kill(2, 'Garen'), kill(3, 'Lux')], peak: 1.5 }
+  await drag(await spot('.grip.l'), await spot('.reel-film', .5))
+  await click('.film-save .btn:not(.quiet)')
+  await until(`document.querySelector('.kill').getAttribute('aria-label') === '爆發，0:01'`, '縮短之後跟著移')
+  look = { motion: 'on' }
+  try {
+    await show(BURST)
+    await point(card(BURST))
+    await until(`document.querySelector('.clip-film')?.currentTime > 5`, '停在封面上，從爆發前面一點點開始播')
+  } finally { look = {} }
+})
+
 test('滑鼠停在封面上就直接播，移開就收掉；點下去同一支接著用，倒回最前面再播；看完縮回原本那一格', async () => {
   look = { motion: 'on' }
   await show(FOUR, TWO)

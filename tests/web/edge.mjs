@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 export const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 const FIX = join(ROOT, 'tests', 'fixtures')
 const EDGE = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe'].find(existsSync)
-const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.wav': 'audio/wav' }
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.mp4': 'video/mp4', '.wav': 'audio/wav' }
 const PICTURE = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#567"/></svg>'
 const STRIP = PICTURE.replace(/width="64" height="64">/, 'width="2688" height="136">')   // 時間軸的小圖：一格 112 寬，24 格
 // 40 秒的假歌：一段小聲、一段大聲輪流，看得出波形
@@ -148,7 +148,7 @@ export async function hint(selector) {
   return js(`document.querySelector('.tip').innerText`)
 }
 export async function type(selector, text) { await click(selector); await cdp('Input.insertText', { text }) }
-export async function press(key, code) { for (const type of ['keyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code }) }
+export async function press(key, code, more = {}) { for (const type of ['keyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code, ...more }) }
 // 用整數算四捨五入：直接對 55.65 取一位，浮點誤差會變成 55.6
 export const percent = v => `${(Math.round(Math.round(v * 1e4) / 10) / 10).toFixed(1)}%`
 
@@ -196,8 +196,8 @@ function look() {
 export const squeezed = () => js(`${LANDED}.then(${look})`)
 // 關掉動畫時每個樣式變化仍是 1 毫秒的過場，要到下一格畫面才到位；電腦忙的時候那一格會晚 0.2 秒，量太早會看到還沒排好的樣子
 const LANDED = `(async () => { while (document.getAnimations().some(a => a instanceof CSSTransition && a.playState === 'running')) await new Promise(requestAnimationFrame) })()`
-// 比小視窗的下限（380）再窄一點到大螢幕，加上版面會換的界線（420、900、1200）兩邊和大視窗的下限 960
-export const WIDTHS = [360, 380, 400, 420, 460, 899, 900, 960, 1199, 1200, 1280, 1920]
+// 比小視窗的下限（380）再窄一點到大螢幕，加上版面會換的界線（420、900、1200、全螢幕的 1700 和 1870）兩邊和大視窗的下限 960
+export const WIDTHS = [360, 380, 400, 420, 460, 899, 900, 960, 1199, 1200, 1280, 1699, 1700, 1869, 1870, 1920, 2194]
 /** 每一頁在每一種寬度都打開一次，不可以擠破 */
 export async function fits(pages, widths = WIDTHS) {
   const bad = []

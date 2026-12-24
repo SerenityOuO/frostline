@@ -24,7 +24,7 @@ input::-webkit-search-cancel-button { display: none; }
 /* 評級：沒有底框，字本身就是金屬 */
 .tier { display: inline-block; padding: 0 2px; white-space: nowrap; font: 900 15px/1.3 var(--font-body); letter-spacing: .02em; color: transparent; background: var(--mD); -webkit-background-clip: text; background-clip: text; }
 .tier.tS { background-image: var(--mS); } .tier.tA { background-image: var(--mA); } .tier.tB { background-image: var(--mB); } .tier.tC { background-image: var(--mC); }
-.tier.roman { font: 900 18px/1.2 var(--font-title); letter-spacing: 0; }
+.tier.roman { font: 900 18px/1.2 var(--font-body); letter-spacing: 0; }
 
 .ico { display: inline-block; border-radius: var(--r); overflow: hidden; flex: none; position: relative; transition: transform var(--d2) var(--ease); }
 a.ico:hover { transform: translateY(-2px); }
@@ -56,6 +56,7 @@ img.on-dark { background: #0E1218; }
 .rt-sort:hover { color: var(--ink); } .rt-sort:not([aria-sort="none"]) { color: var(--ink); }
 .rt-sort:not([aria-sort="none"])::after { content: ""; position: absolute; right: 0; bottom: -5px; width: 2em; height: 2px; background: var(--line); }
 .rt-main { position: relative; }
+.rt-head + .rt-head, .rt-guide + .rt-guide { display: none; }   /* 右半邊用的，全螢幕才出現（wide.css） */
 .rt-guide { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .rt-guide .frostline { grid-column: 3; justify-self: center; }
 .frostline { width: 1.5px; height: 100%; background: var(--line); opacity: .8; view-transition-name: frostline; }
@@ -112,11 +113,14 @@ button.rt-row { cursor: pointer; }
 .tip-head strong { color: var(--ink); font-size: var(--t-m); } .tip-head span:not(.tier) { font-size: var(--t-xs); color: var(--ink-3); } .tip-head img { border-radius: var(--r); }
 
 /* 搜尋 */
-.finder { width: min(560px, calc(100vw - 48px)); margin: 13vh auto auto; padding: 0; border: 0; border-radius: 12px; background: var(--raise); color: var(--ink); box-shadow: var(--shadow); overflow: hidden; }
-.finder::backdrop { background: var(--veil); }
-.finder[open] { animation: rise var(--d2) var(--ease); } .finder[open]::backdrop { animation: vt-in var(--d1) linear; }
-@keyframes rise { from { opacity: 0; transform: translateY(-10px); } }
-.finder > input { width: 100%; height: 58px; padding: 0 var(--s5); font-size: var(--t-l); background: none; border: 0; border-bottom: 1px solid var(--hair); outline: none; user-select: text; }
+.finder { width: min(560px, calc(100vw - 48px)); margin: 13vh auto auto; padding: 0; border: 0; background: none; color: var(--ink); overflow: visible; }
+.finder::backdrop { background: var(--veil); } .finder[open]::backdrop { animation: vt-in var(--d1) linear; }
+/* 收起來時淡掉，不是突然不見 */
+.finder, .finder::backdrop { transition: overlay var(--d1) allow-discrete, display var(--d1) allow-discrete, opacity var(--d1); } .finder::backdrop, .finder:not([open]) > * { opacity: 0; } .finder[open]::backdrop { opacity: 1; } .finder:not([open]) { pointer-events: none; }
+/* 放大鏡不在面板裡面，才能從標題列飛進來；它飛走的時候，標題列那邊是空的 */
+.finder > * { transition: opacity var(--d1); } .finder > .sign { position: absolute; left: var(--s5); top: 20px; width: 18px; height: 18px; color: var(--ink-2); transform-origin: 0 0; pointer-events: none; } :root:has(.finder[open]) .find .sign { opacity: 0; }
+.find-body { border-radius: 12px; overflow: hidden; background: var(--raise); box-shadow: var(--shadow); }
+.find-body > input { width: 100%; height: 58px; padding: 0 var(--s5) 0 calc(var(--s5) + 18px + var(--s4)); font-size: var(--t-l); background: none; border: 0; border-bottom: 1px solid var(--hair); outline: none; user-select: text; }
 .find-list { max-height: 420px; overflow: auto; padding: var(--s2); scrollbar-width: thin; }
 .find-row { display: flex; align-items: center; gap: var(--s3); width: 100%; height: 44px; padding: 0 var(--s4); border-radius: var(--r); text-align: left; }
 .find-row small { margin-left: auto; } .find-row img { border-radius: var(--r); }

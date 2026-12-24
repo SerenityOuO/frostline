@@ -5,7 +5,7 @@ import { clock } from '../core/format.js'
 import { play, still, reach, EASE, SPRING, SWEEP } from '../core/motion.js'
 import { segmented } from '../ui/controls.js'
 import { tooltip } from '../ui/tooltip.js'
-import { load, post, file, streak, METAL, icon, morphTo, starButton, borrow, doom } from '../ui/clips.js'
+import { load, post, file, streak, marksOf, METAL, icon, morphTo, starButton, borrow, doom } from '../ui/clips.js'
 
 const SHORTEST = 2   // 再短就沒東西看了（秒）
 const LEAD = 1.5     // 點擊殺時，從前面一點點開始放
@@ -17,7 +17,7 @@ const TALL = { ratio: 9 / 16, grow: 1.03, keep: .868 }
 
 export default async function video({ id }) {
   const data = await load()
-  let clip = data.clips.find(c => c.id === id)
+  let clip = data.clips.find(c => c.id === id), marks = clip ? marksOf(clip) : []
   if (!clip) return { el: h('section', { class: 'page empty' }, h('h1', null, '這支影片已經不在了'), h('button', { class: 'btn', type: 'button', onClick: () => go('/videos') }, '看其他影片')) }
   const hero = data.hero(clip.champion), name = hero?.name ?? clip.name
   let from = 0, to = clip.length, now = 0, tall = !clip.wide
@@ -114,7 +114,7 @@ export default async function video({ id }) {
     if (film.paused) return
     const last = now
     if (!film.seeking && wish === null) now = film.currentTime
-    clip.kills.forEach((k, i) => { if (last < k.at && now >= k.at && now - last < .5) struck(i) })
+    marks.forEach((k, i) => { if (last < k.at && now >= k.at && now - last < .5) struck(i) })
     if (now >= to) { film.pause(); now = to }
     draw()
     ticking = requestAnimationFrame(tick)
@@ -200,7 +200,7 @@ export default async function video({ id }) {
     if (time.dataset.text !== text) { time.dataset.text = text; const [a, b] = text.split('|'); time.replaceChildren(h('b', null, a), ` / ${b}`) }
     changed.classList.toggle('on', cut); changed.inert = !cut; reel.classList.toggle('cut', cut)
     first.setAttribute('aria-valuetext', `${from.toFixed(1)} 秒`); last.setAttribute('aria-valuetext', `${to.toFixed(1)} 秒`)
-    clip.kills.forEach((k, i) => { const mark = kills.children[i].classList; mark.toggle('out', k.at < from || k.at > to); mark.toggle('past', k.at <= now + .02) })
+    marks.forEach((k, i) => { const mark = kills.children[i].classList; mark.toggle('out', k.at < from || k.at > to); mark.toggle('past', k.at <= now + .02) })
   }
 
   // ── 播到擊殺的那一刻：頭像亮起來彈一下、一圈光散開，白線和畫面後面的光跟著閃 ──
@@ -221,16 +221,16 @@ export default async function video({ id }) {
       strip.replaceChildren(...Array.from({ length: want }, (_, i) => h('i', { style: {
         'background-image': `url("${sheet.src}")`, 'background-size': `${have * 100}% 100%`, 'background-position': `${have > 1 ? Math.floor((i + .5) / want * have) / (have - 1) * 100 : 0}% 0` } })))
     }
-    const x = clip.kills.map(k => k.at / clip.length * width), y = [...x]
+    const x = marks.map(k => k.at / clip.length * width), y = [...x]
     for (let turn = 0; turn < 12; turn++) for (let i = 1; i < y.length; i++) { const lack = 36 - (y[i] - y[i - 1]); if (lack > 0) { y[i - 1] -= lack / 2; y[i] += lack / 2 } }
     y.forEach((v, i) => kills.children[i].style.setProperty('--dx', `${Math.round(v - x[i])}px`))
   }
   function fill() {
-    kills.replaceChildren(...clip.kills.map(k => {
+    kills.replaceChildren(...marks.map(k => {
       const foe = data.hero(k.champion), at = clock(Math.floor(k.at))
-      const b = h('button', { class: 'kill', type: 'button', 'aria-label': `擊殺${foe?.name ?? ''}，${at}`, style: { '--x': k.at / clip.length }, onClick: e => { seek(Math.max(from, Math.min(to, k.at) - LEAD)); start(); if (e.detail) stage.focus({ preventScroll: true }) } },
-        foe ? img(foe.icon, 30) : h('span', { class: 'kill-dot' }), h('i'))
-      return tooltip(b, () => h('p', null, foe ? h('b', null, foe.name) : null, foe ? '　' : null, h('span', { class: 'num' }, at)))
+      const b = h('button', { class: 'kill', type: 'button', 'aria-label': `${k.burst ? '爆發' : `擊殺${foe?.name ?? ''}`}，${at}`, style: { '--x': k.at / clip.length }, onClick: e => { seek(Math.max(from, Math.min(to, k.at) - LEAD)); start(); if (e.detail) stage.focus({ preventScroll: true }) } },
+        k.burst ? h('span', { class: 'kill-dot bolt' }, icon.bolt()) : foe ? img(foe.icon, 30) : h('span', { class: 'kill-dot' }), h('i'))
+      return tooltip(b, () => h('p', null, k.burst || foe ? h('b', null, k.burst ? '爆發' : foe.name) : null, k.burst || foe ? '　' : null, h('span', { class: 'num' }, at)))
     }))
     const picture = new Image()
     picture.onload = () => { sheet = picture; arrange() }
@@ -246,14 +246,14 @@ export default async function video({ id }) {
     film.pause()
     save.disabled = undo.disabled = true; save.textContent = '儲存中'; wrong.textContent = ''; reel.classList.add('saving')
     try {
-      const old = clip.length, kept = from, share = (to - from) / old, was = clip.kills
-      clip = await post('trim', { name: id, from, to })
+      const old = clip.length, kept = from, share = (to - from) / old, was = marks
+      clip = await post('trim', { name: id, from, to }); marks = marksOf(clip)
       now = Math.max(0, now - kept); from = 0; to = clip.length
       sheet = null; source(); fill(); draw()
       play(reelBox, [{ transform: `translateX(${kept / old * 100}%) scaleX(${share})`, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], 720)
       // 頭像跟著各自的那一格一起滑過去
       const width = strip.offsetWidth
-      clip.kills.forEach((k, i) => { if (was.some(o => Math.abs(o.at - kept - k.at) < .2)) play(kills.children[i], [{ transform: `translateX(${((k.at + kept) / old - k.at / clip.length) * width}px)` }, { transform: 'none' }], 720) })
+      marks.forEach((k, i) => { if (was.some(o => Math.abs(o.at - kept - k.at) < .2)) play(kills.children[i], [{ transform: `translateX(${((k.at + kept) / old - k.at / clip.length) * width}px)` }, { transform: 'none' }], 720) })
     } catch (e) { tell(e) }
     save.disabled = undo.disabled = false; save.textContent = '儲存'; reel.classList.remove('saving')
   }
@@ -267,7 +267,7 @@ export default async function video({ id }) {
     play(reelBox, [{ clipPath: 'inset(-12px 100% -12px 0)' }, { clipPath: 'inset(-12px 0 -12px 0)' }], ROLL, late, SWEEP)
     edge.animate([{ transform: 'none' }, { transform: `translateX(${strip.offsetWidth}px)` }], { duration: ROLL, delay: late, easing: SWEEP, fill: 'both' })
     edge.animate([{ opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 1, offset: .8 }, { opacity: 0 }], { duration: ROLL + 180, delay: late, fill: 'both' }).finished.then(gone, gone)
-    clip.kills.forEach((k, i) => {
+    marks.forEach((k, i) => {
       const at = late + reach(k.at / clip.length) * ROLL, mark = kills.children[i]
       play(mark, [{ opacity: 0 }, { opacity: 1 }], 120, at, 'linear')
       play(mark.firstChild, [{ scale: .2 }, { scale: 1 }], 760, at, SPRING)

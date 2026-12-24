@@ -52,6 +52,7 @@ sealed class Cutter(Ffmpeg ffmpeg, string folder, Match match, Wishes wishes)
             Champion = match.Alias, ChampionName = match.Champion, Label = moment.Label, Streak = moment.Streak, Match = match.Name, Folder = wishes.Output,
             At = match.Began.AddSeconds(Math.Round(moment.Start - match.Zero)), Length = Math.Round(cut.Length, 3),
             Kills = [.. moment.Kills.Where(k => k.Time >= cut.From && k.Time <= cut.To).Select(k => new ClipKill(Math.Round(k.Time - cut.From, 3), k.Victim))],
+            Peak = moment.Burst is { } burst && burst.From >= cut.From && burst.From <= cut.To ? Math.Round(burst.From - cut.From, 3) : null,
         };
         Directory.CreateDirectory(Path.Combine(wishes.Output, Library.DataFolder));
         clip = clip with { Name = Library.NameFor(wishes.Output, clip) };
@@ -136,8 +137,8 @@ sealed class Cutter(Ffmpeg ffmpeg, string folder, Match match, Wishes wishes)
     internal static async Task DrawAsync(Ffmpeg ffmpeg, Clip clip, CancellationToken ct)
     {
         var film = clip.Films.First(File.Exists);
-        // 最後一殺後面一點點，「四殺！」的大字正好出來
-        var best = Math.Min(clip.Kills.Count > 0 ? clip.Kills[^1].At + .6 : clip.Length / 2, clip.Length - .2);
+        // 最後一殺後面一點點，「四殺！」的大字正好出來；沒有擊殺就是傷害數字跳出來的時候
+        var best = Math.Min(clip.Kills.Count > 0 ? clip.Kills[^1].At + .6 : clip.Peak + .5 ?? clip.Length / 2, clip.Length - .2);
         // 小圖只看完整的那些畫面，不用把整支解開
         var keys = (int)(clip.Length / Step) + 1;
         var picks = Enumerable.Range(0, Frames).Select(i => Math.Min(keys - 1, (int)((i + .5) * clip.Length / Frames / Step))).Distinct().ToList();
@@ -164,7 +165,7 @@ sealed class Cutter(Ffmpeg ffmpeg, string folder, Match match, Wishes wishes)
             Files.Insist(() => Library.Remove(film, recycle: true));
             Files.Insist(() => File.Move(Unfinished(film), film, true));
         }
-        var shorter = clip with { Length = Math.Round(length, 3), Kills = [.. clip.Kills.Where(k => k.At >= from && k.At <= to).Select(k => k with { At = Math.Round(k.At - from, 3) })] };
+        var shorter = clip with { Length = Math.Round(length, 3), Peak = clip.Peak >= from && clip.Peak <= to ? Math.Round(clip.Peak.Value - from, 3) : null, Kills = [.. clip.Kills.Where(k => k.At >= from && k.At <= to).Select(k => k with { At = Math.Round(k.At - from, 3) })] };
         await DrawAsync(ffmpeg, shorter, ct);
         Library.Save(shorter);
         return shorter;

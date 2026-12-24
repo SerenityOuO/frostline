@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 using Microsoft.Win32;
+using System.IO;
 
 namespace Frostline.App;
 
@@ -13,9 +14,25 @@ static class Palette
     // 浮窗用的半透明色。直接把透明度寫進顏色，比另外開一層透明度省很多 CPU
     public static readonly Brush Glass = Solid("#ED151A21"), GainSoft = Solid("#423C9FC4"), LossSoft = Solid("#42D9764F");
 
-    // 每個家族後面都接微軟正黑體，少裝字型時不會變成方塊
-    public static readonly Typeface Body = Face("Noto Sans TC", FontWeights.Normal), Strong = Face("Noto Sans TC", FontWeights.Medium),
-        Title = Face("Noto Serif TC", FontWeights.SemiBold), Heavy = Face("Noto Serif TC", FontWeights.Black), Number = Face("Bahnschrift", FontWeights.Normal), NumberStrong = Face("Bahnschrift", FontWeights.SemiBold);
+    /// <summary>浮窗的中文字：內文、粗、標題。跟著設定換，和網頁讀同一份字體檔。</summary>
+    public static Typeface Body { get; private set; } = null!;
+    public static Typeface Strong { get; private set; } = null!;
+    public static Typeface Title { get; private set; } = null!;
+    static Typeface Heavy = null!, HeavySmall = null!;
+    /// <summary>最粗的那種字。剛硬的字筆畫多、小了會糊，所以小字用俐落的。</summary>
+    public static Typeface HeavyAt(double size) => size < 28 ? HeavySmall : Heavy;
+    static readonly Uri Files = new(Path.Combine(AppContext.BaseDirectory, "web", "fonts") + Path.DirectorySeparatorChar);
+    /// <summary>數字。Bahnschrift 沒有負號，後面要接自己帶的字，不然每台電腦會隨便挑一套來畫。</summary>
+    public static readonly Typeface Number = Digits(FontWeights.Normal), NumberStrong = Digits(FontWeights.SemiBold);
+
+    static Palette() => UseFont("sans");
+
+    /// <summary>換字體。font 是設定的 sans、line、round；剛硬的只有一種粗細、小字不好讀，所以只用在大字。</summary>
+    public static void UseFont(string font)
+    {
+        string plain = font == "round" ? "Round" : "Sans", big = font == "line" ? "Line" : plain;
+        (Body, Strong, Title, Heavy, HeavySmall) = (Face(plain, FontWeights.Normal), Face(plain, FontWeights.SemiBold), Face(big, FontWeights.SemiBold), Face(big, FontWeights.Black), Face(plain, FontWeights.Black));
+    }
 
     public static bool IsDark(string theme) => theme switch
     {
@@ -33,5 +50,7 @@ static class Palette
     }
 
     public static Brush Solid(string hex) { var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)); b.Freeze(); return b; }
-    static Typeface Face(string family, FontWeight weight) => new(new FontFamily($"{family}, Noto Sans TC, Microsoft JhengHei UI"), FontStyles.Normal, weight, FontStretches.Normal);
+    static Typeface Digits(FontWeight weight) => new(new FontFamily(Files, "Bahnschrift, ./#Frostline Sans, Microsoft JhengHei UI"), FontStyles.Normal, weight, FontStretches.Normal);
+    /// <summary>字體在 web/fonts，跟著程式一起帶。少見的字才輪到微軟正黑體。</summary>
+    static Typeface Face(string family, FontWeight weight) => new(new FontFamily(Files, $"./#Frostline {family}, ./#Frostline Sans, Microsoft JhengHei UI"), FontStyles.Normal, weight, FontStretches.Normal);
 }

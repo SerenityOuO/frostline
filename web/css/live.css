@@ -48,7 +48,7 @@
 /* 候補席：越右邊勝率越高，比手上弱的變暗 */
 .seats { position: relative; display: flex; justify-content: center; margin-top: var(--s1); }
 .seat { position: relative; display: grid; justify-items: center; gap: 3px; flex: 0 1 62px; min-width: 0; padding: 4px 0; border-radius: var(--r); }
-.seat-tier { font: 900 14px/17px var(--font-title); color: var(--c, var(--ink-3)); min-height: 17px; }
+.seat-tier { font: 900 14px/17px var(--font-body); color: var(--c, var(--ink-3)); min-height: 17px; }
 .seat-face { width: min(44px, calc(100% - 4px)); aspect-ratio: 1; border-radius: 50%; overflow: hidden; transition: transform var(--d2) var(--ease), opacity var(--d2); } .seat-face img { width: 100%; height: 100%; scale: 1.1; } .seat-face .missing { width: 100%; height: 100%; }
 .seat.low .seat-face { opacity: .4; } .seat:hover .seat-face { transform: scale(1.08); opacity: 1; }
 .seat-rate { font-size: var(--t-xs); color: var(--ink-2); } .seat.low .seat-rate { color: var(--ink-3); }
@@ -112,13 +112,15 @@
 /* 資料出處，跟在內容最後面，不佔固定的一條 */
 .live-foot { grid-area: 4 / 1 / auto / -1; display: flex; justify-content: flex-end; padding: var(--s4) 0; } .live-foot:not(:has(.credit:not([hidden]))) { display: none; }
 
-.tab { font-size: var(--t-s); color: var(--ink-3); height: 26px; white-space: nowrap; transition: color var(--d1); } .tab:hover, body[data-page="/settings"] .tab.at-settings, body[data-page="/videos"] .tab.at-videos { color: var(--ink); }
-.small-only { display: none; }
+.tab { font-size: var(--t-s); color: var(--ink-3); height: 26px; white-space: nowrap; transition: color var(--d1); } .tab:hover { color: var(--ink); }
+/* 小視窗才有的圖示。在那一頁時亮著，底下有一條短線，和左邊選單的同一個意思 */
+@media (min-width: 900px) { .small-only { display: none; } }
+.small-only { position: relative; } .small-only::after { content: ""; position: absolute; inset: auto 10px -5px; height: 2px; background: var(--line); transform: scaleX(0); transition: transform var(--d2) var(--ease); }
+body[data-page="/settings"] .at-settings, body[data-page="/videos"] .at-videos { color: var(--ink); } body[data-page="/settings"] .at-settings::after, body[data-page="/videos"] .at-videos::after { transform: none; }
 
 /* 小視窗：標題列就是選單 */
 @media (max-width: 899px) {
-  .small-only { display: revert; } .wide-only { display: none !important; }
-  .titlebar .brand { margin: 0; font-size: 17px; letter-spacing: .14em; } .titlebar .seg { display: none; }
+  .wide-only { display: none !important; } :root { --title-h: 40px; }
   .outlet { scrollbar-gutter: auto; } body[data-page="/live"] .outlet { scrollbar-width: none; }
 }
 /* 兩欄的時候左邊只有這一位：圖拉高、出裝放大，兩邊才一樣重 */
@@ -135,10 +137,10 @@
   .hex { height: 38px; } .by-way .hex, .hex-cols { grid-template-columns: 36px minmax(0, 1fr) 36px repeat(var(--n), 40px) 44px; column-gap: var(--s2); } .by-way .dev { display: none; } .hexes > header .seg label { padding: 3px 8px; }
   .tops .seat:nth-child(n+8) { display: none; }
 }
-@media (max-width: 419px) { .titlebar { gap: var(--s3); } .hex { grid-template-columns: 36px minmax(0, 1fr) 50px 48px 44px; column-gap: var(--s2); }
+@media (max-width: 419px) { .hex { grid-template-columns: 36px minmax(0, 1fr) 50px 48px 44px; column-gap: var(--s2); }
   .by-way .hex, .hex-cols { grid-template-columns: 36px minmax(0, 1fr) 36px repeat(var(--few), 40px) 44px; } .by-way .more { display: none; }
   .lane { grid-template-columns: 96px minmax(0, 1fr); } .lane .kit-way { gap: 5px; } .lane.wide .kit-way img { width: 32px; height: 32px; } .lane.wide .kit-way .late img { width: 22px; height: 22px; } .lane .kit-way img { width: 26px; height: 26px; } }
 
 /* 沒有隱藏分的版面：出裝和海克斯在右邊，左邊放選角的東西；開打後左邊只剩英雄，圖就拉高。沒在打時英雄排成好幾排 */
 .plain .tops .seats { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); row-gap: var(--s3); }
-@media (min-width: 1200px) { .plain:not(:has(#mates:not([hidden]))) .lead { height: clamp(360px, 100vh - 180px, 620px); } .plain .tops .seats { grid-template-columns: repeat(14, minmax(0, 1fr)); row-gap: var(--s5); } }
+@media (min-width: 1200px) { .plain:not(:has(#mates:not([hidden]))) .lead { height: clamp(360px, 100vh - var(--title-h) - 144px, 620px); } .plain .tops .seats { grid-template-columns: repeat(14, minmax(0, 1fr)); row-gap: var(--s5); } }

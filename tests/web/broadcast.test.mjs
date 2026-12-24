@@ -12,7 +12,7 @@ test('四列照順序放在「自動剪片」後面，沒有說明小字；勾�
   view.give.broadcast = { running: false, sounds: SOUNDS }
   await open('#/settings', '#tools', { convertId: true, idTwoLines: false })
   assert.deepEqual(await js(TITLES), ['自動轉換 ID', '名稱和 # 分成兩行', '直播模式（DC 選 720P 也清楚）', '直播帶哪些聲音'])
-  assert.equal(await js(`document.querySelector('#tools').previousElementSibling.id`), 'clips')
+  assert.deepEqual((await js(`[...document.querySelectorAll('.settings .block')].map(e => e.id)`)).slice(1, 3), ['clips', 'tools'])
   assert.equal(await js(`document.querySelectorAll('#tools p').length`), 0)
   assert.deepEqual(await js(ROWS), ['✓影片 - Google Chrome', '✓LOL 遊戲（未開啟）', '筆記 (notepad)'])
   assert.deepEqual(await js(`[...document.querySelectorAll('#tools .fold')].map(e => [e.open, e.querySelectorAll('label').length])`), [[false, 1]])
