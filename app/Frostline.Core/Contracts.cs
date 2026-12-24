@@ -13,7 +13,7 @@ public sealed record Settings
     public string Motion { get; init; } = "on";           // on | off
     public string Bracket { get; init; } = "all";         // all | high
     public string Version { get; init; } = "latest";
-    public bool AutoAccept { get; init; } = true;         // 使用者決定預設開，和他原本的「LOL_ID轉換」一樣
+    public bool AutoAccept { get; init; } = false;        // 使用者 2026-12-24 決定預設改成關（0.1.0 是開的）：人不在也會按，進場沒人打會被當成掛機
     public bool WriteBuilds { get; init; } = true;
     public bool OverlayAugments { get; init; } = true;
     public string AugmentStyle { get; init; } = "number"; // tier | number

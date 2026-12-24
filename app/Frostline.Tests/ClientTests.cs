@@ -838,7 +838,7 @@ public static class ClientTests
     [Test("自動接受：平常完全不看；配對到約 1 秒後按，客戶端確認後就停；下一次重新開始")]
     public static async Task AcceptOnce()
     {
-        var log = await AcceptLogAsync(new(), async rig =>
+        var log = await AcceptLogAsync(new() { AutoAccept = true }, async rig =>
         {
             await Task.Delay(1500);
             Check.Equal((0, 0), (rig.Button.Looks.Count, Asked(rig)), "還在排隊");
@@ -860,7 +860,7 @@ public static class ClientTests
     [Test("自動接受：按了沒生效，隔 1.2 秒再按，直到生效")]
     public static async Task AcceptAgain()
     {
-        var log = await AcceptLogAsync(new(), async rig =>
+        var log = await AcceptLogAsync(new() { AutoAccept = true }, async rig =>
         {
             rig.Button.Ignored = 2;
             await rig.Mock.SetPhaseAsync("ReadyCheck");
@@ -876,7 +876,7 @@ public static class ClientTests
     [Test("自動接受：按鈕還沒出現就隔 0.3 秒再看，出現才按；一直沒出現就一次都不按")]
     public static async Task AcceptWaitsForButton()
     {
-        var log = await AcceptLogAsync(new(), async rig =>
+        var log = await AcceptLogAsync(new() { AutoAccept = true }, async rig =>
         {
             rig.Button.Missing = "看不到接受按鈕";
             await rig.Mock.SetPhaseAsync("ReadyCheck");
@@ -902,7 +902,7 @@ public static class ClientTests
     [Test("自動接受：使用者自己先拒絕或先接受就不按；按到一半才拒絕也不再按")]
     public static async Task AcceptRespectsUser()
     {
-        var log = await AcceptLogAsync(new(), async rig =>
+        var log = await AcceptLogAsync(new() { AutoAccept = true }, async rig =>
         {
             foreach (var answer in new[] { "Declined", "Accepted" })
             {
@@ -926,7 +926,7 @@ public static class ClientTests
     [Test("自動接受：等的時候關掉功能或換階段，馬上停；下一次配對照常")]
     public static async Task AcceptStops()
     {
-        var log = await AcceptLogAsync(new(), async rig =>
+        var log = await AcceptLogAsync(new() { AutoAccept = true }, async rig =>
         {
             async Task StillAsync(string why)
             {
@@ -968,7 +968,7 @@ public static class ClientTests
     [Test("自動接受：正在看畫面時使用者拒絕、關掉功能或換階段，看到按鈕也不按")]
     public static async Task AcceptAsksBeforePress()
     {
-        var log = await AcceptLogAsync(new(), async rig =>
+        var log = await AcceptLogAsync(new() { AutoAccept = true }, async rig =>
         {
             Action[] changes =
             [
@@ -993,7 +993,7 @@ public static class ClientTests
     [Test("自動接受：客戶端卡住時換階段不用等它；它恢復後也不會補按")]
     public static async Task AcceptStuck()
     {
-        await using var rig = await Rig.AtAsync("Matchmaking");
+        await using var rig = await Rig.AtAsync("Matchmaking", new() { AutoAccept = true });
         var recovered = new ManualResetEventSlim();
         try
         {
@@ -1014,7 +1014,7 @@ public static class ClientTests
     [Test("自動接受：配對途中斷線又接回，還是同一次，紀錄不重複、次數接著算")]
     public static async Task AcceptReconnects()
     {
-        var log = await AcceptLogAsync(new(), async rig =>
+        var log = await AcceptLogAsync(new() { AutoAccept = true }, async rig =>
         {
             async Task DropAsync()
             {
@@ -1046,7 +1046,7 @@ public static class ClientTests
     [Test("自動接受：客戶端沒說在等回應就不看，問不到就再問")]
     public static async Task AcceptOnlyInProgress()
     {
-        await using var rig = await Rig.AtAsync("Matchmaking");
+        await using var rig = await Rig.AtAsync("Matchmaking", new() { AutoAccept = true });
         rig.Mock.Tweak = (path, json) => { if (path.EndsWith("ready-check")) json["state"] = "EveryoneReady"; };
         await rig.Mock.SetPhaseAsync("ReadyCheck");
         await Wait(() => Asked(rig) >= 3, "問了三次", 4);
@@ -1063,7 +1063,7 @@ public static class ClientTests
     public static async Task AcceptNotInMock()
     {
         await using var mock = new MockServer();
-        await using var client = new GameClient(new FakeSettings(new()), mock.Options);
+        await using var client = new GameClient(new FakeSettings(new() { AutoAccept = true }), mock.Options);
         client.Start();
         await mock.SetPhaseAsync("ReadyCheck");
         await Wait(() => client.Current.Phase == GamePhase.Ready, "找到對局");

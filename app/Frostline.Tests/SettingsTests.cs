@@ -8,24 +8,27 @@ public static class SettingsTests
     static string NewFile() => Path.Combine(Paths.Data, "settings-" + Guid.NewGuid().ToString("N")[..8], "settings.json");
     static JsonElement Parse(string json) => JsonDocument.Parse(json).RootElement;
 
-    [Test("沒有設定檔時全部用預設值，自動接受是開的、閒時補資料是關的")]
+    [Test("沒有設定檔時全部用預設值，自動接受和閒時補資料都是關的")]
     public static void Defaults()
     {
         var settings = new SettingsStore(NewFile()).Current;
         Check.Equal(new Settings(), settings);
-        Check.True(settings.AutoAccept && !settings.IdleFill);
+        Check.True(!settings.AutoAccept && !settings.IdleFill);
     }
 
-    [Test("設定檔裡已經關掉的自動接受維持關著，改別的設定也不會打開")]
-    public static void KeepsAutoAcceptOff()
+    [Test("自動接受照設定檔寫的：開的維持開、關的維持關，改別的設定也不會變")]
+    public static void KeepsAutoAccept()
     {
-        var file = NewFile();
-        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        File.WriteAllText(file, """{"theme":"dark","autoAccept":false}""");
-        var store = new SettingsStore(file);
-        Check.True(!store.Current.AutoAccept);
-        store.Patch(Parse("""{"theme":"light"}"""));
-        Check.True(new SettingsStore(file).Current is { AutoAccept: false, Theme: "light" });
+        foreach (var on in new[] { true, false })
+        {
+            var file = NewFile();
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, $$"""{"theme":"dark","autoAccept":{{(on ? "true" : "false")}}}""");
+            var store = new SettingsStore(file);
+            Check.Equal(on, store.Current.AutoAccept);
+            store.Patch(Parse("""{"theme":"light"}"""));
+            Check.Equal((on, "light"), (new SettingsStore(file).Current.AutoAccept, new SettingsStore(file).Current.Theme));
+        }
     }
 
     [Test("跟著對面換防禦裝、標自己該換誰、看隊友該換誰預設都開；改了重開還在，型別不對不理")]
@@ -44,13 +47,13 @@ public static class SettingsTests
     {
         var file = NewFile();
         var store = new SettingsStore(file);
-        var result = store.Patch(Parse("""{"bracket":"high","autoAccept":false,"version":"16.23","installDirectory":"C:\\遊戲\\英雄聯盟","overlayPosition":[0.25,1]}"""));
+        var result = store.Patch(Parse("""{"bracket":"high","autoAccept":true,"version":"16.23","installDirectory":"C:\\遊戲\\英雄聯盟","overlayPosition":[0.25,1]}"""));
         Check.Equal(result, store.Current);
         var again = new SettingsStore(file).Current;
         Check.Equal("high", again.Bracket);
         Check.Equal("16.23", again.Version);
         Check.Equal(@"C:\遊戲\英雄聯盟", again.InstallDirectory);
-        Check.True(!again.AutoAccept && again.WriteBuilds && again.Theme == "system");
+        Check.True(again.AutoAccept && again.WriteBuilds && again.Theme == "system");
         Check.True(again.OverlayPosition is [0.25, 1.0]);
         Check.Equal(1, Directory.GetFiles(Path.GetDirectoryName(file)!).Length, "資料夾裡的檔案數");
         store.Patch(Parse("""{"installDirectory":null,"overlayPosition":null}"""));
@@ -150,10 +153,10 @@ public static class SettingsTests
     {
         var file = NewFile();
         var store = new SettingsStore(file);
-        string[] fields = ["autoAccept", "idleFill", "startWithWindows"]; // 自動接受本來就是開的，改成關
-        Parallel.For(0, 60, i => store.Patch(Parse($$"""{"{{fields[i % 3]}}":{{(i % 3 == 0 ? "false" : "true")}}}""")));
+        string[] fields = ["autoAccept", "idleFill", "startWithWindows"];
+        Parallel.For(0, 60, i => store.Patch(Parse($$"""{"{{fields[i % 3]}}":true}""")));
         Parallel.Invoke(() => store.Patch(Parse("""{"theme":"dark"}""")), () => store.Patch(Parse("""{"motion":"off"}""")), () => store.Update(s => s with { InstallDirectory = @"D:\遊戲" }));
-        var want = new Settings { AutoAccept = false, IdleFill = true, StartWithWindows = true, Theme = "dark", Motion = "off", InstallDirectory = @"D:\遊戲" };
+        var want = new Settings { AutoAccept = true, IdleFill = true, StartWithWindows = true, Theme = "dark", Motion = "off", InstallDirectory = @"D:\遊戲" };
         Check.Equal(want, store.Current);
         Check.Equal(want, new SettingsStore(file).Current);
     }

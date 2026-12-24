@@ -45,6 +45,8 @@ foreach ($try in 1..5) {
     try { Remove-Item $stage -Recurse -Force -ErrorAction Stop; break } catch { if ($try -eq 5) { "暫存還沒清掉：$stage" } else { Start-Sleep 2 } }
 }
 
-Get-ChildItem $out -File | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name } | Set-Content (Join-Path $out 'SHA256SUMS.txt') -Encoding ascii
+# 換行只用 LF，sha256sum -c 才讀得懂
+$sums = Get-ChildItem $out -File | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name }
+[IO.File]::WriteAllText((Join-Path $out 'SHA256SUMS.txt'), ($sums -join "`n") + "`n")
 Get-ChildItem $out -File | ForEach-Object { '{0}  {1:N1} MB' -f $_.Name, ($_.Length / 1MB) }
 "內含 .NET $version"

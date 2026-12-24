@@ -76,7 +76,7 @@ async function taiwan(path) {
 }
 
 // 和 Contracts.cs 的 Settings 一樣
-let settings = { bracket: 'all', theme: 'system', version: 'latest', motion: 'on', autoAccept: true, overlaySelect: true, fitMine: true, fitMates: true, foeDamage: true, writeBuilds: true, overlayAugments: true, augmentStyle: 'number', tierNames: 'words', overlayRatings: true, idleFill: false, startWithWindows: false, sleepInGame: true, installDirectory: null, overlayPosition: null }
+let settings = { bracket: 'all', theme: 'system', version: 'latest', motion: 'on', autoAccept: false, overlaySelect: true, fitMine: true, fitMates: true, foeDamage: true, writeBuilds: true, overlayAugments: true, augmentStyle: 'number', tierNames: 'words', overlayRatings: true, idleFill: false, startWithWindows: false, sleepInGame: true, installDirectory: null, overlayPosition: null }
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`)

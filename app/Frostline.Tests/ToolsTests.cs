@@ -296,10 +296,10 @@ public static class ToolsTests
     [Test("右鍵選單：項目、順序、分隔線、打勾都對；沒有虛擬音效裝置時那一項不能按")]
     public static void TrayMenu()
     {
-        Check.Equal("打開霜線|—|✓自動接受對戰|—|✓自動轉換 ID|✓名稱和 # 分成兩行|—|直播模式（DC 選 720P 也清楚）|直播帶哪些聲音▸[✓甲 && 乙|丙|—|✓LOL 遊戲（未開啟）]|—|開機自動啟動|—|結束",
+        Check.Equal("打開霜線|—|自動接受對戰|—|✓自動轉換 ID|✓名稱和 # 分成兩行|—|直播模式（DC 選 720P 也清楚）|直播帶哪些聲音▸[✓甲 && 乙|丙|—|✓LOL 遊戲（未開啟）]|—|開機自動啟動|—|結束",
             Menu(new(), false, [new("a", 1, false, "甲 & 乙", true, true), new("b", 2, false, "丙", false, true), new("League of Legends", 0, false, "LOL 遊戲（未開啟）", true, false)]));
-        Check.Equal("打開霜線|—|自動接受對戰|—|自動轉換 ID|名稱和 # 分成兩行|—|✓直播模式（DC 選 720P 也清楚）|×直播帶聲音：缺少虛擬音效裝置|—|✓開機自動啟動|—|結束",
-            Menu(new() { AutoAccept = false, ConvertId = false, IdTwoLines = false, StartWithWindows = true }, true, null));
+        Check.Equal("打開霜線|—|✓自動接受對戰|—|自動轉換 ID|名稱和 # 分成兩行|—|✓直播模式（DC 選 720P 也清楚）|×直播帶聲音：缺少虛擬音效裝置|—|✓開機自動啟動|—|結束",
+            Menu(new() { AutoAccept = true, ConvertId = false, IdTwoLines = false, StartWithWindows = true }, true, null));
         Check.True(Menu(new(), false, [new("League of Legends", 0, false, "LOL 遊戲（未開啟）", false, false)]).Contains("▸[×（目前沒有開啟的視窗）|—|LOL 遊戲（未開啟）]"));
     }
 

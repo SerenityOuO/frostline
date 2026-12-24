@@ -113,7 +113,7 @@ public static partial class AppTests
         var r = Ask("/api/settings", "PUT", "{\"theme\":\"dark\"}");
         Check.Equal("dark", JsonDocument.Parse(r.Text).RootElement.GetProperty("theme").GetString());
         Check.Equal("dark", JsonDocument.Parse(Ask("/api/settings").Text).RootElement.GetProperty("theme").GetString());
-        Settings.Update(s => s with { AutoAccept = false });
+        Settings.Update(s => s with { AutoAccept = !s.AutoAccept });
         Check.True(fromPage.SequenceEqual([true, false]));
         Check.Equal(400, Ask("/api/settings", "PUT", "不是 JSON").Status);
         Check.Equal(400, Ask("/api/settings", "PUT", "[1]").Status);
