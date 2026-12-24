@@ -15,7 +15,7 @@ public sealed record ApiReply(int Status, string ContentType, byte[] Body, strin
 }
 
 /// <summary>主程式會變動、又不屬於任何服務的東西，由 AppHost 給。</summary>
-public sealed record ApiSources(Func<LiveState> Live, Func<(bool Running, int Today)> Fill, Func<string?> MyPuuid, Func<long> MemoryBytes, Broadcast? Broadcast = null);
+public sealed record ApiSources(Func<LiveState> Live, Func<(bool Running, int Today)> Fill, Func<string?> MyPuuid, Func<long> MemoryBytes, Broadcast? Broadcast = null, Updating? Updates = null);
 
 /// <summary>https://frostline.local/ 的內容：web/ 的檔案，加上 docs/架構.md 第 3 節的 /api。不碰 WebView2，方便測試。</summary>
 public sealed partial class ApiBridge(string webRoot, ISettingsStore settings, IStatsSource stats, IRatingService ratings, ApiSources sources)
@@ -54,7 +54,7 @@ public sealed partial class ApiBridge(string webRoot, ISettingsStore settings, I
 
     async Task<ApiReply> Api(string method, string path, Uri uri, byte[] body)
     {
-        var wanted = path switch { "settings" when method == "PUT" => "PUT", "rating/wipe" or "broadcast/live" or "broadcast/sound" => "POST", _ => "GET" };
+        var wanted = path switch { "settings" when method == "PUT" => "PUT", "rating/wipe" or "broadcast/live" or "broadcast/sound" or "update/check" or "update/apply" or "update/seen" => "POST", _ => "GET" };
         if (method != wanted) return Problem(405, "這個路徑不支援這種要求");
         var (area, rest) = path.IndexOf('/') is var cut and > 0 ? (path[..cut], path[(cut + 1)..]) : (path, "");
         switch (area)
@@ -79,6 +79,8 @@ public sealed partial class ApiBridge(string webRoot, ISettingsStore settings, I
                 return Rating(rest, uri);
             case "broadcast" when sources.Broadcast is { } broadcast:
                 return Live(broadcast, rest, body);
+            case "update" when sources.Updates is { } updates:
+                return await Renew(updates, rest, body);
             default:
                 return Problem(404, "沒有這個介面");
         }
@@ -113,6 +115,27 @@ public sealed partial class ApiBridge(string webRoot, ISettingsStore settings, I
             else return Problem(400, "要求的格式不正確");
         }
         return Ok(new { broadcast.Running, sounds = Broadcast.CanCarrySound ? broadcast.Sounds() : null });
+    }
+
+    /// <summary>霜線自己的更新。一律回最新的狀況；下載在背景繼續，有變化會另外通知網頁。</summary>
+    static async Task<ApiReply> Renew(Updating updates, string rest, byte[] body)
+    {
+        if (rest is not ("" or "check" or "apply" or "seen")) return Problem(404, "沒有這個介面");
+        if (updates.Updater is { } updater)
+        {
+            if (rest == "check" && await updater.AskAsync(asked: true)) _ = updater.FetchAsync(asked: true);
+            if (rest == "seen") updater.Look();
+            if (rest == "apply")
+            {
+                UpdateLine? line;
+                try { line = JsonSerializer.Deserialize<UpdateLine>(body, Json.Options); }
+                catch (JsonException) { line = null; }
+                if (line is null) return Problem(400, "要求的格式不正確");
+                if (updates.HandOver is not { } go || !await go(line)) return Problem(409, "現在不能更新");
+            }
+        }
+        var (now, show, arriving) = updates.Look();
+        return Ok(new { now.State, now.Version, now.From, now.To, now.Progress, now.Changes, now.Problem, now.Seen, now.Busy, show, arriving });
     }
 
     /// <summary>各站平均後的數字，加上每一站自己的。和浮窗用的是同一次計算，提升就是浮窗上寫的那個。</summary>

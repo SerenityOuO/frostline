@@ -61,9 +61,13 @@ static unsafe class Native
     struct AppBarData { public int Size; public nint Window; public uint Message, Edge; public PixelRect Rect; public nint State; }
 
     public static void SetDwm(nint window, DwmOption option, int value) => DwmSetWindowAttribute(window, (int)option, ref value, sizeof(int));
-    public enum DwmOption { Cloak = 13, DarkFrame = 20, CornerStyle = 33 }
+    public enum DwmOption { NoTransitions = 3, Cloak = 13, DarkFrame = 20, CornerStyle = 33 }
     /// <summary>系統沒有把它畫出來，例如在別的虛擬桌面。這時 IsWindowVisible 仍然是真的。</summary>
     public static bool IsCloaked(nint window) => DwmGetWindowAttribute(window, 14 /* DWMWA_CLOAKED */, out var why, sizeof(int)) == 0 && why != 0;
+
+    [DllImport("dwmapi.dll", EntryPoint = "DwmGetWindowAttribute")] static extern int DwmGetFrame(nint window, int attribute, out PixelRect rect, int size);
+    /// <summary>看得見的外框。GetWindowRect 還包含左右下看不見的抓取範圍。</summary>
+    public static PixelRect Frame(nint window) => DwmGetFrame(window, 9 /* DWMWA_EXTENDED_FRAME_BOUNDS */, out var seen, sizeof(PixelRect)) == 0 || GetWindowRect(window, out seen) ? seen : default;
 
     /// <summary>疊在這個視窗正上面的那一個；已經是最上面就回 0。</summary>
     public static nint Above(nint window) => GetWindow(window, 3 /* GW_HWNDPREV */);
@@ -152,6 +156,38 @@ static unsafe class Native
     [DllImport("user32.dll")] public static extern bool DestroyMenu(nint menu);
     [DllImport("user32.dll")] public static extern nint CreateIconFromResourceEx(byte[] data, int size, bool icon, uint version, int width, int height, uint flags);
     [DllImport("user32.dll")] public static extern bool DestroyIcon(nint icon);
+
+    // ── 現在方不方便 ──
+    [StructLayout(LayoutKind.Sequential)]
+    struct LastInput { public int Size; public uint Time; }
+    [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LastInput info);
+    [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
+
+    /// <summary>多久沒有人動滑鼠鍵盤。</summary>
+    public static TimeSpan Away()
+    {
+        var info = new LastInput { Size = sizeof(LastInput) };
+        return GetLastInputInfo(ref info) ? TimeSpan.FromMilliseconds(unchecked((uint)Environment.TickCount - info.Time)) : TimeSpan.Zero;
+    }
+
+    /// <summary>有程式佔滿整個螢幕：遊戲、影片、簡報。</summary>
+    public static bool FullScreen() => SHQueryUserNotificationState(out var state) == 0 && state is 2 or 3 or 4;
+
+    [ComImport, Guid("DCB00008-570F-4A9B-8D69-199FDBA5723B"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface INetworkCostManager { void GetCost(out uint cost, nint destination); }
+
+    /// <summary>計量付費、漫遊或超過流量上限的網路。看不出來就當作不是。</summary>
+    public static bool Metered()
+    {
+        try
+        {
+            var manager = Activator.CreateInstance(Type.GetTypeFromCLSID(new("DCB00C01-570F-4A9B-8D69-199FDBA5723B"))!)!;
+            ((INetworkCostManager)manager).GetCost(out var cost, 0);
+            Marshal.FinalReleaseComObject(manager);
+            return (cost & 0x50006 /* 固定額度 | 依用量計費 | 超過上限 | 漫遊 */) != 0;
+        }
+        catch (Exception e) when (e is COMException or InvalidCastException) { return false; }
+    }
 
     // ── 行程 ──
     [StructLayout(LayoutKind.Sequential)]

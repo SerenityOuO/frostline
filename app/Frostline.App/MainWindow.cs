@@ -14,7 +14,7 @@ namespace Frostline.App;
 /// 主視窗。標題列由網頁畫，但保留 Windows 的左右下外框：圓角、陰影、靠邊排列、調整大小都是系統原本的行為。
 /// 「休息」是把 WebView2 整個放掉，只留一個隱藏的空視窗。
 /// </summary>
-sealed class MainWindow : Window
+sealed partial class MainWindow : Window
 {
     const double TopGrip = 4; // 最上面留一條細縫給滑鼠抓來調整高度；顏色和網頁一樣，看不出來
     // 小視窗擺在遊戲旁邊看對局，寬版用來查資料。網頁看寬度換版面（900 以上是寬版），所以兩種大小的範圍不能重疊
@@ -36,9 +36,10 @@ sealed class MainWindow : Window
     public event Action<string, JsonElement>? Message;
     public event Action? HiddenToTray;
 
-    public MainWindow(ISettingsStore settings, ApiBridge bridge)
+    /// <param name="page">一打開要看哪一頁（網址的 # 部分）</param>
+    public MainWindow(ISettingsStore settings, ApiBridge bridge, string page = "")
     {
-        (this.settings, this.bridge) = (settings, bridge);
+        (this.settings, this.bridge, hash) = (settings, bridge, page.StartsWith("#/") ? page : "");
         State = UiState.Load();
         Title = "霜線";
         Icon = AppIcon.ForWindow();

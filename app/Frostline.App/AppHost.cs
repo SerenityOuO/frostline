@@ -14,7 +14,7 @@ using Frostline.Vision;
 namespace Frostline.App;
 
 /// <summary>把所有部分接起來，並決定主視窗何時休息。除了特別註明的以外，都在畫面執行緒上跑。</summary>
-sealed class AppHost
+sealed partial class AppHost
 {
     readonly Application app;
     readonly Dispatcher ui;
@@ -25,6 +25,7 @@ sealed class AppHost
     readonly LiveCoordinator live;
     readonly ApiBridge bridge;
     readonly Broadcast broadcast;
+    readonly Updating updates;
     readonly Tray tray;
     readonly OverlayController overlays;
     ClipboardIds? clipboard;
@@ -37,7 +38,7 @@ sealed class AppHost
 
     public AppHost(Application app, string[] args)
     {
-        this.app = app;
+        (this.app, this.args) = (app, args);
         ui = app.Dispatcher;
         settings = new(Paths.SettingsFile);
         stats = new(settings);
@@ -45,12 +46,14 @@ sealed class AppHost
         ratings = new(Paths.RatingsFile, stats);
         live = new(settings, stats, client, client.History, ratings, new AugmentReader());
         broadcast = new(settings);
+        updates = Updating.Create(settings, args);
         bridge = new(Path.Combine(AppContext.BaseDirectory, "web"), settings, stats, ratings,
-            new(() => live.Current, () => live.Fill, () => client.Current.MyPuuid, () => ui.Invoke(() => MemoryBytes().Total), broadcast));
+            new(() => live.Current, () => live.Fill, () => client.Current.MyPuuid, () => ui.Invoke(() => MemoryBytes().Total), broadcast, updates));
 
         tray = new(settings, broadcast);
         tray.Open += () => Reveal();
-        tray.Quit += () => _ = QuitAsync();
+        tray.Quit += chosen => _ = QuitAsync(chosen);
+        tray.HintClicked += OnHintClicked;
         overlays = new(settings, stats, tray.Handle, GameWindow.Foreground, () => ClientWindow.Find());
         tray.HotKey += _ => overlays.Toggle();
 
@@ -60,6 +63,7 @@ sealed class AppHost
         live.Changed += state => ui.BeginInvoke(() => OnLive(state));
         live.RatingsChanged += () => ui.BeginInvoke(() => window?.Web?.Post("rating", new { }));
         settings.Changed += (old, now) => { var fromPage = ApiBridge.FromPage; ui.BeginInvoke(() => OnSettings(old, now, fromPage)); };
+        WireUpdates();
         app.SessionEnding += (_, _) => { if (window is not null) window.Quitting = true; }; // 登出或關機時不要再「收到系統匣」
     }
 
@@ -69,6 +73,7 @@ sealed class AppHost
         live.Start();
         clipboard = new(settings);
         if (settings.Current.StartWithWindows) Startup.Follow();
+        StartUpdates();
     }
 
     public void Reveal(bool activate = true)
@@ -76,7 +81,8 @@ sealed class AppHost
         if (quitting) return; // 正在結束時又按了一次圖示：視窗已經關了，不能再打開
         if (window is null)
         {
-            window = new(settings, bridge);
+            window = new(settings, bridge, Given("--page") ?? "");
+            if (args.Contains("--shrunk")) window.Shrink();
             window.Message += OnPageMessage;
             window.HiddenToTray += () =>
             {
@@ -100,6 +106,7 @@ sealed class AppHost
         }
         overlays.Update(state);
         window?.Web?.Post("live", state);
+        FollowUpdates();
     }
 
     async Task EnterGameAsync()
@@ -130,6 +137,7 @@ sealed class AppHost
             if (broadcasting) tray.Hint("直播模式已開啟", $"Discord 分享畫面 → 應用程式 → 選「{LiveStream.WindowTitle}」，並打開聲音。");
         }
         window?.Web?.Post("broadcast", new { });
+        FollowUpdates();
     }
 
     void OnSettings(Settings old, Settings now, bool fromPage)
@@ -140,6 +148,7 @@ sealed class AppHost
             catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException) { Log.Warn($"開機啟動沒有設定成功：{e.GetType().Name}"); }
         }
         if (old.Theme != now.Theme) window?.ApplyTheme();
+        if (old.Updates != now.Updates) { updates.Updater?.Wake(); OnUpdates(); }
         overlays.Arrange();
         tray.ShowState();
         if (!fromPage) window?.Web?.Post("settings", now);
@@ -155,6 +164,7 @@ sealed class AppHost
             case "size" when data.ValueKind == JsonValueKind.Object && data.TryGetProperty("small", out var small) && small.ValueKind is JsonValueKind.True or JsonValueKind.False: window!.Resize(wide: small.ValueKind == JsonValueKind.False); break;
             case "open" when data.ValueKind == JsonValueKind.Object && data.TryGetProperty("url", out var url) && url.ValueKind == JsonValueKind.String: WebPane.OpenOutside(url.GetString()); break;
             case "wipeRatings": _ = WipeAsync(); break;
+            case "arrived": drawn.TrySetResult(); break;
         }
     }
 
@@ -172,10 +182,13 @@ sealed class AppHost
         return (workingSet, own, own + (window?.Web?.Processes.Sum(id => Power.Memory(id).Private) ?? 0));
     }
 
-    public async Task QuitAsync()
+    /// <param name="chosen">使用者自己選了「結束」，不是系統或換檔程式請我們走</param>
+    public async Task QuitAsync(bool chosen = false)
     {
         if (quitting) return;
+        var last = chosen ? PrepareLastAsync() : null;
         quitting = true;
+        chance.Stop();
         overlays.Dispose();
         tray.Dispose();
         clipboard?.Dispose();
@@ -190,6 +203,8 @@ sealed class AppHost
         catch (Exception e) { Log.Warn($"結束時有工作沒有收完：{e.GetType().Name}"); }
         ratings.Dispose();
         stats.Dispose();
+        if (last is not null) await UpdateLastAsync(last);
+        updates.Dispose();
         app.Shutdown();
     }
 }

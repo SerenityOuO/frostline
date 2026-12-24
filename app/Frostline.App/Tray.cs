@@ -19,7 +19,13 @@ sealed class Tray : IDisposable
     readonly Broadcast broadcast;
 
     public event Action? Open;
-    public event Action? Quit;
+    /// <summary>真代表使用者自己選了「結束」，假是系統或別的程式請我們走。</summary>
+    public event Action<bool>? Quit;
+    public event Action? HintClicked;
+    /// <summary>選了「更新到…並重開」。</summary>
+    public event Action? Renew;
+    /// <summary>下載好、等使用者按的新版。</summary>
+    public string? Fresh { get; set; }
     public nint Handle => window.Handle;
     public event Action<int>? HotKey;
 
@@ -65,25 +71,26 @@ sealed class Tray : IDisposable
     nint OnMessage(nint hwnd, int message, nint w, nint l, ref bool handled)
     {
         if (message == taskbarCreated) Add();
-        else if (message == Native.WM_CLOSE) { handled = true; Quit?.Invoke(); } // 系統或更新程式請我們自己結束
+        else if (message == Native.WM_CLOSE) { handled = true; Quit?.Invoke(false); } // 系統或更新程式請我們自己結束
         else if (message == Native.WM_HOTKEY) HotKey?.Invoke((int)w);
         else if (message == Callback)
             switch ((int)(l & 0xFFFF))
             {
-                case NIN_SELECT or NIN_KEYSELECT or NIN_BALLOONUSERCLICK: Open?.Invoke(); break;
+                case NIN_SELECT or NIN_KEYSELECT: Open?.Invoke(); break;
+                case NIN_BALLOONUSERCLICK: HintClicked?.Invoke(); break;
                 case Native.WM_CONTEXTMENU: ShowMenu((short)(w & 0xFFFF), (short)(w >> 16 & 0xFFFF)); break;
             }
         return 0;
     }
 
-    const int OpenId = 1, AcceptId = 2, ConvertId = 3, LinesId = 4, LiveId = 5, StartId = 6, QuitId = 7, SoundId = 100;
+    const int OpenId = 1, AcceptId = 2, ConvertId = 3, LinesId = 4, LiveId = 5, StartId = 6, QuitId = 7, RenewId = 8, SoundId = 100;
 
     void ShowMenu(int x, int y)
     {
         const uint ReturnCommand = 0x100, RightButton = 2;
         var sounds = Broadcast.CanCarrySound ? broadcast.Sounds() : null;
         FollowTheme(Palette.IsDark(settings.Current.Theme));
-        var menu = BuildMenu(settings.Current, broadcast.Running, sounds);
+        var menu = BuildMenu(settings.Current, broadcast.Running, sounds, Fresh);
         Native.SetForegroundWindow(window.Handle); // 沒有這行，點選單外面不會關掉
         var picked = Native.TrackPopupMenuEx(menu, ReturnCommand | RightButton, x, y, window.Handle, 0);
         Native.DestroyMenu(menu); // 子選單會一起收掉
@@ -95,17 +102,19 @@ sealed class Tray : IDisposable
             case LinesId: settings.Update(s => s with { IdTwoLines = !s.IdTwoLines }); break;
             case LiveId: var on = !broadcast.Running; Task.Run(() => broadcast.Switch(on)); break;
             case StartId: settings.Update(s => s with { StartWithWindows = !s.StartWithWindows }); break;
-            case QuitId: Quit?.Invoke(); break;
+            case QuitId: Quit?.Invoke(true); break;
+            case RenewId: Renew?.Invoke(); break;
             case >= SoundId: var row = sounds![picked - SoundId]; Task.Run(() => broadcast.SetSound(row.Name, row.Process, row.Only, !row.On)); break;
         }
     }
 
     /// <param name="sounds">null＝這台電腦沒有虛擬音效裝置，帶不了聲音</param>
-    internal static nint BuildMenu(Settings now, bool live, IReadOnlyList<SoundRow>? sounds)
+    internal static nint BuildMenu(Settings now, bool live, IReadOnlyList<SoundRow>? sounds, string? fresh = null)
     {
         const uint Grayed = 1, Checked = 8, Popup = 0x10, Separator = 0x800;
         var menu = Native.CreatePopupMenu();
         Add(menu, OpenId, "打開霜線");
+        if (fresh is not null) Add(menu, RenewId, $"更新到 {fresh} 並重開");
         Line(menu);
         Add(menu, AcceptId, "自動接受對戰", now.AutoAccept);
         Line(menu);
