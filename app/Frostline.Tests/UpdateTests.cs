@@ -24,6 +24,9 @@ public static partial class UpdateTests
         public byte[] Setup = RandomNumberGenerator.GetBytes(3_000_000);
         public string? Sums, Digest, Body = "## 改了什麼\n\n- **自動剪片**：打完自動剪好。\n- **小本子**\n";
         public int CutAfter = -1, Status = 200;
+        public int Slow; // 前幾條下載的連線，送出 100 KB 之後變得很慢
+        public TimeSpan Pace = TimeSpan.FromMilliseconds(10);
+        public bool Resumable = true;
         public TaskCompletionSource? Hold; // 送出一半之後停在這裡等
         public readonly ConcurrentQueue<string> Asked = new();
 
@@ -70,13 +73,17 @@ public static partial class UpdateTests
                 if (name == "SHA256SUMS.txt") { reply.Close(Encoding.UTF8.GetBytes(Sums ?? $"{new string('0', 64)}  Frostline-win-x64.zip\n{Sha}  Frostline-Setup.exe\n"), true); return; }
                 var from = ask.Headers["Range"] is { } part ? int.Parse(part["bytes=".Length..^1]) : 0;
                 if (from > 0) { reply.StatusCode = 206; reply.Headers["Content-Range"] = $"bytes {from}-{Setup.Length - 1}/{Setup.Length}"; }
+                if (Resumable) reply.Headers["Accept-Ranges"] = "bytes";
                 reply.ContentLength64 = Setup.Length - from;
+                var slow = Interlocked.Decrement(ref Slow) >= 0;
                 var stop = CutAfter >= 0 ? CutAfter : Setup.Length;
-                for (var at = from; at < Setup.Length; at += 100_000)
+                for (int at = from, size; at < Setup.Length; at += size)
                 {
+                    size = slow && at > from ? 1_000 : 100_000;
+                    if (size == 1_000) await Task.Delay(Pace);
                     if (at >= stop) { reply.Abort(); return; }
                     if (at >= Setup.Length / 2 && Hold is { } hold) await hold.Task;
-                    await reply.OutputStream.WriteAsync(Setup.AsMemory(at, Math.Min(100_000, Setup.Length - at)));
+                    await reply.OutputStream.WriteAsync(Setup.AsMemory(at, Math.Min(size, Setup.Length - at)));
                 }
                 reply.Close();
             }
@@ -184,6 +191,34 @@ public static partial class UpdateTests
         Check.True(await RunAsync(again) && again.Ready);
         Check.Equal("Frostline-Setup.exe bytes=500000- Frostline-Setup.exe", string.Join(' ', web.Asked.TakeLast(2)));
         Check.True(File.ReadAllBytes(Installer(other)).AsSpan().SequenceEqual(web.Setup));
+    }
+
+    [Test("更新：下載太慢或沒動靜就換一條連線接著下載；換了幾次都慢就不再換")]
+    public static async Task Switches()
+    {
+        static async Task<string[]> Run(FakeReleases web)
+        {
+            var folder = NewFolder();
+            using var updater = new Updater(Mine, folder, from: web.Base) { Watch = TimeSpan.FromMilliseconds(300) };
+            double before = 0;
+            var back = false;
+            updater.Changed += () => { if (updater.View is { State: "downloading", Progress: var p }) { back |= p < before; before = p; } };
+            Check.True(await RunAsync(updater) && updater.Ready);
+            Check.True(File.ReadAllBytes(Installer(folder)).AsSpan().SequenceEqual(web.Setup), "接起來和原本一樣");
+            Check.True(!back, "進度不會倒退");
+            return [.. web.Asked.Where(a => a.StartsWith("Frostline-Setup.exe"))];
+        }
+        static int From(string ask) => ask.Contains('=') ? int.Parse(ask.Split('=')[1].TrimEnd('-')) : 0;
+
+        using (var web = new FakeReleases { Slow = 2 })
+        {
+            var asked = await Run(web);
+            Check.Equal(3, asked.Length, "慢了兩條，第三條下載完");
+            Check.True(From(asked[0]) == 0 && From(asked[1]) >= 100_000 && From(asked[2]) >= From(asked[1]) + 100_000, string.Join(' ', asked));
+        }
+        using (var web = new FakeReleases { Slow = 1, Pace = TimeSpan.FromMinutes(5) }) Check.Equal(2, (await Run(web)).Length, "完全沒動靜也換");
+        using (var web = new FakeReleases { Slow = 99, Setup = RandomNumberGenerator.GetBytes(600_000) }) Check.Equal(4, (await Run(web)).Length, "本來就慢：換三次就好好下載完");
+        using (var web = new FakeReleases { Slow = 1, Resumable = false, Setup = RandomNumberGenerator.GetBytes(250_000) }) Check.Equal(1, (await Run(web)).Length, "不能接續就不換");
     }
 
     [Test("更新：進了選角馬上停止下載，之後都不連網；打完自己接著下載")]
