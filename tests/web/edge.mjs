@@ -90,7 +90,17 @@ export async function open(path, ready, change = {}) {
   await until(`!!document.querySelector(${JSON.stringify(ready)})`, `${path} 的 ${ready}`)
 }
 export async function click(selector) {
-  const p = await js(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(selector)})].find(e => e.checkVisibility()); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`)
+  // 剛換好頁的那幾格，資料還在進來、位置還會動：連著三格都停在同一個地方才點，不然會點到旁邊
+  const p = await js(`(async () => {
+    for (let i = 0, still = 0, last = null; ; i++) {
+      const e = [...document.querySelectorAll(${JSON.stringify(selector)})].find(e => e.checkVisibility()); if (!e) return null
+      e.scrollIntoView({ block: 'center' })
+      const r = e.getBoundingClientRect(), now = { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+      still = last && Math.hypot(now.x - last.x, now.y - last.y) < 1 ? still + 1 : 0
+      if (still >= 2 || i > 30) return now
+      last = now
+      await new Promise(requestAnimationFrame)
+    } })()`)
   assert.ok(p, `畫面上沒有 ${selector}`)
   for (const type of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, ...p, button: 'left', clickCount: 1 })
 }
