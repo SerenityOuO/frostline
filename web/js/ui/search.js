@@ -16,7 +16,7 @@ const FEATURES = [
   ['自動轉換 ID', '/settings', '複製 剪貼簿 名稱', 'convertId'], ['名稱和 # 分成兩行', '/settings', '複製 換行', 'idTwoLines'],
   ['直播模式', '/settings', 'dc discord 720p 分享畫面', 'live'], ['直播帶哪些聲音', '/settings', 'dc discord 音效', 'sounds'],
   ['顏色', '/settings', '主題 深色 淺色', 'theme'], ['動畫', '/settings', '動態', 'motion'], ['開機自動啟動', '/settings', '開機時啟動', 'startWithWindows'],
-  ['遊戲時收起視窗', '/settings', '記憶體 省 主視窗 休息', 'sleepInGame'], ['看哪個版本的統計', '/settings', '版本', 'version'], ['看哪些分段的統計', '/settings', '高分段 全分段', 'bracket'], ['資料來源', '/settings', 'aramkit aramhex arammeta', 'sources'],
+  ['遊戲時收起視窗', '/settings', '記憶體 省 主視窗 休息', 'sleepInGame'], ['自動更新', '/settings', '新版 升級 下載', 'updates'], ['檢查更新', '/settings', '新版 版本 升級', 'version-now'], ['看哪個版本的統計', '/settings', '版本', 'version'], ['看哪些分段的統計', '/settings', '高分段 全分段', 'bracket'], ['資料來源', '/settings', 'aramkit aramhex arammeta', 'sources'],
 ]
 let index
 const norm = s => String(s ?? '').toLowerCase().replace(/[\s·．.:：'’\-]/g, '')

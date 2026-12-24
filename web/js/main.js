@@ -6,7 +6,10 @@ import { segmented } from './ui/controls.js'
 import { openSearch, bindSearch } from './ui/search.js'
 import { host, send, hear } from './core/host.js'
 import { closeTip, tooltip } from './ui/tooltip.js'
+import { arrive, updateMark } from './ui/update.js'
 import { big, day } from './core/format.js'
+
+arrive()   // 剛換成新版時，第一眼要接著換檔的畫面，不能等資料
 
 const page = name => () => import(`./pages/${name}.js`)
 route('/', { title: '總覽', nav: '/', parent: '/live' }, page('home'))
@@ -62,7 +65,7 @@ function chrome() {
   $('#titlebar').append(
     h('button', { class: 'brand small-only', type: 'button', 'aria-label': '霜線，回到對局', onClick: () => go('/live') }, '霜線'),
     h('button', { class: 'find', type: 'button', 'aria-label': '搜尋', onClick: () => openSearch() }, h('span', { class: 'small-only' }, '搜尋'), h('span', { class: 'wide-only' }, '搜尋英雄、海克斯、裝備或功能'), h('kbd', { class: 'wide-only' }, 'Ctrl K')),
-    h('span', { class: 'grow' }), meta, bracket,
+    h('span', { class: 'grow' }), meta, bracket, updateMark(),
     h('button', { class: 'tab small-only', type: 'button', title: '展開成大視窗查資料', onClick: resize(false) }, '資料'),
     h('button', { class: 'tab at-settings small-only', type: 'button', onClick: () => go('/settings') }, '設定'),
     h('button', { class: 'tab wide-only', type: 'button', title: '收成擺在旁邊的小視窗', onClick: resize(true) }, '小視窗'),

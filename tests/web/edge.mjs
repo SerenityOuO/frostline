@@ -29,7 +29,7 @@ const waiting = new Map()
 function fileOf(path) {
   if (path === '/api/live') return `ui/${view.live}.json`
   if (path === '/api/ak/data/versions.json') return 'aramkit/versions.json'
-  if (/^\/api\/(sources|about|avg\/.+|rating\/.+)$/.test(path)) return `ui/${path.slice(5).replaceAll('/', '_')}.json`
+  if (/^\/api\/(sources|about|update|avg\/.+|rating\/.+)$/.test(path)) return `ui/${path.slice(5).replaceAll('/', '_')}.json`
   const stats = path.match(/^\/api\/ak\/data\/[^/]+\/stats\/all\/(.+)$/), names = path.match(/^\/api\/ak\/.+\/resources\/(.+)$/)
   if (names) return `aramkit/res-${names[1]}`
   const name = stats?.[1].replace('/', '-')

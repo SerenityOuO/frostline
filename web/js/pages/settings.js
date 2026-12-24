@@ -6,6 +6,7 @@ import { segmented, section, toggle } from '../ui/controls.js'
 import { play } from '../core/motion.js'
 import { tooltip } from '../ui/tooltip.js'
 import { big, day } from '../core/format.js'
+import { updateRows } from '../ui/update.js'
 
 // 每一列只寫名稱，怎麼運作滑過名稱才出現。marks 是接在名稱後面的標籤
 const row = (name, why, control, key, ...marks) => {
@@ -67,7 +68,7 @@ export default async function settings() {
   const controls = {} // 設定名稱 → 畫面上的開關
   const flag = (key, name, why, ...marks) => row(name, why, controls[key] = toggle({ label: name, value: !!state[key], onChange: v => set({ [key]: v }) }), key, ...marks)
   const pick = (key, name, why, options) => row(name, why, controls[key] = segmented({ label: name, value: state[key] ?? options[0].value, options, onChange: v => set({ [key]: v }) }), key)
-  const stream = cast && broadcast(cast)
+  const stream = cast && broadcast(cast), updates = await updateRows(row)
   const el = h('div', { class: 'page settings' },
     h('h1', null, '設定'),
     section('game', '遊戲中', null,
@@ -96,6 +97,7 @@ export default async function settings() {
     section('app', '程式', null,
       flag('startWithWindows', '開機自動啟動', '會待在右下角，不會跳出視窗。'),
       flag('sleepInGame', '遊戲時收起視窗', '和遊戲在同一個螢幕才會收，打完自己回來。放在另一個螢幕的會留著。')),
+    updates && section('update', '更新', null, updates.rows),
     section('data', '資料', null,
       row('看哪個版本的統計', null, segmented({ label: '版本', value: state.info.version, options: state.versions.map((v, i) => ({ value: v.version, label: v.version })), onChange: v => set({ version: v === state.versions[0].version ? 'latest' : v }) }), 'version'),
       pick('bracket', '看哪些分段的統計', '高分段只有國服兩站分得出來。', [{ value: 'all', label: '全分段' }, { value: 'high', label: '高分段' }]),
@@ -116,7 +118,7 @@ export default async function settings() {
     play(at, [{ background: 'var(--raise)' }, { background: 'var(--raise)', offset: .6 }, { background: 'transparent' }], 1600)
   }
   const forget = onChange(patch => { for (const key in patch) controls[key]?.set(patch[key]) })
-  return { el, entered, dispose: () => { forget(); stream?.dispose() } }
+  return { el, entered, dispose: () => { forget(); stream?.dispose(); updates?.dispose() } }
 }
 // 清除不能復原：第一下只是改成確認，再按一次才真的清
 function wipe(button) {
