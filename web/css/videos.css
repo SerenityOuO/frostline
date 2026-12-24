@@ -45,18 +45,18 @@
 .clip-tick b { position: relative; font: 700 15px/1 var(--font-body); color: #10141A; scale: 0; transition: scale var(--d2) var(--ease); } .clip-tick[aria-checked="true"] b { scale: 1; } .clip-tick[aria-checked="true"]::before { inset: 4px; }
 
 /* 一場一排：左邊是那場的英雄，右邊是片段 */
-.game { display: grid; grid-template-columns: 148px minmax(0, 1fr); column-gap: var(--s4); align-items: start; } .game + .game { margin-top: 26px; }
-.game-name { display: grid; grid-template-columns: 52px minmax(0, 1fr); column-gap: 13px; align-items: center; }
-.game-name > :is(img, .faces) { grid-row: span 2; border-radius: 10px; } .game-name strong { align-self: end; font: 600 20px/1.25 var(--font-title); letter-spacing: .03em; } .game-name span.num { align-self: start; font-size: var(--t-m); color: var(--ink-3); }
-.game-name strong:first-child, .game-name strong:first-child + span { grid-column: 1 / -1; }   /* 不認得的英雄沒有頭像 */
+.clip-game { display: grid; grid-template-columns: 148px minmax(0, 1fr); column-gap: var(--s4); align-items: start; } .clip-game + .clip-game { margin-top: 26px; }
+.clip-game-name { display: grid; grid-template-columns: 52px minmax(0, 1fr); column-gap: 13px; align-items: center; }
+.clip-game-name > :is(img, .faces) { grid-row: span 2; border-radius: 10px; } .clip-game-name strong { align-self: end; font: 600 20px/1.25 var(--font-title); letter-spacing: .03em; } .clip-game-name span.num { align-self: start; font-size: var(--t-m); color: var(--ink-3); }
+.clip-game-name strong:first-child, .clip-game-name strong:first-child + span { grid-column: 1 / -1; }   /* 不認得的英雄沒有頭像 */
 .game-clips { container-type: inline-size; min-width: 0; } .videos .clip-text strong { display: none; }
-.faces { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; width: var(--size); height: var(--size); overflow: hidden; } .faces > * { width: 100%; height: auto; aspect-ratio: 1; border-radius: 0; background: var(--sink); } .game-name .faces img { grid-row: auto; border-radius: 0; }
+.faces { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; width: var(--size); height: var(--size); overflow: hidden; } .faces > * { width: 100%; height: auto; aspect-ratio: 1; border-radius: 0; background: var(--sink); } .clip-game-name .faces img { grid-row: auto; border-radius: 0; }
 /* 合輯的封面：每一段各切一條 */
 .clip-seams i { position: absolute; z-index: 1; left: calc(var(--x) * 100%); top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 16px 3px rgb(255 255 255 / .5); transition: opacity var(--d2); } .clip.live .clip-seams i { opacity: 0; }
 
 /* 勾起來之後從下面浮上來的一條 */
-.picked { position: sticky; bottom: var(--s5); z-index: 6; display: flex; align-items: center; gap: var(--s4); width: min(430px, 100%); margin: var(--s5) auto 0; padding: var(--s3) var(--s3) var(--s3) var(--s5); border-radius: 14px; background: var(--raise); box-shadow: var(--shadow); }
-.picked[hidden] { display: none; } .picked .btn { margin: 0; } .btn.quiet.drop { color: var(--loss); }
+.clip-picked { position: sticky; bottom: var(--s5); z-index: 6; display: flex; align-items: center; gap: var(--s4); width: min(430px, 100%); margin: var(--s5) auto 0; padding: var(--s3) var(--s3) var(--s3) var(--s5); border-radius: 14px; background: var(--raise); box-shadow: var(--shadow); }
+.clip-picked[hidden] { display: none; } .clip-picked .btn { margin: 0; } .btn.quiet.drop { color: var(--loss); }
 
 .no-clips { display: grid; justify-items: start; gap: var(--s4); padding-top: 14vh; } .no-clips p { font-size: var(--t-l); color: var(--ink-2); }
 
@@ -196,7 +196,7 @@
 
 @media (max-width: 899px) {
   .clips { --row: 2; }
-  .game { grid-template-columns: minmax(0, 1fr); row-gap: 12px; } .game-name { grid-template-columns: 34px auto 1fr; column-gap: 11px; } .game-name > :is(img, .faces) { grid-row: auto; width: 34px; height: 34px; border-radius: 8px; } .game-name strong, .game-name span.num { align-self: center; } .game-name strong:first-child, .game-name strong:first-child + span { grid-column: auto; }
+  .clip-game { grid-template-columns: minmax(0, 1fr); row-gap: 12px; } .clip-game-name { grid-template-columns: 34px auto 1fr; column-gap: 11px; } .clip-game-name > :is(img, .faces) { grid-row: auto; width: 34px; height: 34px; border-radius: 8px; } .clip-game-name strong, .clip-game-name span.num { align-self: center; } .clip-game-name strong:first-child, .clip-game-name strong:first-child + span { grid-column: auto; }
   .montage-cuts { gap: var(--s3); } .cut-tiles { overflow: auto hidden; scrollbar-width: none; padding: 4px; margin: -4px; } .cut { flex: none; width: 112px; height: 84px; }
   .film-head { grid-template-columns: 1fr auto; } .film-name { grid-row: 2; grid-column: 1 / -1; margin-top: var(--s2); }
   .screen { max-height: none; } .screen.tall { aspect-ratio: 9 / 13; }

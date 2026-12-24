@@ -22,7 +22,7 @@ async function enter(...picks) {
   view.give.clips ??= list(A, B, C, D); view.give.songs ??= SONGS
   await open('#/videos', '.clip', look)
   for (const c of picks) { await point(card(c)); await click(`${card(c)} .clip-tick`) }
-  await click('.picked .btn:last-child')
+  await click('.clip-picked .btn:last-child')
   await until(`document.querySelectorAll('.montage-film').length === ${picks.length} && document.querySelector('.montage-strip i')`, '接片的畫面')
   await watch()
 }
@@ -38,7 +38,7 @@ test('勾的順序就是接的順序，格子上寫著第幾個；只勾一支�
   reset(); view.give.clips = list(A, B, C, D); view.give.songs = SONGS
   await open('#/videos', '.clip')
   await point(card(B)); await click(`${card(B)} .clip-tick`)
-  assert.equal(await js(`document.querySelector('.picked .btn:last-child').checkVisibility()`), false, '一支沒有東西可以接')
+  assert.equal(await js(`document.querySelector('.clip-picked .btn:last-child').checkVisibility()`), false, '一支沒有東西可以接')
   await point(card(A)); await click(`${card(A)} .clip-tick`)
   await point(card(D)); await click(`${card(D)} .clip-tick`)
   assert.deepEqual(await js(`[...document.querySelectorAll('.clip.on')].map(e => e.dataset.id + e.querySelector('.clip-tick').textContent).sort()`), [`${A.id}2`, `${B.id}1`, `${D.id}3`].sort())
@@ -55,16 +55,16 @@ test('進去就照順序排好，預設淡化；返回時勾的還在，多勾�
   await pick(1, 3)
   await click('.back')
   await until(`location.hash === '#/videos' && document.querySelectorAll('.clip.on').length === 3`, '回到影片頁，勾的還在')
-  assert.equal(await js(`document.querySelector('.picked strong').textContent`), '已選 3 支')
+  assert.equal(await js(`document.querySelector('.clip-picked strong').textContent`), '已選 3 支')
   await point(card(D)); await click(`${card(D)} .clip-tick`)
-  await click('.picked .btn:last-child')
+  await click('.clip-picked .btn:last-child')
   await until(`document.querySelectorAll('.montage-film').length === 4`, '四段')
   assert.deepEqual(await js(JOINS), ['柔光', '柔光', '柔光'])
   await click('.back')
   await until(`document.querySelectorAll('.clip.on').length === 4`, '回到影片頁')
-  await click('.picked .btn')   // 取消，重新勾：從頭來過
+  await click('.clip-picked .btn')   // 取消，重新勾：從頭來過
   for (const c of [A, B]) { await point(card(c)); await click(`${card(c)} .clip-tick`) }
-  await click('.picked .btn:last-child')
+  await click('.clip-picked .btn:last-child')
   await until(`document.querySelectorAll('.montage-film').length === 2`, '兩段')
   assert.deepEqual(await js(JOINS), ['淡化'])
 })
@@ -251,7 +251,7 @@ test('選了歌按返回，再進來歌還在、從同一個地方開始；歌�
   const again = async () => {
     await click('.back')
     await until(`location.hash === '#/videos' && document.querySelectorAll('.clip.on').length === 2`, '回到影片頁')
-    await click('.picked .btn:last-child')
+    await click('.clip-picked .btn:last-child')
   }
   await again()
   await until(`${DECK} === 'montage-song' && document.querySelector('.montage-song > strong').textContent === '第一首'`, '歌還在')
@@ -358,10 +358,10 @@ test('匯出到一半去別頁，回來進度還在；別人的進度不會算�
 test('合輯：自己一排，四個頭像、封面切成幾條，點開照看', async () => {
   reset(); view.give.clips = list(ALBUM, A, B)
   await open('#/videos', '.clip')
-  assert.equal(await js(`document.querySelector('.game-name').textContent`), '合輯22:05')
-  assert.deepEqual(await js(`[document.querySelectorAll('.game .faces img').length, document.querySelectorAll('${card(ALBUM)} .clip-seams i').length, document.querySelectorAll('.clip-seams').length]`), [3, 2, 1])
+  assert.equal(await js(`document.querySelector('.clip-game-name').textContent`), '合輯22:05')
+  assert.deepEqual(await js(`[document.querySelectorAll('.clip-game .faces img').length, document.querySelectorAll('${card(ALBUM)} .clip-seams i').length, document.querySelectorAll('.clip-seams').length]`), [3, 2, 1])
   assert.ok(await js(`document.querySelector('${card(ALBUM)}').matches('.grand')`))
-  assert.deepEqual(await js(`[...document.querySelectorAll('.game-name')].slice(1).map(e => e.textContent)`), ['飛斯21:00', '雷茲20:00'], '寫的是那場幾點開始')
+  assert.deepEqual(await js(`[...document.querySelectorAll('.clip-game-name')].slice(1).map(e => e.textContent)`), ['飛斯21:00', '雷茲20:00'], '寫的是那場幾點開始')
 })
 
 test('有的只有橫式就不給切直式；挑的都不見了就叫他回去挑', async () => {

@@ -80,7 +80,7 @@ export default async function videos() {
     problem.textContent = data.problem ?? ''
     problem.hidden = !data.problem
     days.replaceChildren(...[...groups].map(([day, list]) => h('section', { class: 'day' }, keep(heads, day, () => h('h2', null, day)),
-      [...Map.groupBy(list, c => c.match || c.id)].map(([match, clips]) => h('div', { class: 'game' }, keep(names, match, () => title(clips[0])),
+      [...Map.groupBy(list, c => c.match || c.id)].map(([match, clips]) => h('div', { class: 'clip-game' }, keep(names, match, () => title(clips[0])),
         h('div', { class: 'game-clips' }, h('div', { class: 'clips' }, clips.sort(best).map(c => keep(cards, c.id + c.version, () => card(c))))))))))
     if (!data.clips.length) days.append(none())
     for (const id of picked) if (!data.clips.some(c => c.id === id)) picked.delete(id)
@@ -90,14 +90,14 @@ export default async function videos() {
   const best = (a, b) => b.streak - a.streak || a.at.localeCompare(b.at)
   const title = clip => {
     const [, hour, minute] = clip.match?.match(/_(\d\d)(\d\d)_/) ?? clip.at.match(/T(\d\d):(\d\d)/)
-    return h('header', { class: 'game-name' }, face(clip, data, 52), h('strong', null, data.hero(clip.champion)?.name ?? clip.name), h('span', { class: 'num' }, `${+hour}:${minute}`))
+    return h('header', { class: 'clip-game-name' }, face(clip, data, 52), h('strong', null, data.hero(clip.champion)?.name ?? clip.name), h('span', { class: 'num' }, `${+hour}:${minute}`))
   }
   const none = () => h('div', { class: 'no-clips' }, h('p', null, state.clips ? '打完一場，精彩的地方會自動剪好放在這裡。' : '打的時候在背景錄，打完自動把擊殺剪成一段一段。'),
     state.clips ? null : h('button', { class: 'btn', type: 'button', onClick: () => set({ clips: true }) }, '打開自動剪片'))
 
   // 換了清單：走的原地化掉，還在的從舊位置滑過去補上，剛剪好的由一條白線帶出來
   function settle(change) {
-    const was = new Map([...days.querySelectorAll('.clip, h2, .game-name')].map(x => [x, x.getBoundingClientRect()]))
+    const was = new Map([...days.querySelectorAll('.clip, h2, .clip-game-name')].map(x => [x, x.getBoundingClientRect()]))
     change()
     const seen = r => r.bottom > 0 && r.top < innerHeight
     if (!still()) {
@@ -111,7 +111,7 @@ export default async function videos() {
         melt.finished.then(done, done)
       }
     }
-    for (const x of days.querySelectorAll('.clip, h2, .game-name')) {
+    for (const x of days.querySelectorAll('.clip, h2, .clip-game-name')) {
       const a = was.get(x), b = x.getBoundingClientRect()
       if (!a) x.matches('.clip') ? reveal(x) : play(x, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], 420)
       else if (Math.abs(a.left - b.left) > .5 || Math.abs(a.top - b.top) > .5) play(x, [{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)` }, { transform: 'none' }], 620, 60)
@@ -131,10 +131,10 @@ export default async function videos() {
   // 第一次進來：看得到的一格一格亮起來，封面慢慢落定
   function arrive() {
     let turn = 0
-    for (const x of days.querySelectorAll('.game-name, .clip')) {
+    for (const x of days.querySelectorAll('.clip-game-name, .clip')) {
       const r = x.getBoundingClientRect()
       if (r.top > innerHeight || turn > 14) break
-      if (x.matches('.game-name')) { play(x, [{ opacity: 0, transform: 'translateX(-14px)' }, { opacity: 1, transform: 'none' }], 620, turn * 48); continue }
+      if (x.matches('.clip-game-name')) { play(x, [{ opacity: 0, transform: 'translateX(-14px)' }, { opacity: 1, transform: 'none' }], 620, turn * 48); continue }
       const late = turn++ * 48
       play(x, [{ opacity: 0, transform: 'translateY(26px)' }, { opacity: 1, transform: 'none' }], 720, late)
       play(x.querySelector('.clip-pic').firstChild, [{ transform: 'scale(1.18)' }, { transform: 'none' }], 1300, late)
@@ -152,7 +152,7 @@ export default async function videos() {
   let kept = again.length ? draft() : {}   // 回來多勾一支再過去，挑好的轉場和歌都還在
   const join = h('button', { class: 'btn', type: 'button', onClick: () => { const ids = [...picked]; save({ ...kept, clips: ids }); fly(ids.map(id => [id, picOf(id)])); go('/videos/mix') } }, '接成一支')
   let leaving = null
-  const bar = h('div', { class: 'picked', hidden: true }, count, h('span', { class: 'grow' }),
+  const bar = h('div', { class: 'clip-picked', hidden: true }, count, h('span', { class: 'grow' }),
     h('button', { class: 'btn quiet', type: 'button', onClick: clear }, '取消'), h('button', { class: 'btn quiet drop', type: 'button', onClick: () => drop([...picked]) }, '刪除'), join)
   function mark() {
     el.classList.toggle('choosing', picked.size > 0)
