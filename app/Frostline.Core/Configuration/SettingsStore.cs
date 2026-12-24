@@ -101,6 +101,7 @@ public sealed partial class SettingsStore : ISettingsStore
         "idleFill" => s with { IdleFill = Flag(value) ?? s.IdleFill },
         "startWithWindows" => s with { StartWithWindows = Flag(value) ?? s.StartWithWindows },
         "sleepInGame" => s with { SleepInGame = Flag(value) ?? s.SleepInGame },
+        "updates" => s with { Updates = OneOf(value, "auto", "ask", "off") ?? s.Updates },
         "convertId" => s with { ConvertId = Flag(value) ?? s.ConvertId },
         "idTwoLines" => s with { IdTwoLines = Flag(value) ?? s.IdTwoLines },
         "liveSounds" => s with { LiveSounds = Names(value) is { } names && !names.SequenceEqual(s.LiveSounds) ? names : s.LiveSounds },

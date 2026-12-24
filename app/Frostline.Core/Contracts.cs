@@ -26,6 +26,7 @@ public sealed record Settings
     public bool IdleFill { get; init; } = false;          // 閒時補資料：使用者決定，預設一定要關
     public bool StartWithWindows { get; init; } = false;
     public bool SleepInGame { get; init; } = true;
+    public string Updates { get; init; } = "auto";        // auto 自己換好 | ask 下載好再提醒 | off。使用者 2026-12-24 決定預設全自動、不用按
     public bool ConvertId { get; init; } = true;          // 複製到英雄聯盟的 ID 時自動轉換
     public bool IdTwoLines { get; init; } = true;         // 名稱和 # 分成兩行
     static readonly string[] DefaultSounds = ["chrome", "League of Legends"];
