@@ -1,0 +1,31 @@
+{
+ "tag_name": "v0.1.1",
+ "name": "霜線 0.1.1",
+ "draft": false,
+ "prerelease": false,
+ "published_at": "2026-12-24T05:04:34Z",
+ "body": "自動接受對戰改成一開始是關的。\n\n## 改了什麼\n\n- **自動接受對戰**：預設從「開」改成「關」，要用再到「設定」打開。打開以後，人不在電腦前也會按，進場沒人打會被當成掛機。\n- **從 0.1.0 更新的人**：會沿用你原本的設定，而 0.1.0 一開始是開的。不想用的話，請到「設定」自己關掉。\n\n其他功能和 0.1.0 一樣。\n\n## 下載哪一個？\n\n- **`Frostline-Setup.exe`**：按兩下就裝好並打開，選這個就對了\n- `Frostline-win-x64.zip`：免安裝版，整個解壓縮後按兩下 `Frostline.exe`\n\n都不用另外裝 .NET，也不用系統管理員權限。Windows 跳出藍色警告時，按「其他資訊」→「仍要執行」。\n\n已經裝過的話，先在螢幕右下角的霜線圖示按右鍵選「結束」，再裝一次就好，設定會留著。\n\n## 用之前請先看\n\n霜線不是 Riot 的產品，也沒有得到 Riot 核准，用了有帳號風險。細節在[風險清單](https://github.com/SerenityOuO/frostline/blob/main/docs/風險清單.md)。\n\n在 Windows 11 上測過，Windows 10 還沒有實際測過。\n",
+ "assets": [
+  {
+   "name": "Frostline-Setup.exe",
+   "size": 80760832,
+   "digest": "sha256:f973732d967f111f363c95bfd3af429cb2d448aae841550c7ac2e9a5f516d556",
+   "state": "uploaded",
+   "browser_download_url": "https://github.com/SerenityOuO/frostline/releases/download/v0.1.1/Frostline-Setup.exe"
+  },
+  {
+   "name": "Frostline-win-x64.zip",
+   "size": 80661507,
+   "digest": "sha256:0fc2fe80c641a12498b831e6fa06f023ccd24b68940ef81376a7a08b4d7d45f8",
+   "state": "uploaded",
+   "browser_download_url": "https://github.com/SerenityOuO/frostline/releases/download/v0.1.1/Frostline-win-x64.zip"
+  },
+  {
+   "name": "SHA256SUMS.txt",
+   "size": 174,
+   "digest": "sha256:e933b1ce3860536788f60eda5d2b15eb3072673135f1c199cbf76ef5bfbaa7d9",
+   "state": "uploaded",
+   "browser_download_url": "https://github.com/SerenityOuO/frostline/releases/download/v0.1.1/SHA256SUMS.txt"
+  }
+ ]
+}

@@ -1,6 +1,6 @@
 // 自己的小測試執行器：不用第三方套件。
 // 寫法：在任何類別放 public static void／Task 方法，加上 [Test("說明")]。
-// 執行：dotnet run --project app/Frostline.Tests [-- 關鍵字]
+// 執行：dotnet run --project app/Frostline.Tests [-- 關鍵字 [2/4]]。2/4 是分成四份只跑第二份，四份同時跑比較快
 using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -50,6 +50,7 @@ public static class TestRunner
         var tests = Assembly.GetExecutingAssembly().GetTypes()
             .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static).Select(m => (Type: t, Method: m, Test: m.GetCustomAttribute<TestAttribute>())))
             .Where(x => x.Test is not null && (filter is null || $"{x.Type.Name} {x.Test.Name}".Contains(filter, StringComparison.OrdinalIgnoreCase))).ToList();
+        if (args.ElementAtOrDefault(1)?.Split('/').Select(int.Parse).ToArray() is [var share, var shares]) tests = [.. tests.Where((_, i) => i % shares == share - 1)];
         int failed = 0, n = 0;
         foreach (var (type, method, test) in tests)
         {

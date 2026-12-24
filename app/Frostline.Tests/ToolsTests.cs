@@ -286,9 +286,9 @@ public static class ToolsTests
         }
         return string.Join("|", lines);
     }
-    static string Menu(Settings now, bool live, IReadOnlyList<SoundRow>? sounds)
+    static string Menu(Settings now, bool live, IReadOnlyList<SoundRow>? sounds, string? fresh = null)
     {
-        var menu = Tray.BuildMenu(now, live, sounds);
+        var menu = Tray.BuildMenu(now, live, sounds, fresh);
         try { return Read(menu); }
         finally { DestroyMenu(menu); }
     }
@@ -300,6 +300,7 @@ public static class ToolsTests
             Menu(new(), false, [new("a", 1, false, "甲 & 乙", true, true), new("b", 2, false, "丙", false, true), new("League of Legends", 0, false, "LOL 遊戲（未開啟）", true, false)]));
         Check.Equal("打開霜線|—|✓自動接受對戰|—|自動轉換 ID|名稱和 # 分成兩行|—|✓直播模式（DC 選 720P 也清楚）|×直播帶聲音：缺少虛擬音效裝置|—|✓開機自動啟動|—|結束",
             Menu(new() { AutoAccept = true, ConvertId = false, IdTwoLines = false, StartWithWindows = true }, true, null));
+        Check.True(Menu(new(), false, null, "0.2.0").StartsWith("打開霜線|更新到 0.2.0 並重開|—|"));
         Check.True(Menu(new(), false, [new("League of Legends", 0, false, "LOL 遊戲（未開啟）", false, false)]).Contains("▸[×（目前沒有開啟的視窗）|—|LOL 遊戲（未開啟）]"));
     }
 
