@@ -1,4 +1,5 @@
 // 接成一支：上面看成品，中間排順序和挑轉場，下面放歌。匯出之後就是影片頁裡的一支
+import { sideways } from '../ui/sideways.js'
 import { h } from '../core/dom.js'
 import { back, backLabel, go } from '../core/router.js'
 import { api } from '../core/data.js'
@@ -343,7 +344,9 @@ export default async function mix() {
   const tiles = CUTS.map(cut => h('button', { class: 'cut', type: 'button', role: 'radio', 'aria-checked': 'false', onClick: () => pick(cut.id) }, h('canvas', { width: 320, height: 180, 'aria-hidden': 'true' }), h('span', null, cut.name)))
   const every = toggle({ label: '每一段都用這個', value: true, onChange: on => { if (on && open >= 0) pick(cuts[open]) } })
   const all = h('label', { class: 'cut-all' }, '每一段都用', every)
-  panels.cuts.append(h('div', { class: 'cut-tiles', role: 'radiogroup', 'aria-label': '轉場' }, tiles), h('div', { class: 'cut-end' }, all, h('button', { class: 'textlink', type: 'button', onClick: () => choose(-1) }, '好了')))
+  const choices = h('div', { class: 'cut-tiles', role: 'radiogroup', 'aria-label': '轉場' }, tiles)
+  sideways(choices)
+  panels.cuts.append(choices, h('div', { class: 'cut-end' }, all, h('button', { class: 'textlink', type: 'button', onClick: () => choose(-1) }, '好了')))
   function picture(clip) {
     if (!pictures.has(clip)) { const p = new Image(); p.src = file(clip, 'poster'); pictures.set(clip, p.decode().then(() => p, () => h('canvas', { width: 320, height: 180 }))) }
     return pictures.get(clip)
@@ -394,6 +397,7 @@ export default async function mix() {
   panels.song.append(slider, title, h('div', { class: 'montage-acts' }, h('button', { class: 'textlink', type: 'button', onClick: () => show('songs') }, '換一首'), h('button', { class: 'textlink', type: 'button', onClick: () => use(null) }, '不要音樂')))
   const tile = (label, more, onClick, cls = '') => h('button', { class: `tune ${cls}`, type: 'button', onClick }, h('strong', null, label), more)
   const lengths = new Map(), near = new IntersectionObserver(all => { for (const { target, isIntersecting } of all) if (isIntersecting) { near.unobserve(target); target.measure() } }, { root: panels.songs, rootMargin: '0px 300px' })
+  const sides = sideways(panels.songs)
   function offer(added) {
     const online = tile('LoL 官方免費歌', icon.out(), () => { send('songsOnline'); online.classList.add('waiting') }, 'more')
     panels.songs.replaceChildren(tile('從電腦選', icon.plus(), () => send('song'), 'more'), online, ...songs.map(s => {
@@ -408,6 +412,7 @@ export default async function mix() {
       if (s.id === added) requestAnimationFrame(() => { one.scrollIntoView({ inline: 'nearest', block: 'nearest' }); play(one, [{ opacity: 0, scale: .8 }, { opacity: 1, scale: 1 }], 760, 0, SPRING) })
       return one
     }))
+    sides()
   }
   let peaks = null
   async function use(next, listen) {

@@ -1,7 +1,7 @@
 // 接成一支：勾的順序、預覽、挑轉場、配樂、匯出。影片和歌都是合成的，不是遊戲畫面，也不是任何人的歌
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { view, errors, js, until, open, click, press, wait, size, tell, sent, watch, point, spot, drag, squeezed, WIDTHS, calm } from './edge.mjs'
+import { view, errors, js, until, open, click, press, wait, size, tell, sent, watch, point, spot, drag, wheel, squeezed, WIDTHS, calm } from './edge.mjs'
 
 const clip = (id, champion, name, label, streak, hour, more) => ({ id, champion, name, label, streak, at: `2026-12-24T${hour}:05:00`, length: 12, star: false, kills: [{ at: 8, champion: 'Garen' }], match: `2026-12-24_${hour}00_${name}`, parts: [], wide: true, tall: true, version: 'a1', ...more })
 const A = clip('飛斯_四殺', 'Fizz', '飛斯', '四殺', 4, 21), B = clip('雷茲_三殺', 'Ryze', '雷茲', '三殺', 3, 20), C = clip('雷茲_雙殺', 'Ryze', '雷茲', '雙殺', 2, 20), D = clip('雷茲_單殺', 'Ryze', '雷茲', '單殺', 1, 20)
@@ -13,7 +13,7 @@ const ORDER = `[...document.querySelectorAll('.montage-film')].map(e => e.getAtt
 const JOINS = `[...document.querySelectorAll('.montage-join')].map(e => e.title)`
 const TIME = `document.querySelector('.film-time').textContent`
 // 下面那一排現在是哪一種。換的那一瞬間兩種都還看得到，等換完才算
-const DECK = `(all => all.length === 1 && all[0].className)([...document.querySelectorAll('.montage-deck > *')].filter(e => getComputedStyle(e).visibility === 'visible'))`
+const DECK = `(all => all.length === 1 && all[0].classList[0])([...document.querySelectorAll('.montage-deck > *')].filter(e => getComputedStyle(e).visibility === 'visible'))`
 const KEPT = `JSON.parse(sessionStorage.getItem('mix'))`
 const mids = async () => { const x = await js(`[...document.querySelectorAll('.montage-film')].map(e => { const r = e.getBoundingClientRect(); return [r.left, r.right, (r.top + r.bottom) / 2 + 8] })`); return x }
 let look = {}
@@ -212,6 +212,40 @@ test('拖著換順序、鍵盤換順序、拿掉一段；最後一段拿不掉',
   await js(`document.querySelector('.montage-film').focus()`); await press('Delete', 46)
   assert.deepEqual(await js(ORDER), ['飛斯四殺'], '至少留一段')
   assert.equal(await js(`document.querySelector('.film-acts .btn').disabled`), true, '只剩一段沒東西接')
+})
+
+test('歌很多的時候：滾輪和按住拖都能左右捲，拖完不會選到歌，還有歌的那一側淡出去', async () => {
+  reset(); view.give.songs = Array.from({ length: 20 }, (_, i) => ({ ...SONGS[i % 2], name: `第 ${i + 1} 首` }))
+  await enter(A, B)
+  const LEFT = `Math.round(document.querySelector('.montage-songs').scrollLeft)`, SIDES = `['more-left', 'more-right'].map(c => document.querySelector('.montage-songs').classList.contains(c))`, END = `(e => Math.round(e.scrollWidth - e.clientWidth))(document.querySelector('.montage-songs'))`
+  for (const width of [1240, 460]) {
+    await size(width)
+    await js(`document.querySelector('.montage-songs').scrollIntoView({ block: 'center' }); document.querySelector('.montage-songs').scrollLeft = 0`)
+    await until(`${SIDES}.join() === 'false,true'`, '一開始右邊還有')
+    assert.equal(await js(`document.querySelector('.montage-songs').clientHeight`), 84, '整格都看得到')
+    const middle = await spot('.montage-songs'), page = await js(`document.querySelector('#outlet').scrollTop`)
+    await wheel(middle, 200)
+    await until(`${LEFT} === 200`, '滾輪往下是往右')
+    await wheel(middle, 100); await wheel(middle, 100)
+    await until(`${LEFT} === 400`, '連續滾不會少算')
+    assert.deepEqual(await js(SIDES), [true, true])
+    assert.equal(await js(`document.querySelector('#outlet').scrollTop`), page, '整頁不跟著捲')
+    await drag(middle, { x: middle.x - 150, y: middle.y })
+    await until(`${LEFT} === 550`, '往左拖就往右走')
+    await drag({ x: middle.x - 100, y: middle.y }, { x: middle.x + 100, y: middle.y })
+    await until(`${LEFT} === 350`, '往右拖回來')
+    await wait(150)
+    assert.deepEqual(await js(`[${DECK}, !!document.querySelector('.tune.on'), !!document.querySelector('.montage-songs.held')]`), ['montage-songs', false, false], '拖不算選')
+    await wheel(middle, 1e5)
+    await until(`${LEFT} === ${END} && ${SIDES}.join() === 'true,false'`, '捲到最後一首')
+  }
+  await size(1240)
+  await click('.tune:last-child')
+  await until(`${DECK} === 'montage-song'`, '拖過之後還是點得到')
+  view.give.songs = SONGS
+  await enter(A, B)
+  assert.deepEqual(await js(SIDES), [false, false], '放得下就不淡')
+  reset()
 })
 
 test('配樂：選了就放、畫出波形；左右拖換一段；換一首、不要音樂', async () => {

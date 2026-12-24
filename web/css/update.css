@@ -1,6 +1,14 @@
 /* 霜線自己的更新：標題列的「更新」、卡片、換檔畫面、設定頁那兩列。都是同一條線 */
 .tab.fresh { display: flex; align-items: center; gap: 7px; color: var(--ink); } .tab.fresh[hidden] { display: none; }
 .tab.fresh i { width: 7px; height: 7px; border-radius: 50%; background: var(--gain); } .tab.fresh[data-state="failed"] i { background: var(--loss); }
+/* 有新版：淡淡一層底色，看得到但不搶。下載中時底色跟著進度往右走 */
+.tab.fresh:is([data-state="ready"], [data-state="downloading"]) { --tint: color-mix(in srgb, var(--gain) 22%, transparent); padding-inline: 12px; border-radius: 999px; font-weight: 500; font-variant-numeric: tabular-nums;
+  background: linear-gradient(var(--tint), var(--tint)) 0 / calc(var(--p, 1) * 100%) 100% no-repeat, color-mix(in srgb, var(--gain) 9%, transparent); transition: background-size var(--d3) var(--ease); }
+.tab.fresh[data-state="ready"]:hover { --tint: color-mix(in srgb, var(--gain) 36%, transparent); }
+.titlebar > :is(.brand, .find, .fresh) { flex: none; white-space: nowrap; }
+@media (min-width: 900px) and (max-width: 979px) { .titlebar:has(.fresh:not([hidden])) .find kbd { display: none; } }
+@media (max-width: 479px) { .titlebar:has(.fresh:not([hidden])) { gap: var(--s2); } .tab.fresh:is([data-state="ready"], [data-state="downloading"]) { padding-inline: 9px; } .tab.fresh:is([data-state="ready"], [data-state="downloading"]) i { display: none; } }
+.fresh-card .btn:disabled { opacity: .5; cursor: default; }
 .sweep { position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--gain)); transform-origin: 0 50%; pointer-events: none; }
 
 /* 版本線：豎的是現在的版本，點走到右端就是新版 */

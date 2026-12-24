@@ -28,9 +28,10 @@ const news = changes => h('ul', { class: 'news' }, changes.map(c => { const li =
 
 // ── 標題列 ──
 
-// 全自動時下載好了不用提，換好才說一聲「已更新」。選角和對局中都不提，打完再出現
-const WORDS = { ready: '更新', failed: '沒有更新成功', done: '已更新' }
-const worth = s => WORDS[s?.state] && !s.busy && !s.seen && !(s.state === 'ready' && state.updates !== 'ask') ? s.state : ''
+// 有新版就說，全自動也一樣：想現在換的人按了就換，不按也會自己換。選角和對局中都不提，打完再出現
+const WORDS = { downloading: '下載中', ready: '更新', failed: '沒有更新成功', done: '已更新' }
+const SHORT = { failed: '沒換成' }, narrow = matchMedia('(max-width: 479px)')   // 最窄的小視窗放不下整句
+const worth = s => WORDS[s?.state] && !s.busy && !s.seen && !(state.updates === 'off' && (s.state === 'ready' || s.state === 'downloading')) ? s.state : ''
 export function updateMark() {
   const word = h('span'), el = h('button', { class: 'tab fresh', type: 'button', hidden: true, onClick: () => open(el) }, h('i'), word)
   let shown = ''
@@ -41,13 +42,21 @@ export function updateMark() {
       shown = next
       el.hidden = !next
       if (!next) return
-      word.textContent = WORDS[next]
       el.dataset.state = next
       if (first) appear(el)
     }
+    if (next) {
+      const part = next === 'downloading' ? `${Math.floor(s.progress * 100)}%` : ''
+      const full = part ? `${WORDS[next]} ${part}` : WORDS[next]
+      word.textContent = narrow.matches ? part || SHORT[next] || full : full
+      el.setAttribute('aria-label', full)
+    }
+    el.style.setProperty('--p', next === 'downloading' ? s.progress : 1)
+    if (card?.matches(':popover-open')) card.follow(s)
     if (called && next) { called = false; if (!card?.matches(':popover-open')) open(el) }
   }
   listeners.add(draw)
+  narrow.addEventListener('change', () => draw(now))
   onChange(p => { if ('updates' in p) draw(now) })
   hear('update', async d => {
     if (d?.arrived) return settle()
@@ -74,10 +83,21 @@ function open(anchor) {
   closeTip()
   if (card?.matches(':popover-open')) return card.hidePopover()
   card?.remove()
-  const line = track(now.from, now.to).to(now.state === 'done' ? 1 : 0)
+  const line = track(now.from, now.to).to({ done: 1, downloading: now.progress }[now.state] ?? 0)
   line.classList.toggle('undone', now.state === 'failed')
   const act = now.state === 'done' ? null : h('button', { class: 'btn', type: 'button', onClick: () => turn(true, line) }, now.state === 'failed' ? '再試一次' : '更新並重開')
   card = h('div', { class: 'fresh-card', popover: 'auto', role: 'dialog', 'aria-label': `霜線 ${now.to}` }, line, now.state === 'failed' ? h('p', { class: 'why' }, now.problem) : news(now.changes ?? []), act)
+  let loading = now.state === 'downloading'
+  if (loading) { act.disabled = true; act.textContent = '下載中' }
+  // 開著的時候下載完了：線回到起點，按鈕變成可以按
+  card.follow = s => {
+    if (!loading) return
+    if (s.state === 'downloading') return void line.to(s.progress)
+    if (s.state !== 'ready') return card.hidePopover()
+    loading = act.disabled = false
+    act.textContent = '更新並重開'
+    line.to(0)
+  }
   document.body.append(card)
   card.showPopover()
   card.style.setProperty('--right', `${Math.round(innerWidth - anchor.getBoundingClientRect().right - 12)}px`)

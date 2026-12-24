@@ -19,12 +19,12 @@ async function visit(path, settings = {}) {
   await watch()
 }
 
-test('標題列：全自動時下載好也不提，換好才說；提醒我時下載好就說；選角和對局中都不提', async () => {
+test('標題列：有新版就說，全自動也一樣；關掉更新、選角和對局中都不提', async () => {
   for (const [updates, more, want] of [
-    ['auto', {}, null], ['ask', {}, '更新'], ['off', {}, null], ['ask', { busy: 'game' }, null], ['ask', { busy: 'live' }, null],
+    ['auto', {}, '更新'], ['ask', {}, '更新'], ['off', {}, null], ['auto', { busy: 'game' }, null], ['ask', { busy: 'game' }, null], ['ask', { busy: 'live' }, null],
     ['auto', { state: 'done' }, '已更新'], ['auto', { state: 'done', busy: 'game' }, null],
     ['auto', { state: 'failed', problem: '有檔案正被別的程式用著' }, '沒有更新成功'], ['auto', { state: 'failed', seen: true }, null],
-    ['ask', { state: 'downloading', progress: .4 }, null], ['ask', NONE, null], ['ask', { state: 'dev', ...NONE, state: 'dev' }, null],
+    ['ask', { state: 'downloading', progress: .4 }, '下載中 40%'], ['auto', { state: 'downloading', progress: .999 }, '下載中 99%'], ['off', { state: 'downloading', progress: .4 }, null], ['auto', { state: 'downloading', progress: .4, busy: 'game' }, null], ['ask', NONE, null], ['ask', { state: 'dev', ...NONE, state: 'dev' }, null],
   ]) {
     now(more)
     await visit('#/live', { updates })
@@ -35,8 +35,25 @@ test('標題列：全自動時下載好也不提，換好才說；提醒我時�
   now({})
   await tell('update', {})
   await until(`${MARK} === '更新'`, '打完就出現')
-  await tell('settings', { updates: 'auto' })
-  await until(`${MARK} === null`, '改成全自動就不提')
+  await tell('settings', { updates: 'off' })
+  await until(`${MARK} === null`, '關掉就不提')
+})
+
+test('下載中就能點開看改了什麼，進度會走；下載完按鈕變成可以按，不必關掉重開', async () => {
+  const BUTTON = `(() => { const b = document.querySelector('.fresh-card button'); return [b.textContent, b.disabled] })()`
+  now({ state: 'downloading', progress: .3 })
+  await visit('#/live', { updates: 'auto' })
+  await click('.fresh')
+  await until(CARD, '卡片打開')
+  assert.deepEqual(await js(BUTTON), ['下載中', true])
+  now({ state: 'downloading', progress: .8 })
+  await tell('update', {})
+  await until(`document.querySelector('.fresh-card .track').style.getPropertyValue('--v') === '0.8' && ${MARK} === '下載中 80%'`, '進度往前走')
+  now({})
+  await tell('update', {})
+  await until(`${MARK} === '更新'`, '下載完')
+  assert.deepEqual(await js(BUTTON), ['更新並重開', false])
+  assert.equal(await js(CARD), true, '卡片還開著')
 })
 
 test('卡片：看得到從哪一版到哪一版、改了什麼；看過「已更新」就收起來', async () => {
@@ -201,6 +218,17 @@ test('搜尋「自動更新」「檢查更新」：直接到那一列，返回�
     await js(`history.back()`)
     await until(`!!document.querySelector('.rt-row')`, '回到原本那一頁')
   }
+})
+
+test('標題列多了更新也不會擠：字不折行，關閉鈕都在畫面裡', async () => {
+  for (const more of [{}, { state: 'downloading', progress: .999 }, { state: 'done' }, { state: 'failed', problem: '新版打不開' }]) for (const width of [380, 400, 420, 460, 480, 899, 900, 1280]) {
+    now(more)
+    await size(width)
+    await visit('#/live')
+    const bad = await js(`[...document.querySelectorAll('#titlebar > *, #titlebar .win button')].filter(e => e.checkVisibility()).map(e => [e.className || e.ariaLabel, e.getBoundingClientRect(), [...e.childNodes].some(c => c.nodeType === 3 || c.matches?.('span')) && (() => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().height })()]).filter(([, r, tall]) => r.right > innerWidth + .5 || r.left < 0 || tall > 30).map(([n, r, tall]) => n + ' ' + Math.round(r.right) + ' ' + tall)`)
+    assert.deepEqual(bad, [], `${width} ${JSON.stringify(more)}`)
+  }
+  await size(1240)
 })
 
 test('字最長的時候，小視窗到大螢幕都不會擠破；卡片不會跑出畫面', async () => {

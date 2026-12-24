@@ -127,6 +127,8 @@ export async function click(selector) {
 }
 /** 某個東西裡面的一點（左上角是 0,0，右下角是 1,1） */
 export const spot = (selector, x = .5, y = .5) => js(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: r.x + r.width * ${x}, y: r.y + r.height * ${y} } })()`)
+/** 在那裡轉滾輪，正的是往下 */
+export const wheel = (at, deltaY) => cdp('Input.dispatchMouseEvent', { type: 'mouseWheel', ...at, deltaX: 0, deltaY })
 /** 按住、拖過去、放開 */
 export async function drag(from, to) {
   await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', ...from, button: 'left', buttons: 1, clickCount: 1 })

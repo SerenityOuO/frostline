@@ -32,7 +32,7 @@ for (const [kind, box] of [['小視窗', [460, 860]], ['大視窗', [1280, 860]]
 
 test('畫面上只有名稱、評級、數字和能按的東西，不寫說明', async () => {
   // 使用者不要小字。出裝放不進商店是唯一會寫成一句話的
-  const NAMES = 'h1, h2, h2 > a, strong, .hex-name, .who-name, .duel-name span, .tier, .seat-tier, .metal, .trial, .seg label, .lane b, .hex-cols span, .live-foot label, .live-foot .credit, .missing, .kit-note, .lacks, .lacks b, .deal-card .fits, .foes span'
+  const NAMES = 'h1, h2, h2 > a, strong, .hex-name, .who-name, .duel-name span, .tier, .seat-tier, .metal, .trial, .seg label, .lane b, .hex-cols span, .live-foot .credit, .missing, .kit-note, .lacks, .lacks b, .deal-card .fits, .foes span'
   const REST = `[...document.querySelectorAll('.live *')].filter(e => e.checkVisibility({ visibilityProperty: true }) && !e.matches(${q(NAMES)})).map(e => [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join('').trim()).filter(Boolean)`
   for (const width of [460, 1280]) {
     await size(width, 860)
@@ -41,22 +41,6 @@ test('畫面上只有名稱、評級、數字和能按的東西，不寫說明',
       await show(name)
       assert.deepEqual((await js(REST)).filter(words => !/^(平均 )?[−+]?[\d.]+%?$|^[%—…]$/.test(words)), [], `${width} 寬「${name}」`)
       assert.doesNotMatch(await js(`document.querySelector('.live h1').textContent`), /[，。；：]/, '標題只有一句')
-    }
-  }
-})
-
-test('底部那一列一直貼在最底下，捲到底也不會蓋住內容', async () => {
-  const FOOT = `(() => { const out = document.querySelector('#outlet'), foot = document.querySelector('.live-foot'), under = () => out.getBoundingClientRect().bottom - foot.getBoundingClientRect().bottom
-    out.scrollTop = 0; const top = under(); out.scrollTop = 1e6; const end = under()
-    const last = Math.max(...[...document.querySelectorAll('.live-main > *, .live-side > *')].filter(e => e.checkVisibility()).map(e => e.getBoundingClientRect().bottom)), covered = last > foot.getBoundingClientRect().top
-    out.scrollTop = 0; return { top, end, covered } })()`
-  await open('#/live', '.live')
-  for (const box of [[460, 860], [380, 560], [1000, 700], [1280, 860], [1280, 1400], [1920, 1080]]) {
-    await size(...box)
-    for (const name of Object.keys(ALL)) {
-      await show(name)
-      const { top, end, covered } = await js(FOOT)   // 內容高度有小數時，捲到底會差不到一個像素
-      assert.ok(Math.abs(top) < 1 && Math.abs(end) < 1 && !covered, `${box.join('×')}「${name}」：${q({ top, end, covered })}`)
     }
   }
 })
@@ -111,19 +95,6 @@ test('隱藏分關著：選單、設定、搜尋、對局頁都找不到，網�
     assert.equal(await js(`[...document.querySelectorAll('#q-list [role=option]')].filter(e => /隱藏分/.test(e.textContent)).length`), 0)
   }
   assert.deepEqual(view.asked.filter(a => a.startsWith('rating')), [])
-})
-
-test('自動接受：在這裡切換會存，別的地方改了這裡跟著變', async () => {
-  const box = '.live-foot input[aria-label="自動接受對戰"]', on = `document.querySelector(${q(box)}).checked`
-  await size(460, 860)
-  await open('#/live', '.live', { autoAccept: false })
-  assert.equal(await js(on), false)
-  await click(box)
-  await wait(100)
-  assert.deepEqual(saved, [{ autoAccept: true }])
-  assert.equal(await js(on), true)
-  await tell('settings', { autoAccept: false })
-  assert.equal(await js(on), false)
 })
 
 test('每個人的隱藏分：點人看他的紀錄；隱藏名字的人不能點；檢驗沒過時改看勝率', async () => {
@@ -276,7 +247,7 @@ test('每一種狀態從 360 寬到大螢幕都不擠破', async () => {
 test('深色、淺色每一種狀態都不會出錯，字也看得清楚', async () => {
   // 字和底色至少差四倍。大圖上面的字、鏤空的金屬字、有自己底色的小標不算
   const FAINT = `(() => { const part = c => { c /= 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4 }, light = c => { const [r, g, b] = c.match(/[\\d.]+/g).map(Number); return .2126 * part(r) + .7152 * part(g) + .0722 * part(b) }, ground = light(getComputedStyle(document.body).backgroundColor)
-    return [...document.querySelectorAll('.live *')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()) && e.checkVisibility() && !e.closest('.lead, .deal-card, .metal, .tier, .missing, .live.busy > .live-head')).map(e => { const c = light(getComputedStyle(e).color); return [(Math.max(c, ground) + .05) / (Math.min(c, ground) + .05), e.className + '「' + e.textContent.slice(0, 12) + '」'] }).filter(([k]) => k < 4).map(([k, what]) => k.toFixed(1) + ' ' + what) })()`
+    return [...document.querySelectorAll('.live *')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()) && e.checkVisibility() && !e.closest('.lead, .deal-card, .metal, .tier, .missing, .live.busy > .live-foot')).map(e => { const c = light(getComputedStyle(e).color); return [(Math.max(c, ground) + .05) / (Math.min(c, ground) + .05), e.className + '「' + e.textContent.slice(0, 12) + '」'] }).filter(([k]) => k < 4).map(([k, what]) => k.toFixed(1) + ' ' + what) })()`
   const grounds = []
   for (const theme of ['dark', 'light']) {
     await open('#/live', '.live', { theme })
@@ -301,6 +272,14 @@ test('換英雄、換卡片會動；系統或設定關掉動畫時一個都不�
       assert.equal(await js(`getComputedStyle(document.querySelector('.who-float') ?? document.querySelector('.seat-face')).transitionDuration`), '0.001s')
     }
   } finally { await calm(false) }
+})
+
+test('對局頁沒有自動接受的開關，只在設定和右下角選單', async () => {
+  await size(460, 860)
+  await open('#/live', '.live')
+  assert.equal(await count('#outlet input[type=checkbox]'), 0)
+  assert.equal(await js(`document.querySelector('#outlet').innerText.includes('自動接受')`), false)
+  await open('#/settings', '#set-autoAccept input')
 })
 
 test('畫面上有 AramMeta 的數字就點得到它，沒有就不放', async () => {

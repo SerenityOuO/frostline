@@ -5,7 +5,6 @@ import { api, avg, onChange, res, set, state } from '../core/data.js'
 import { hear } from '../core/host.js'
 import { link } from '../core/router.js'
 import { play } from '../core/motion.js'
-import { toggle } from '../ui/controls.js'
 import { has } from '../ui/sites.js'
 import { tooltip } from '../ui/tooltip.js'
 import { twCredit } from '../ui/things.js'
@@ -44,14 +43,13 @@ function hero(champions, ranks) {
 export default async function live() {
   let now = { phase: 'offline' }, result = null
   const [champions, augments, items, ranking] = await Promise.all([res('champions'), res('augments'), res('items'), avg('champions').catch(() => ({ champions: [] }))])
-  const title = h('h1'), auto = toggle({ label: '自動接受對戰', value: !!state.autoAccept, onChange: v => set({ autoAccept: v }) })
+  const title = h('h1')
   const me = hero(champions, new Map(ranking.champions.map(c => [c.id, c]))), cards = deal(champions), bench = lineup(champions), advice = plan({ items, augments })
   const team = RATINGS ? null : mates(champions), small = RATINGS && crowd(champions), table = RATINGS && duel(champions), mine = RATINGS && rest(champions, r => { result = r; head() }), strong = tops(champions, ranking.champions), lately = recent(champions, r => { if (!RATINGS) { result = r; head() } })
   const credit = twCredit(), ranked = has(ranking.champions, 'arammeta')   // AramMeta 的條款：用到它的數字就要標
   const el = h('div', { class: `page live${RATINGS ? '' : ' plain'}` },
     h('header', { class: 'live-head' }, title),
-    h('div', { class: 'live-main' }, me, cards, bench, team, RATINGS && advice.kit, mine, strong, lately), h('div', { class: 'live-side' }, !RATINGS && advice.kit, advice.hexes, small, table),
-    h('footer', { class: 'live-foot' }, tooltip(h('label', null, '自動接受', auto), () => h('p', null, '中風險：它會替你按客戶端的按鈕，人不在也會按。')), credit))
+    h('div', { class: 'live-main' }, me, cards, bench, team, RATINGS && advice.kit, mine, strong, lately), h('div', { class: 'live-side' }, !RATINGS && advice.kit, advice.hexes, small, table), h('footer', { class: 'live-foot' }, credit))
 
   function head() {
     title.textContent = now.supported === false ? '這場不是大混戰' : now.phase === 'ended' && result ? (result.win ? '贏了' : '輸了') : PHASE[now.phase] ?? PHASE.offline
@@ -78,7 +76,7 @@ export default async function live() {
     head()
   }
   draw(await api('live').catch(() => ({ phase: 'offline' })))
-  const again = () => draw(now), off = [hear('live', draw), onChange(p => { if ('autoAccept' in p) auto.set(p.autoAccept) }), mine && mine.dispose, lately.dispose].filter(Boolean)
+  const again = () => draw(now), off = [hear('live', draw), mine && mine.dispose, lately.dispose].filter(Boolean)
   wide.addEventListener('change', again)
   return { el, dispose: () => { off.forEach(f => f()); wide.removeEventListener('change', again) } }
 }

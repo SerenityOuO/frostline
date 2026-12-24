@@ -139,3 +139,7 @@ table.plain td { padding: var(--s2) var(--s4) var(--s2) 0; width: 30%; }
 .toggle i { position: absolute; inset: 0; border-radius: 11px; background: var(--hair); transition: background var(--d2); } .toggle i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--ink-3); transition: transform var(--d2) var(--ease), background var(--d2); }
 .toggle input:checked + i { background: var(--ink); } .toggle input:checked + i::after { transform: translateX(16px); background: var(--ground); } .toggle input:focus-visible + i { outline: 2px solid var(--focus); outline-offset: 2px; }
 .btn.danger { color: var(--loss); margin: 0; }
+
+/* 橫的一排放不下：還有東西的那一側淡出去，看得出可以拖或捲 */
+.sideways:is(.more-left, .more-right) { --l: 0px; --r: 0px; cursor: grab; mask: linear-gradient(90deg, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent); }
+.sideways.sideways.more-left { --l: 44px; } .sideways.sideways.more-right { --r: 44px; } .sideways.sideways.held, .sideways.held * { cursor: grabbing; }
