@@ -16,6 +16,10 @@
     <EmbeddedResource Include="frostline.ico" LogicalName="frostline.ico" />
     <Content Include="..\..\web\**\*" LinkBase="web" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- 只有 tools/package.ps1 打包給別人下載的才有，更新自己時看這個 -->
+  <ItemGroup Condition="'$(Channel)' != ''">
+    <AssemblyMetadata Include="Channel" Value="$(Channel)" />
+  </ItemGroup>
   <!-- WebView2 套件會連用不到的 WinForms 版一起帶進來 -->
   <Target Name="DropWinForms" BeforeTargets="ResolveAssemblyReferences">
     <ItemGroup>

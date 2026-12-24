@@ -1,6 +1,7 @@
 // 霜線的安裝檔：把包在自己裡面的 payload.zip 解開、建捷徑、打開霜線。
 // 用 Windows 內建的 .NET Framework 4 編譯與執行，所以別人不用先裝任何東西。語法只能用到 C# 5。
 //   Frostline-Setup.exe [/dir:資料夾] [/quiet] [/norun] [/noshortcut | /shortcuts:放捷徑的資料夾]
+// 霜線更新自己時用的是另一條路（/update），寫在 Update.cs。版本號由 tools/package.ps1 給。
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -15,7 +16,6 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("霜線 安裝程式")]
 [assembly: AssemblyProduct("霜線")]
-[assembly: AssemblyVersion("0.1.1.0")]
 
 static class Setup
 {
@@ -26,6 +26,7 @@ static class Setup
     [STAThread]
     static int Main(string[] args)
     {
+        if (Array.IndexOf(args, "/update") >= 0) return Update.Run(args);
         foreach (var a in args)
         {
             if (a.StartsWith("/dir:", StringComparison.OrdinalIgnoreCase)) target = Path.GetFullPath(a.Substring(5).Trim('"'));
@@ -46,22 +47,28 @@ static class Setup
 
     static string Exe { get { return Path.Combine(target, "Frostline.exe"); } }
 
-    static bool Running()
+    /// <summary>這個位置的霜線還有任何一個在跑，包括直播那種背景行程。</summary>
+    internal static bool Running(string exe)
     {
         foreach (var p in Process.GetProcessesByName("Frostline"))
-            using (p)
-                try { if (string.Equals(p.MainModule.FileName, Exe, StringComparison.OrdinalIgnoreCase)) return true; }
-                catch (Win32Exception) { }
-                catch (InvalidOperationException) { }
+            using (p) if (Is(p, exe)) return true;
+        return false;
+    }
+    internal static bool Is(Process p, string exe)
+    {
+        try { return string.Equals(p.MainModule.FileName, exe, StringComparison.OrdinalIgnoreCase); }
+        catch (Win32Exception) { }
+        catch (InvalidOperationException) { }
+        catch (NullReferenceException) { } // 正在打開或正在結束的那一瞬間，.NET 拿不到它的檔案，連 MainModule 裡面都是空的
         return false;
     }
 
     /// <summary>先整份解到旁邊，成功了才換上去；換到一半失敗就把舊的放回來。data（設定與紀錄）永遠不動。</summary>
     static void Install(Action<int> report)
     {
-        if (Running()) throw new InvalidOperationException("霜線正在執行。請在螢幕右下角的霜線圖示按右鍵，選「結束」，再裝一次。");
+        if (Running(Exe)) throw new InvalidOperationException("霜線正在執行。請在螢幕右下角的霜線圖示按右鍵，選「結束」，再裝一次。");
         // 資料夾裡已經有別的東西就不動，免得把別人的檔案換掉
-        if (Directory.Exists(target) && Directory.EnumerateFileSystemEntries(target).Any() && !File.Exists(Exe))
+        if (Directory.Exists(target) && Directory.EnumerateFileSystemEntries(target).Any() && !File.Exists(Exe) && !Directory.Exists(Path.Combine(target, Update.Folder))) // 更新到一半斷電時沒有 Frostline.exe，那是我們自己的
             throw new InvalidOperationException("這個資料夾裡已經有別的檔案，沒有安裝：\n" + target);
 
         string fresh = target + ".new", old = target + ".old";
@@ -106,7 +113,7 @@ static class Setup
         report(100);
     }
 
-    static void Unpack(string folder, Action<int> report)
+    internal static void Unpack(string folder, Action<int> report)
     {
         var root = Path.GetFullPath(folder) + Path.DirectorySeparatorChar;
         using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip"))
