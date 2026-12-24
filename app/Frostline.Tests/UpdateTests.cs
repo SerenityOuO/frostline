@@ -476,6 +476,8 @@ public static partial class UpdateTests
             AppHost.GoodMoment(phase, busy, visible, TimeSpan.FromSeconds(hidden), TimeSpan.FromSeconds(away), full, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5));
         Check.True(Good(hidden: 60) && Good(GamePhase.Idle, hidden: 60) && !Good(hidden: 59), "視窗收著");
         Check.True(Good(visible: true, away: 300) && !Good(visible: true, hidden: 999, away: 299), "視窗開著");
+        Check.True(AppHost.InSight(true, System.Windows.WindowState.Normal) && AppHost.InSight(true, System.Windows.WindowState.Maximized)
+            && !AppHost.InSight(true, System.Windows.WindowState.Minimized) && !AppHost.InSight(false, System.Windows.WindowState.Normal), "縮在工作列上和收起來一樣");
         foreach (var phase in Enum.GetValues<GamePhase>().Except([GamePhase.Offline, GamePhase.Idle])) Check.True(!Good(phase, hidden: 999, away: 999), $"{phase}");
         Check.True(!Good(hidden: 999, full: true), "別的程式佔滿螢幕");
         foreach (var busy in new[] { "live", "clips", "join" }) Check.True(!Good(busy: busy, hidden: 999) && !Good(GamePhase.Idle, busy, visible: true, away: 999), busy);

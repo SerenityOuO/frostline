@@ -81,9 +81,12 @@ sealed partial class AppHost
     internal static bool GoodMoment(GamePhase phase, string? busy, bool visible, TimeSpan hidden, TimeSpan away, bool full, TimeSpan hiddenFor, TimeSpan awayFor) =>
         busy is null && phase is GamePhase.Offline or GamePhase.Idle && !full && (visible ? away >= awayFor : hidden >= hiddenFor);
 
+    /// <summary>使用者看不看得到視窗。縮在工作列上也看不到，和收在右下角一樣。</summary>
+    internal static bool InSight(bool open, WindowState state) => open && state != WindowState.Minimized;
+
     void TakeChance()
     {
-        var visible = window is { IsVisible: true };
+        var visible = window is { } w && InSight(w.IsVisible, w.WindowState);
         if (visible) lastSeen = Environment.TickCount64;
         var full = GameWindow.Find() != 0 || !rehearsing && Native.FullScreen(); // 演練開在看不見的桌面上，那裡系統一律說忙碌
         if (quitting || leaving || !GoodMoment(live.Current.Phase, Busy, visible, TimeSpan.FromMilliseconds(Environment.TickCount64 - lastSeen), Native.Away(), full, hiddenFor, awayFor)) return;
