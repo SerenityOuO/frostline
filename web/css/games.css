@@ -1,0 +1,44 @@
+/* 自己的戰績：最近每一場都在同一條線上，贏在上、輸在下 */
+.trail { position: relative; display: flex; flex-direction: row-reverse; justify-content: flex-end; height: 108px; overflow: hidden; }
+.trail::before { content: ""; position: absolute; inset: calc(50% - .75px) 0 auto; height: 1.5px; background: var(--line); opacity: .8; }
+.trail.full { justify-content: flex-start; mask: linear-gradient(90deg, transparent, #000 96px); }
+.beat { --y: 0px; --c: var(--ink-3); position: relative; flex: 0 0 40px; height: 100%; }
+.beat[data-result="win"] { --y: -28px; --c: var(--gain); } .beat[data-result="loss"] { --y: 28px; --c: var(--loss); }
+.beat i { position: absolute; left: calc(50% - 1px); top: 50%; width: 2px; height: 11px; background: var(--c); } .beat[data-result="win"] i { top: calc(50% - 11px); } .beat[data-result=""] i { display: none; }
+.beat-face { position: absolute; left: 3px; top: calc(50% - 17px + var(--y)); width: 34px; height: 34px; border-radius: 50%; overflow: hidden; background: var(--sink); transition: transform var(--d2) var(--ease), opacity var(--d2); }
+.beat-face img { width: 100%; height: 100%; scale: 1.1; } .beat[data-result=""] .beat-face img { opacity: .45; }
+.beat:hover .beat-face { transform: scale(1.12); }
+
+/* 勝敗：中間同一條線，一格是一場 */
+.games .page-head { margin-bottom: var(--s5); } .games-total { font-size: var(--t-xl); line-height: 1; }
+.tallies { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--s7); margin-top: var(--s6); }
+.tally h2, .games-day { font-size: var(--t-m); margin-bottom: var(--s2); }
+.tally-row { display: grid; grid-template-columns: minmax(0, 132px) minmax(0, 1fr) auto; column-gap: var(--s4); align-items: center; width: calc(100% + 16px); height: 42px; margin: 0 -8px; padding: 0 8px; text-align: left; border-radius: var(--r); transition: background var(--d1), opacity var(--d2); }
+.tally-row:has(> .ico) { grid-template-columns: 30px minmax(0, 90px) minmax(0, 1fr) auto; column-gap: var(--s3); }
+.tally-row:hover { background: var(--raise); } .tally-row[aria-pressed="true"] { background: var(--sink); } .picked .tally-row:not([aria-pressed="true"], :hover) { opacity: .45; }
+.tally-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tally-cells { position: relative; height: 100%; container-type: inline-size; } .tally-cells::before { content: ""; position: absolute; inset: 0 auto 0 calc(50% - .75px); width: 1.5px; background: var(--line); opacity: .8; }
+.tally-cells i { --cell: min(14px, (50cqw - 4px) / var(--most)); --turn: 90deg; position: absolute; top: calc(50% - 7px); height: 14px; width: calc(var(--n) * var(--cell)); background: repeating-linear-gradient(var(--turn), var(--c) 0 calc(var(--cell) - 2px), transparent 0 var(--cell)); transition: width var(--d2) var(--ease); }
+.tally-cells .won { --c: var(--gain); left: calc(50% + 3px); } .tally-cells .lost { --c: var(--loss); --turn: -90deg; right: calc(50% + 3px); }
+.tally-say { min-width: 82px; text-align: right; color: var(--ink-2); } .tally-say b { margin-left: var(--s2); color: var(--ink); }
+
+/* 一場一列 */
+.games-list { margin-top: var(--s6); } .games-day { margin-top: var(--s5); }
+.game { position: relative; margin: 0 -8px; padding: 0 8px; display: grid; grid-template-columns: 34px 40px calc(50% - 312px) 158px 265px 1fr 48px; column-gap: var(--s4); align-items: center; height: 58px; border-radius: var(--r); transition: background var(--d1); } .game:hover { background: var(--raise); }
+.game-said { font: 600 18px/1 var(--font-title); text-align: center; white-space: nowrap; color: var(--ink-3); } .game[data-result="win"] .game-said { color: var(--gain); } .game[data-result="loss"] .game-said { color: var(--loss); }
+.game-name { display: grid; line-height: 1.35; } .game-name small:empty { display: none; }
+.game-augs, .game-items { display: flex; gap: 5px; } .game-items { padding-left: 48px; } .game > .num { text-align: right; color: var(--ink-2); font-size: var(--t-s); } .game > .game-time { color: var(--ink-3); }
+.game[data-result="remake"] > :not(.game-said, .game-time, .game-drop) { opacity: .45; } .game[data-result="remake"] .game-said { font: 400 var(--t-xs)/1 var(--font-body); }
+.game-drop { position: absolute; right: 8px; opacity: 0; } .game:is(:hover, :focus-within) .game-drop { opacity: 1; } .game:is(:hover, :focus-within) .game-time { visibility: hidden; }
+.game.dropped { display: flex; gap: var(--s4); color: var(--ink-3); font-size: var(--t-s); }
+.games-clear { margin-top: var(--s6); } .games-clear.danger { margin-left: calc(var(--s2) * -1); } .games-clear.danger:hover { color: var(--loss); }
+.games-none { margin-top: var(--s5); color: var(--ink-2); display: flex; gap: var(--s4); } .games-none:empty { display: none; } .bare :is(.tallies, .games-list) { display: none; }
+
+@media (max-width: 1159px) { .tallies { column-gap: var(--s6); } .tally-row:has(> .ico) { grid-template-columns: 30px minmax(0, 76px) minmax(0, 1fr) auto; } .tally-row:not(:has(> .ico)) { grid-template-columns: 48px minmax(0, 1fr) auto; } .game { grid-template-columns: 34px 40px minmax(0, 1fr) 158px 217px 44px; } .game-items { padding: 0; } .game-length { display: none; } }
+@media (max-width: 899px) {
+  .tallies { grid-template-columns: 1fr; row-gap: var(--s5); } .tally-row:not(:has(> .ico)) { grid-template-columns: 118px minmax(0, 1fr) auto; column-gap: var(--s3); }
+  /* 一場兩行：英雄和海克斯、裝備和時間 */
+  .game { grid-template: "said face name augs" 34px "said face items time" 28px / 26px 40px minmax(0, 1fr) auto; gap: 6px 10px; align-content: center; height: 88px; }
+  .game-said { grid-area: said; } .game > .ico { grid-area: face; } .game-name { grid-area: name; grid-auto-flow: column; justify-content: start; align-items: baseline; gap: var(--s2); } .game-augs { grid-area: augs; } .game-items { grid-area: items; } .game > .game-time { grid-area: time; }
+  .game-augs img, .game-items img { width: 26px; height: 26px; } .game-drop { bottom: 12px; }
+}

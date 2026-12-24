@@ -23,13 +23,14 @@ route('/odds', { title: '機率', nav: '/odds', parent: '/' }, page('odds'))
 route('/maps', { title: '地圖', nav: '/maps', parent: '/' }, page('maps'))
 route('/oddities', { title: '趣味', nav: '/oddities', parent: '/' }, page('oddities'))
 route('/live', { title: '對局', nav: '/live' }, page('live'))
+route('/games', { title: '戰績', nav: '/games', parent: '/live' }, page('games'))
 if (RATINGS) route('/rating', { title: '隱藏分', nav: '/rating', parent: '/live' }, page('rating'))
 if (RATINGS) route('/rating/:key', { title: '玩家', nav: '/rating', parent: '/rating' }, page('player'))
 route('/settings', { title: '設定', nav: '/settings', parent: '/live' }, page('settings'))
 
 // 對局是主畫面，資料站是第二層
 const NAV = [
-  [['/live', '對局'], ...(RATINGS ? [['/rating', '隱藏分']] : [])],
+  [['/live', '對局'], ['/games', '戰績'], ...(RATINGS ? [['/rating', '隱藏分']] : [])],
   [['/', '總覽'], ['/champions', '英雄'], ['/augments', '海克斯'], ['/items', '裝備'], ['/odds', '機率'], ['/maps', '地圖'], ['/oddities', '趣味']],
   [['/settings', '設定']],
 ]
@@ -88,7 +89,7 @@ function navigation() {
   hooks.onRoute = ({ route }) => {
     closeTip()
     document.body.dataset.page = route.meta.nav
-    if (!['/live', '/rating', '/settings'].includes(route.meta.nav)) studied = route.meta.nav
+    if (!['/live', '/games', '/rating', '/settings'].includes(route.meta.nav)) studied = route.meta.nav
     for (const [p, a] of links) p === route.meta.nav ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')
     const on = links.get(route.meta.nav)
     if (on) mark.style.transform = `translateY(${on.getBoundingClientRect().top - nav.getBoundingClientRect().top + on.offsetHeight / 2 - 9}px)`

@@ -20,6 +20,11 @@ export function append(el, kids) {
   return el
 }
 export const $ = (sel, root = document) => root.querySelector(sel)
+// 換成這幾個、照這個順序。沒變的不動：整批抽掉再放回去，捲到一半的頁面會跳回最上面，焦點也會不見
+export function arrange(el, nodes) {
+  nodes.forEach((node, i) => { if (el.children[i] !== node) el.insertBefore(node, el.children[i] ?? null) })
+  while (el.children.length > nodes.length) el.lastElementChild.remove()
+}
 
 // 資料網站的圖都走本機快取。對局中不連網，沒存過的會拿不到：換成透明的，留下外框和底色，不要露出破圖
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='

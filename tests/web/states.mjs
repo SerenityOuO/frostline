@@ -45,8 +45,8 @@ const against = (state, physical, swaps) => edit(state, s => {
 const fresh = { ...playing, phase: 'loading', suited: null, build: { ...game.build, bought: [], next: null }, ways: game.ways.map(w => ({ ...w, bought: [], next: null })) }
 const noScore = state => p => Object.assign(p, { rating: null, ratingState: p.hidden ? 'hidden' : state })
 
-const BLOCKS = { 標題: '.live-head', 英雄: '#lead', 卡片: '.deal', 候補席: '#bench', 出裝: '#kit', 海克斯: '#hexes', 隊友: '#mates', 兩隊: '#crowd, .duel-box', 我的分數: '#rest', 最強: '#tops' }
-const RESTING = ['標題', '我的分數', '最強'], DEALT = ['卡片', '兩隊'], PICKED = ['英雄', '候補席', '出裝', '海克斯', '兩隊'], PLAYING = ['英雄', '出裝', '海克斯', '兩隊']
+const BLOCKS = { 標題: '.live-head', 英雄: '#lead', 卡片: '.deal', 候補席: '#bench', 出裝: '#kit', 海克斯: '#hexes', 隊友: '#mates', 兩隊: '#crowd, .duel-box', 我的分數: '#rest', 最強: '#tops', 最近: '#recent' }
+const RESTING = ['標題', '我的分數', '最強', '最近'], DEALT = ['卡片', '兩隊'], PICKED = ['英雄', '候補席', '出裝', '海克斯', '兩隊'], PLAYING = ['英雄', '出裝', '海克斯', '兩隊']
 /** blocks 是這時候看得到的區塊，沒寫到的就不該出現 */
 export const STATES = {
   離線: { state: { ...quiet, phase: 'offline', gameVersion: null }, blocks: RESTING, title: '等你打開遊戲' },
@@ -58,7 +58,7 @@ export const STATES = {
   載入: { state: fresh, blocks: PLAYING, people: 10 },
   對局: { state: playing, blocks: PLAYING, people: 10 },
   選海克斯: { state: game, blocks: PLAYING, people: 10 },
-  結束: { state: { ...playing, phase: 'ended' }, blocks: ['標題', '兩隊', '我的分數'], title: '贏了', people: 10 },
+  結束: { state: { ...playing, phase: 'ended' }, blocks: ['標題', '兩隊', '我的分數', '最近'], title: '贏了', people: 10 },
 }
 /** 比較少見，但一樣不可以擠破 */
 export const RARE = {
@@ -95,7 +95,7 @@ export const seen = () => js(`Object.entries(${JSON.stringify(BLOCKS)}).filter((
 export function want(name) {
   const it = STATES[name] ?? RARE[name], { phase } = it.state
   if (view.ratings) return it
-  const blocks = phase === 'ended' ? ['標題', '最強'] : it.blocks.filter(b => b !== '我的分數').map(b => (b !== '兩隊' ? b : phase === 'select' ? '隊友' : null)).filter(Boolean)
+  const blocks = phase === 'ended' ? ['標題', '最強', '最近'] : it.blocks.filter(b => b !== '我的分數').map(b => (b !== '兩隊' ? b : phase === 'select' ? '隊友' : null)).filter(Boolean)
   return { ...it, blocks, people: phase === 'select' ? 4 : 0, title: phase === 'ended' ? '打完了' : it.title }
 }
 /** 換成某個狀態，等到該出現的都出現、不該出現的都收起來 */

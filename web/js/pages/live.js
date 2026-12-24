@@ -16,6 +16,7 @@ import { duel } from '../live/duel.js'
 import { rest } from '../live/rest.js'
 import { mates } from '../live/mates.js'
 import { RATINGS } from '../core/features.js'
+import { recent } from '../ui/games.js'
 
 const PHASE = { offline: '等你打開遊戲', idle: '等你開局', lobby: '在房間裡', queue: '配對中', ready: '找到對局了', select: '選角中', loading: '載入中', game: '對局進行中', ended: '打完了' }
 const RESTING = ['offline', 'idle', 'lobby', 'queue', 'ready', 'ended']
@@ -41,16 +42,16 @@ function hero(champions, ranks) {
 }
 
 export default async function live() {
+  let now = { phase: 'offline' }, result = null
   const [champions, augments, items, ranking] = await Promise.all([res('champions'), res('augments'), res('items'), avg('champions').catch(() => ({ champions: [] }))])
   const title = h('h1'), auto = toggle({ label: '自動接受對戰', value: !!state.autoAccept, onChange: v => set({ autoAccept: v }) })
   const me = hero(champions, new Map(ranking.champions.map(c => [c.id, c]))), cards = deal(champions), bench = lineup(champions), advice = plan({ items, augments })
-  const team = RATINGS ? null : mates(champions), small = RATINGS && crowd(champions), table = RATINGS && duel(champions), mine = RATINGS && rest(champions, r => { result = r; head() }), strong = tops(champions, ranking.champions)
+  const team = RATINGS ? null : mates(champions), small = RATINGS && crowd(champions), table = RATINGS && duel(champions), mine = RATINGS && rest(champions, r => { result = r; head() }), strong = tops(champions, ranking.champions), lately = recent(champions, r => { if (!RATINGS) { result = r; head() } })
   const credit = twCredit(), ranked = has(ranking.champions, 'arammeta')   // AramMeta 的條款：用到它的數字就要標
   const el = h('div', { class: `page live${RATINGS ? '' : ' plain'}` },
     h('header', { class: 'live-head' }, title),
-    h('div', { class: 'live-main' }, me, cards, bench, team, RATINGS && advice.kit, mine, strong), h('div', { class: 'live-side' }, !RATINGS && advice.kit, advice.hexes, small, table),
+    h('div', { class: 'live-main' }, me, cards, bench, team, RATINGS && advice.kit, mine, strong, lately), h('div', { class: 'live-side' }, !RATINGS && advice.kit, advice.hexes, small, table),
     h('footer', { class: 'live-foot' }, tooltip(h('label', null, '自動接受', auto), () => h('p', null, '中風險：它會替你按客戶端的按鈕，人不在也會按。')), credit))
-  let now = { phase: 'offline' }, result = null
 
   function head() {
     title.textContent = now.supported === false ? '這場不是大混戰' : now.phase === 'ended' && result ? (result.win ? '贏了' : '輸了') : PHASE[now.phase] ?? PHASE.offline
@@ -73,10 +74,11 @@ export default async function live() {
       mine.update(RESTING.includes(d.phase), held?.championId)
     } else team.update(d.phase === 'select' ? teams.find(t => t.mine)?.players : [])
     strong.hidden = !RESTING.includes(d.phase) || RATINGS && d.phase === 'ended' || !ranking.champions.length
+    lately.update(RESTING.includes(d.phase))
     head()
   }
   draw(await api('live').catch(() => ({ phase: 'offline' })))
-  const again = () => draw(now), off = [hear('live', draw), onChange(p => { if ('autoAccept' in p) auto.set(p.autoAccept) }), mine && mine.dispose].filter(Boolean)
+  const again = () => draw(now), off = [hear('live', draw), onChange(p => { if ('autoAccept' in p) auto.set(p.autoAccept) }), mine && mine.dispose, lately.dispose].filter(Boolean)
   wide.addEventListener('change', again)
   return { el, dispose: () => { off.forEach(f => f()); wide.removeEventListener('change', again) } }
 }
