@@ -28,6 +28,9 @@ public static class Script
         await Game(15, true, 900, "15 級陣亡：第 4 次選海克斯");
         await Game(16, false, 930, "復活");
         await Task.Delay(hold, ct);
+        say("主堡倒下，贏了");
+        mock.Result = "Win";
+        await Task.Delay(step, ct);
         await Phase("WaitingForStats", "對局結束，等統計");
         await Phase("PreEndOfGame", "結算前");
         await Phase("EndOfGame", "結算畫面");

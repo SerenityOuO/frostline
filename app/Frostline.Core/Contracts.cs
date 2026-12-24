@@ -141,6 +141,8 @@ public interface IStatsSource
     Task<IReadOnlyDictionary<int, ChampionDamage>> GetDamageAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyDictionary<int, ChampionDamage>>(new Dictionary<int, ChampionDamage>());
     /// <summary>五個人搭不搭的規則，選角時挑人用。來自台服，不分版本和分段；只讀存好的檔案，不連線。每次都是新的一份，沒有是 null。</summary>
     Task<Stats.Lineup?> GetLineupAsync(CancellationToken ct = default) => Task.FromResult<Stats.Lineup?>(null);
+    /// <summary>照買到的先後看自己走哪一派的方法；拿不到裝備資料是 null。</summary>
+    Task<Stats.StyleOf?> GetStyleOfAsync(CancellationToken ct = default) => Task.FromResult<Stats.StyleOf?>(null);
     /// <summary>每一站的版本、日期、場數，和這次有沒有參加平均。順序固定，一定有三筆。</summary>
     Task<IReadOnlyList<SourceInfo>> GetSourcesAsync(CancellationToken ct = default);
     /// <summary>沒有人開畫面也把總表更新好。每一站照自己的間隔問，時間還沒到就只讀存好的檔案，不連線。</summary>
@@ -193,8 +195,17 @@ public sealed record GameSnapshot
     /// <summary>身上的裝備，照編號排，連半成品也有；不含消耗品和飾品。只有對局中會讀。</summary>
     public IReadOnlyList<int> Worn { get; init; } = [];
     public int GameProcessId { get; init; }          // 局內介面開始回應後才有值
+    /// <summary>這一場什麼時候開打的（Unix 毫秒），從遊戲裡的時間推回去；還沒開打是 0。</summary>
+    public long StartedAt { get; init; }
+    /// <summary>這一場打完了。還沒打完、或打完時不在場（斷線沒回來、客戶端也關了）是 null。</summary>
+    public GameOver? Over { get; init; }
     public string? GameVersion { get; init; }        // 客戶端的版本前兩段，例如 16.24；還不知道是 null
 }
+
+/// <summary>一場打完的樣子。</summary>
+/// <param name="Won">局內介面說自己贏還是輸；沒聽到是 null，不要猜</param>
+/// <param name="Seconds">打了幾秒</param>
+public sealed record GameOver(bool? Won, int Seconds);
 
 /// <summary>局內：現在有沒有待選的海克斯、該不該開始看畫面。</summary>
 /// <param name="Stage">第幾次選，1～4</param>

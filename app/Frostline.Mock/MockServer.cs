@@ -70,6 +70,8 @@ public sealed class MockServer : IAsyncDisposable
     public (int Level, bool Dead, double Time)? Game { get; set; }
     /// <summary>局內：自己身上的裝備，照格子排；null 就照素材裡的。</summary>
     public IReadOnlyList<int>? Worn { get; set; }
+    /// <summary>局內：打完時事件裡寫的結果，例如 Win、Lose。null 是還沒打完。</summary>
+    public string? Result { get; set; }
 
     // ── 控制 ──
 
@@ -79,6 +81,7 @@ public sealed class MockServer : IAsyncDisposable
         if (raw == "ReadyCheck") ReadyResponse = "None";
         if (raw == "ChampSelect") _selectFile = "champ-select-session.pick.json";
         if (raw is not ("InProgress" or "Reconnect")) Game = null;
+        if (raw is "ChampSelect" or "GameStart") Result = null;
         if (AfterGame.Contains(raw) && _matches[0].Id != "TW2_9900000500") _matches = [Store(Read("sgp-game.TW2_9900000500.json")), .. _matches];
         await SendEventAsync(PhasePath, JsonSerializer.Serialize(raw));
         if (raw == "ChampSelect" && !MuteSelectEvents) await SendSelectAsync();
@@ -140,7 +143,7 @@ public sealed class MockServer : IAsyncDisposable
         lock (_faults) { fault = _faults.FirstOrDefault(f => f.Left > 0 && path.Contains(f.PathPart)); if (fault is not null) fault.Left--; }
         if (fault?.RetryAfter is { } seconds) response.Headers["Retry-After"] = seconds.ToString();
         var (status, json) = fault is not null ? (fault.Status, null)
-            : path.StartsWith("/liveclientdata/") ? InGame(path["/liveclientdata/".Length..])
+            : path.StartsWith("/liveclientdata/") ? InGame(path["/liveclientdata/".Length..], int.TryParse(request.QueryString["eventID"], out var from) ? from : 0)
             : path.StartsWith(Products) ? request.Headers["Authorization"] == "Bearer " + Token ? History(path[Products.Length..], request) : (401, null)
             : request.Headers["Authorization"] == BasicAuth ? ClientApi(request.HttpMethod, path, body.ToArray()) : (401, null);
 
@@ -244,11 +247,11 @@ public sealed class MockServer : IAsyncDisposable
 
     // ── 局內介面 ──
 
-    (int, byte[]?) InGame(string path)
+    (int, byte[]?) InGame(string path, int from)
     {
         if (Game is not { } game) return (404, null);
         var all = JsonNode.Parse(Bytes("liveclientdata.allgamedata.json"))!;
-        var node = path switch { "gamestats" => all["gameData"], "activeplayer" => all["activePlayer"], "playerlist" => all["allPlayers"], _ => null };
+        var node = path switch { "gamestats" => all["gameData"], "activeplayer" => all["activePlayer"], "playerlist" => all["allPlayers"], "eventdata" => all["events"], _ => null };
         if (path == "gamestats") node!["gameTime"] = game.Time;
         if (path == "activeplayer")
         {
@@ -258,6 +261,12 @@ public sealed class MockServer : IAsyncDisposable
         if (path == "playerlist" && Worn is { } worn)
             node!.AsArray().First(p => (string?)p!["riotId"] == (string?)all["activePlayer"]!["riotId"])!["items"] =
                 new JsonArray([.. worn.Select((id, slot) => new JsonObject { ["itemID"] = id, ["slot"] = slot, ["count"] = 1, ["consumable"] = id == 2003 /* 藥水 */ })]);
+        if (path == "eventdata")
+        {
+            var events = node!["Events"]!.AsArray();
+            if (Result is { } result) events.Add(new JsonObject { ["EventID"] = events.Count, ["EventName"] = "GameEnd", ["EventTime"] = game.Time, ["Result"] = result });
+            foreach (var old in events.Where(e => (int)e!["EventID"]! < from).ToList()) events.Remove(old);
+        }
         if (node is null) return (404, null);
         Tweak?.Invoke(path, node);
         return (200, JsonSerializer.SerializeToUtf8Bytes(node));

@@ -13,6 +13,9 @@ namespace Frostline.Client;
 public sealed class GameClient : IGameClient
 {
     const string PhasePath = "/lol-gameflow/v1/gameflow-phase", SelectPath = "/lol-champ-select/v1/session", SessionPath = "/lol-gameflow/v1/session";
+    static readonly TimeSpan LastWords = TimeSpan.FromMilliseconds(300);
+    /// <summary>打完時，局內介面多久以前還有回應才算一直看著；測試會改短。</summary>
+    internal TimeSpan JustNow { get; init; } = TimeSpan.FromSeconds(20);
     const string CardsPath = "/lol-lobby-team-builder/champ-select/v1/subset-champion-list";
     static readonly Uri RealInGame = new("https://127.0.0.1:2999");
 
@@ -48,6 +51,8 @@ public sealed class GameClient : IGameClient
     CancellationTokenSource? _playStop;
     bool _inPlay;           // 對局的工作還在跑。和 _said 一起在 _gate 裡改，誰最後離開就由誰收成離線
     volatile string? _said; // 客戶端最後說的階段；沒連上是 null
+    (double Time, long At) _clock; // 局內介面最後一次說的遊戲時間，和那是什麼時候
+    int _event;             // 局內的事件看到第幾件了
     AugmentTracker _augments = new();
     long _augmentsGame;
     AugmentMoment? _moment; // 上次通知的內容；不在局內時是 null
@@ -178,7 +183,7 @@ public sealed class GameClient : IGameClient
             await phaseWork;
             phaseStop?.Dispose();
             if (next != "ReadyCheck") EndAccept(next);
-            if (!IsPlaying(next)) await StopPlayAsync();
+            if (!IsPlaying(next)) { await StopPlayAsync(); await SeeOffAsync(ct); }
             if (previous == "ChampSelect") await socket.UnsubscribeAsync(SelectPath, ct);
             if (next == "ChampSelect") await socket.SubscribeAsync(SelectPath, ct);
             // 中途才啟動時，先確認是不是已經開打，免得在對局中送出戰績請求
@@ -422,7 +427,7 @@ public sealed class GameClient : IGameClient
     {
         lock (_gate) if (_inPlay) return;
         await StopPlayAsync();
-        _inPlay = true;
+        (_inPlay, _clock) = (true, default);
         _playStop = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
         _play = GuardAsync(PlayAsync(_playStop.Token));
     }
@@ -451,21 +456,23 @@ public sealed class GameClient : IGameClient
     }
 
     /// <summary>
-    /// 等局內介面開始回應，之後每 4 秒看一次自己的等級、血量和身上的裝備；有待選的海克斯時，等級與血量每秒看一次。
+    /// 等局內介面開始回應，之後每 4 秒看一次自己的等級、血量和身上的裝備；有待選的海克斯時，等級與血量每秒看一次。打完了沒，每 2 秒聽一次。
     /// 客戶端不在（或說沒在對局）而局內介面也沒回應，才算離開對局；載入中本來就還沒回應，多等一陣子。
     /// </summary>
     async Task FollowGameAsync(CancellationToken ct)
     {
         string? name = null; // 自己在局內的名字，同一場不會變
-        for (var (up, silent, rest) = (false, 0, 0); ;) // rest：再過幾毫秒才看裝備
+        for (var (up, silent, rest, hear) = (false, 0, 0, 0); ;) // rest：再過幾毫秒才看裝備；hear：再過幾毫秒才聽打完了沒
         {
             var wait = 2000;
             if (await GameTimeAsync(ct) is { } time)
             {
+                _clock = (time, Stopwatch.GetTimestamp());
                 if (!up) // 剛開打，或遊戲重開過
                 {
-                    var process = FindGameProcess();
-                    Update(s => s with { Phase = GamePhase.Game, GameProcessId = process });
+                    _event = 0;
+                    var (process, began) = (FindGameProcess(), DateTimeOffset.UtcNow.AddSeconds(-time).ToUnixTimeMilliseconds());
+                    Update(s => s with { Phase = GamePhase.Game, GameProcessId = process, StartedAt = s.StartedAt == 0 ? began : s.StartedAt });
                     var side = (await MeAsync()).Text("team") switch { "ORDER" => "blue", "CHAOS" => "red", _ => null };
                     if (side is not null) Update(s => s with { MySide = side });
                 }
@@ -485,8 +492,14 @@ public sealed class GameClient : IGameClient
                 if (silent >= (Current.Phase == GamePhase.Game ? 3 : 60))
                     lock (_gate) if (!IsPlaying(_said)) { _inPlay = false; return; }
             }
-            await Task.Delay(wait, ct);
             rest -= wait;
+            while (wait > 0) // 打完那一刻遊戲只會再開幾秒，不能等到 4 秒才聽
+            {
+                if (up && hear <= 0) { await ListenAsync(ct); hear = 2000; }
+                var nap = up ? Math.Min(wait, hear) : wait;
+                await Task.Delay(nap, ct);
+                (wait, hear) = (wait - nap, hear - nap);
+            }
         }
 
         // 局內名單裡的自己；讀不到是空的。這裡的兩份資料來自同一個介面，用名字對得起來
@@ -495,6 +508,32 @@ public sealed class GameClient : IGameClient
             if (string.IsNullOrEmpty(name)) name = (await InGameAsync("activeplayer", ct)).Text("riotId");
             return string.IsNullOrEmpty(name) ? default : (await InGameAsync("playerlist", ct)).Items().FirstOrDefault(p => p.Text("riotId") == name);
         }
+    }
+
+    /// <summary>
+    /// 聽打完了沒。主堡倒下時，局內介面的事件會多一件 GameEnd，寫著自己贏還是輸。
+    /// 官方的說明沒有列這一件，是公開的函式庫都這樣讀；沒聽到就是不知道，不要拿別的東西猜。
+    /// </summary>
+    async Task ListenAsync(CancellationToken ct)
+    {
+        if (Current is not { Supported: true } now || now.Over?.Won is not null) return;
+        // 從看過的最後一件開始要：不管對方算不算那一件，都不會漏掉下一件
+        foreach (var one in (await InGameAsync($"eventdata?eventID={_event}", ct)).List("Events"))
+        {
+            if (one.Text("EventName") != "GameEnd") { _event = Math.Max(_event, one.Int("EventID")); continue; }
+            bool? won = one.Text("Result") switch { "Win" => true, "Lose" => false, _ => null };
+            var seconds = one.Number("EventTime") is > 0 and var time ? time : _clock.Time;
+            Update(s => s.GameId == now.GameId ? s with { Over = new(won, (int)seconds) } : s);
+            return;
+        }
+    }
+
+    /// <summary>客戶端說打完了。還沒聽到結果的話，趁遊戲可能還沒關完再聽最後一次；真的沒有就只記最後看到打了多久。早就斷線的不記，沒看到後來怎麼了。</summary>
+    async Task SeeOffAsync(CancellationToken ct)
+    {
+        if (Current is not { Phase: GamePhase.Game, Supported: true, Over: null }) return;
+        await Task.WhenAny(GuardAsync(ListenAsync(ct)), Task.Delay(LastWords, ct));
+        if (_clock.At != 0 && Stopwatch.GetElapsedTime(_clock.At) < JustNow) Update(s => s.Over is null ? s with { Over = new(null, (int)_clock.Time) } : s);
     }
 
     /// <summary>記下身上的裝備。讀不到、找不到自己時維持上一次的。</summary>

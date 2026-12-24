@@ -585,6 +585,9 @@ public sealed partial class StatsSource : IStatsSource, IDisposable
     public Task<IReadOnlyDictionary<int, AugmentInfo>> GetAugmentsAsync(CancellationToken ct = default) =>
         Once<IReadOnlyDictionary<int, AugmentInfo>>("augments", async () => await QuietlyAsync("海克斯名稱", AugmentsAsync) ?? [], ct);
 
+    public Task<StyleOf?> GetStyleOfAsync(CancellationToken ct = default) =>
+        QuietlyAsync<StyleOf>("裝備", async release => await ItemsAsync(release) is { } shop ? bought => CoreStyle.Of(bought, shop) : null);
+
     public Task<IReadOnlyDictionary<int, (string Name, string IconPath)>> GetChampionNamesAsync(CancellationToken ct = default) =>
         Once<IReadOnlyDictionary<int, (string Name, string IconPath)>>("champions", async () => await QuietlyAsync("英雄名稱", ChampionsAsync) ?? [], ct);
 

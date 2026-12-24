@@ -34,21 +34,27 @@ public readonly record struct ItemInfo(string IconPath, bool Boots, bool Final, 
 
     /// <summary>說明裡物攻、魔攻、物防、魔防的小圖示。對局頁標對面的傷害、換上的裝備擋哪一種，都是拿它們來畫</summary>
     internal IReadOnlyList<string> Signs { get; init; } = [];
+    /// <summary>像哪幾派的裝備，認自己走哪一派用。</summary>
+    internal Lean Lean { get; init; }
 
     // 除了圖示，少一欄都不影響別的功能，所以不強求
     internal static ItemInfo Read(JsonElement row)
     {
         var stats = Stats(row);
-        int Much(string mark) => stats.FirstOrDefault(s => s.Icon.Contains(mark)).Value;
+        int Much(string mark) => int.TryParse(stats.FirstOrDefault(s => s.Icon.Contains(mark)).Text, out var value) ? value : 0;
         return new(row.GetProperty("icon").GetString()!,
             row.List("categories").Any(c => c.ValueEquals("Boots")), row.Flag("isFinal"), row.Int("transformFrom"), row.Text("acquisition") == "shop",
-            Much("/scalearmor-") - Much("/scalemr-")) { Signs = [.. stats.Select(s => s.Icon).Where(icon => Marks.Any(icon.Contains))] };
+            Much("/scalearmor-") - Much("/scalemr-"))
+        {
+            Signs = [.. stats.Select(s => s.Icon).Where(icon => Marks.Any(icon.Contains))],
+            Lean = CoreStyle.Of(stats, row.List("categories").Any(c => c.ValueEquals("OnHit"))),
+        };
     }
 
     /// <summary>說明裡列出來的數值，一行一個，前面是那種數值的圖示。</summary>
-    static List<(string Icon, int Value)> Stats(JsonElement row) => [.. row.At("tooltip").List("blocks").Select(b => b.List("spans").Take(2).ToList())
+    static List<(string Icon, string Text)> Stats(JsonElement row) => [.. row.At("tooltip").List("blocks").Select(b => b.List("spans").Take(2).ToList())
         .Where(s => s.Count == 2 && s[0].Text("asset") is not null && s[1].Text("semantic") == "stat")
-        .Select(s => (s[0].Text("asset")!, int.TryParse(s[1].Text("text"), out var value) ? value : 0))];
+        .Select(s => (s[0].Text("asset")!, s[1].Text("text") ?? ""))];
 }
 
 /// <summary>
