@@ -7,6 +7,7 @@ using Frostline.App.Stream;
 using Frostline.Client;
 using Frostline.Configuration;
 using Frostline.Live;
+using Frostline.Mine;
 using Frostline.Rating;
 using Frostline.Stats;
 using Frostline.Vision;
@@ -23,6 +24,7 @@ sealed partial class AppHost
     readonly GameClient client;
     readonly RatingService ratings;
     readonly LiveCoordinator live;
+    readonly MyGames games;
     readonly ApiBridge bridge;
     readonly Broadcast broadcast;
     readonly Updating updates;
@@ -45,10 +47,11 @@ sealed partial class AppHost
         client = new(settings, ClientOptions.FromArguments(args));
         ratings = new(Paths.RatingsFile, stats);
         live = new(settings, stats, client, client.History, ratings, new AugmentReader());
+        games = new(Path.Combine(Paths.Data, "my-games.json"), () => stats.GetStyleOfAsync());
         broadcast = new(settings);
         updates = Updating.Create(settings, args);
         bridge = new(Path.Combine(AppContext.BaseDirectory, "web"), settings, stats, ratings,
-            new(() => live.Current, () => live.Fill, () => client.Current.MyPuuid, () => ui.Invoke(() => MemoryBytes().Total), broadcast, updates));
+            new(() => live.Current, () => live.Fill, () => client.Current.MyPuuid, () => ui.Invoke(() => MemoryBytes().Total), broadcast, updates, games));
 
         tray = new(settings, broadcast);
         tray.Open += () => Reveal();
@@ -61,6 +64,9 @@ sealed partial class AppHost
         broadcast.Changed += () => ui.BeginInvoke(OnBroadcast);
         broadcast.Failed += why => ui.BeginInvoke(() => { if (!quitting) tray.Hint("直播模式已停止", why); });
         live.Changed += state => ui.BeginInvoke(() => OnLive(state));
+        client.Changed += games.Follow;
+        live.Changed += games.Follow;
+        games.Changed += () => ui.BeginInvoke(() => window?.Web?.Post("games", new { }));
         live.RatingsChanged += () => ui.BeginInvoke(() => window?.Web?.Post("rating", new { }));
         settings.Changed += (old, now) => { var fromPage = ApiBridge.FromPage; ui.BeginInvoke(() => OnSettings(old, now, fromPage)); };
         WireUpdates();
@@ -199,6 +205,7 @@ sealed partial class AppHost
         {
             await live.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(3));
             await client.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
+            await games.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
         }
         catch (Exception e) { Log.Warn($"結束時有工作沒有收完：{e.GetType().Name}"); }
         ratings.Dispose();

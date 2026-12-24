@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Frostline.Mine;
 
 namespace Frostline.App;
 
@@ -15,7 +16,7 @@ public sealed record ApiReply(int Status, string ContentType, byte[] Body, strin
 }
 
 /// <summary>主程式會變動、又不屬於任何服務的東西，由 AppHost 給。</summary>
-public sealed record ApiSources(Func<LiveState> Live, Func<(bool Running, int Today)> Fill, Func<string?> MyPuuid, Func<long> MemoryBytes, Broadcast? Broadcast = null, Updating? Updates = null);
+public sealed record ApiSources(Func<LiveState> Live, Func<(bool Running, int Today)> Fill, Func<string?> MyPuuid, Func<long> MemoryBytes, Broadcast? Broadcast = null, Updating? Updates = null, MyGames? Games = null);
 
 /// <summary>https://frostline.local/ 的內容：web/ 的檔案，加上 docs/架構.md 第 3 節的 /api。不碰 WebView2，方便測試。</summary>
 public sealed partial class ApiBridge(string webRoot, ISettingsStore settings, IStatsSource stats, IRatingService ratings, ApiSources sources)
@@ -54,7 +55,7 @@ public sealed partial class ApiBridge(string webRoot, ISettingsStore settings, I
 
     async Task<ApiReply> Api(string method, string path, Uri uri, byte[] body)
     {
-        var wanted = path switch { "settings" when method == "PUT" => "PUT", "rating/wipe" or "broadcast/live" or "broadcast/sound" or "update/check" or "update/apply" or "update/seen" => "POST", _ => "GET" };
+        var wanted = path switch { "settings" when method == "PUT" => "PUT", "rating/wipe" or "broadcast/live" or "broadcast/sound" or "update/check" or "update/apply" or "update/seen" or "games/remove" or "games/restore" => "POST", _ => "GET" };
         if (method != wanted) return Problem(405, "這個路徑不支援這種要求");
         var (area, rest) = path.IndexOf('/') is var cut and > 0 ? (path[..cut], path[(cut + 1)..]) : (path, "");
         switch (area)
@@ -81,6 +82,8 @@ public sealed partial class ApiBridge(string webRoot, ISettingsStore settings, I
                 return Live(broadcast, rest, body);
             case "update" when sources.Updates is { } updates:
                 return await Renew(updates, rest, body);
+            case "games" when sources.Games is { } games:
+                return Mine(games, rest, body);
             default:
                 return Problem(404, "沒有這個介面");
         }
@@ -115,6 +118,25 @@ public sealed partial class ApiBridge(string webRoot, ISettingsStore settings, I
             else return Problem(400, "要求的格式不正確");
         }
         return Ok(new { broadcast.Running, sounds = Broadcast.CanCarrySound ? broadcast.Sounds() : null });
+    }
+
+    sealed record Chosen(IReadOnlyList<long>? Ids);
+
+    /// <summary>自己的戰績。刪除、復原完一律回最新的整份。</summary>
+    static ApiReply Mine(MyGames games, string rest, byte[] body)
+    {
+        if (rest is not ("" or "remove" or "restore")) return Problem(404, "沒有這個介面");
+        if (rest == "") _ = games.FillStylesAsync();   // 補到了會再通知網頁來拿
+        else
+        {
+            Chosen? chosen;
+            try { chosen = JsonSerializer.Deserialize<Chosen>(body, Json.Options); }
+            catch (JsonException) { chosen = null; }
+            if (chosen?.Ids is not { } ids) return Problem(400, "要求的格式不正確");
+            if (rest == "remove") games.Remove(ids);
+            else games.Restore(ids);
+        }
+        return Ok(new { games = games.All.Select(g => new { g.Id, g.At, g.Length, g.Champion, g.Style, g.Augments, g.Items, g.Result }), games.Ended });
     }
 
     /// <summary>霜線自己的更新。一律回最新的狀況；下載在背景繼續，有變化會另外通知網頁。</summary>

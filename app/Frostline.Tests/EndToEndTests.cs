@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using Frostline.Client;
 using Frostline.Configuration;
 using Frostline.Live;
+using Frostline.Mine;
 using Frostline.Mock;
 using Frostline.Rating;
 using Frostline.Stats;
@@ -41,7 +42,7 @@ public static class EndToEndTests
     /// <summary>走完一場之後留下的所有東西。</summary>
     sealed record Round(List<LiveState> States, LiveState Final, string Opening, string Second, List<MockRequest> Requests,
         (int History, int Web) BeforeGame, (int History, int Web) AfterGame, bool RefusedInGame, bool OfflineInGame,
-        byte[] ItemSets, string Overview, string Player, string FoundHidden, object? HiddenPlayer, string Database, string LogText, string ReaderLife, int RatingsChanged, int Accepts, AdviceDetail Page, Fit Fit);
+        byte[] ItemSets, string Overview, string Player, string FoundHidden, object? HiddenPlayer, string Database, string LogText, string ReaderLife, int RatingsChanged, int Accepts, AdviceDetail Page, Fit Fit, MyGame Mine, string MineFile);
 
     static readonly Lazy<Task<Round>> OneRound = new(PlayAsync);
 
@@ -67,6 +68,9 @@ public static class EndToEndTests
             var ratings = new RatingService(Paths.RatingsFile, stats);
             var reader = new FakeReader();
             var live = new LiveCoordinator(settings, stats, client, client.History, ratings, reader, findWindow: _ => 1, inFront: _ => true, mouse: () => (reader.Down, 1000, 400));
+            var games = new MyGames(Path.Combine(Paths.Data, "my-games.json"), () => stats.GetStyleOfAsync());
+            client.Changed += games.Follow;
+            live.Changed += games.Follow;
             var states = new ConcurrentQueue<LiveState>();
             var ratingsChanged = 0;
             live.Changed += states.Enqueue;
@@ -123,7 +127,7 @@ public static class EndToEndTests
             var second = Dump(live.Current.Augments);
             await PickMiddleAsync();
             await Until(s => s.Augments is null, "第二次選完");
-            mock.Game = (8, false, 350);
+            (mock.Game, mock.Result) = ((8, false, 350), "Win");
             await Task.Delay(1500);
             var atEnd = Sent();
 
@@ -137,10 +141,12 @@ public static class EndToEndTests
             var (overview, player, found, hidden) = (Dump(ratings.GetOverview(Me)), Dump(ratings.GetPlayer(Me)), Dump(ratings.Find(HiddenName)), ratings.GetPlayer(HiddenId));
             await live.DisposeAsync();
             await client.DisposeAsync();
+            await games.DisposeAsync();
             ratings.Dispose(); // 關掉之後才讀得到寫完整的檔案
             return new([.. states], final, opening, second, [.. mock.Requests], atStart, atEnd, refused, offline, mock.ItemSets, overview, player, found, hidden,
                 Encoding.UTF8.GetString(File.ReadAllBytes(Paths.RatingsFile)), string.Join('\n', log) + File.ReadAllText(Path.Combine(Paths.Logs, "frostline.log")),
-                string.Join(' ', reader.Life), ratingsChanged, button.Presses, page, fit);
+                string.Join(' ', reader.Life), ratingsChanged, button.Presses, page, fit,
+                games.All.Single(), File.ReadAllText(Path.Combine(Paths.Data, "my-games.json")));
         }
         finally { (Paths.Data, Log.Echo) = (before, echo); }
     }
@@ -265,6 +271,19 @@ public static class EndToEndTests
         Check.Equal("few", overview.GetProperty("check").GetProperty("status").GetString(), "場次還少，檢驗還不能下結論");
         Check.True(overview.GetProperty("recent").EnumerateArray().Any(p => p.GetProperty("name").GetString() == "剛裝好遊戲"), "第一次遇到的人也列得出來");
         Check.True(round.RatingsChanged > 2, "資料有更新要通知");
+    }
+
+    [Test("整場：自己的小本子記到兩次海克斯、裝備和輸贏，檔案裡只有自己這一場的數字")]
+    public static async Task Notebook()
+    {
+        var round = await OneRound.Value;
+        var mine = round.Mine;
+        Check.Equal((GameId, 157, 350, Outcome.Win), (mine.Id, mine.Champion, mine.Length!.Value, mine.Result!.Value), "這一場");
+        Check.Equal("3078,1323 3006,3031", $"{string.Join(',', mine.Augments)} {string.Join(',', mine.Items)}", "選了什麼、買了什麼");
+        var file = JsonDocument.Parse(round.MineFile).RootElement;
+        Check.Equal("games", string.Join(',', file.EnumerateObject().Select(p => p.Name)), "檔案");
+        Check.Equal("id,at,champion,length,result,style,augments,items,bought", string.Join(',', file.GetProperty("games")[0].EnumerateObject().Select(p => p.Name)), "只有這些欄位");
+        Check.True(round.MineFile.All(char.IsAscii), "沒有任何人的名字");
     }
 
     [Test("整場：紀錄檔沒有權杖、密碼、玩家編號與任何人的名字")]

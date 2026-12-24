@@ -15,7 +15,7 @@ static class Swap
 
     public static void Remove(string folder) => Patiently(() => { if (Directory.Exists(folder)) Directory.Delete(folder, true); });
 
-    static void Patiently(Action work)
+    public static void Patiently(Action work)
     {
         for (var attempt = 1; ; attempt++)
         {

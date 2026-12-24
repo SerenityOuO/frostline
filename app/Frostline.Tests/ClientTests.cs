@@ -24,7 +24,7 @@ public static class ClientTests
 
     // ───────────── 測試用的零件 ─────────────
 
-    sealed class FakeSettings(Settings start) : ISettingsStore
+    internal sealed class FakeSettings(Settings start) : ISettingsStore
     {
         public Settings Current { get; private set; } = start;
         public event Action<Settings, Settings>? Changed;
@@ -59,7 +59,7 @@ public static class ClientTests
     }
 
     /// <summary>一台模擬伺服器加一個連著它的 GameClient，並記下所有通知。</summary>
-    sealed class Rig : IAsyncDisposable
+    internal sealed class Rig : IAsyncDisposable
     {
         public readonly MockServer Mock;
         public readonly FakeSettings Store;
