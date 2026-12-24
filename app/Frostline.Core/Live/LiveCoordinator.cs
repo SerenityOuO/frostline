@@ -18,6 +18,7 @@ public sealed class LiveCoordinator : IAsyncDisposable
     static readonly TimeSpan SwapFor = TimeSpan.FromMilliseconds(300);        // 面板不見這麼久又出現全新的牌，才是下一次
     static readonly TimeSpan MouseEvery = TimeSpan.FromMilliseconds(50), ClickSettles = TimeSpan.FromSeconds(1.5);   // 點了卡片到面板不見，最多這麼久
     static readonly TimeSpan ClickLag = TimeSpan.FromMilliseconds(250);       // 選的那一下可能和卡片消失同時發生，晚這麼久讀到的還算
+    const int ManyFolds = 8;                                                  // 收這麼多次就記一行
     static readonly TimeSpan FoldsIn = TimeSpan.FromSeconds(1.2);             // 按了收起，這麼久卡片還好好的就是沒按成
     static readonly TimeSpan PrepareEvery = TimeSpan.FromHours(6), PrepareAgain = TimeSpan.FromMinutes(10), RenewEvery = TimeSpan.FromHours(1);
     static readonly TimeSpan FillEvery = TimeSpan.FromSeconds(5);
@@ -554,12 +555,14 @@ public sealed class LiveCoordinator : IAsyncDisposable
         long whole = 0, open = 0;   // 最後一次每張卡都看得到、最後一次確定面板還沒關掉的時間
         long? back = null;          // 面板不見之後，第一張新牌出現的時間
         var closely = false;
+        var (shining, folds, losses) = (false, 0, 0);   // 標籤收了幾次、其中幾次是遊戲不在最前面。反覆收放看起來就是在閃，留一行紀錄才查得到
         while (true)
         {
             var window = now.GameProcessId == 0 ? 0 : findWindow(now.GameProcessId);
             if (window != 0 && !inFront(window))
             {
                 // 切去別的視窗時看不到牌，不代表選完了：不看、不算，回來再繼續
+                if (shining) (shining, losses) = (false, losses + 1);
                 (before, back) = ([], null);
                 open = round.SeenAt = time.GetTimestamp();
                 await Task.Delay(AwayEvery, time, ct);
@@ -601,7 +604,12 @@ public sealed class LiveCoordinator : IAsyncDisposable
             else if (Moved(seen, round.Seen)) round.Seen = seen;
 
             round.Seen = Visible(round.Seen, seen);
-            if (round.Seen.Any(s => s.Here)) round.SeenAt = open = at;
+            if (round.Seen.Any(s => s.Here)) (round.SeenAt, open, shining) = (at, at, true);
+            else if (shining)
+            {
+                shining = false;
+                if (++folds + losses == ManyFolds) Log.Info($"標籤反覆收放：卡片看不到 {folds} 次、遊戲不在最前面 {losses} 次");
+            }
             if (round.Folding is { } pressed && (round.SeenAt != at || time.GetElapsedTime(pressed, at) >= FoldsIn)) round.Folding = null;
             if (round.Seen.Count > 0 && round.Seen.All(s => s.Here)) whole = at;
             else if (round.Seen.Count > 0 && open != at && !seen.Any(s => s.Here))

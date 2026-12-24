@@ -36,6 +36,52 @@ public static partial class VisionTests
         }
     }
 
+    [Test("開著的時候整個畫面忽明忽暗：標籤最多跟著收一次，之後不會一直閃；真的收起來還是照樣收")]
+    public static async Task BrightnessPulses()
+    {
+        foreach (var deep in new[] { .04, .1, .2 })
+        {
+            var desk = new Desk(3840, 2160);
+            desk.Screen.AddButton(FakeScreen.Blues[0]);
+            desk.Screen.Show(Three);
+            await desk.ExpectAsync("剛開", Three);
+            int hidden = 0, blinks = 0;
+            var here = true;
+            for (var i = 1; i <= 200; i++)   // 12 秒，每 1.2 秒暗一次
+            {
+                desk.Screen.Fade(1 - deep * (1 - Math.Cos(i * Math.PI / 10)) / 2);
+                var now = Here(await desk.LookAsync(.06)) != "";
+                if (!now) hidden++;
+                if (now != here) blinks++;
+                here = now;
+            }
+            Check.True(blinks <= 2 && hidden <= 20, $"暗 {deep:P0}：收放 {blinks} 次、{hidden} 次看不到");
+            desk.Screen.Fade(1);
+            for (var i = 0; i < 5; i++) await desk.LookAsync(.06);
+            foreach (var fade in new[] { .8, .55, .3 }) { desk.Screen.Fade(fade); await desk.LookAsync(.06); }
+            Check.Equal("", Here(await desk.LookAsync(.06)), "真的收起來");
+        }
+    }
+
+    [Test("開著的時候畫面整個變暗就停在那裡：半秒左右標籤就回來，不必把面板收起來再打開")]
+    public static async Task BrightnessSettles()
+    {
+        foreach (var level in new[] { .95, .85, .75 })
+        {
+            var desk = new Desk(3840, 2160);
+            desk.Screen.Show(Three);
+            await desk.ExpectAsync("剛開", Three);
+            var calls = desk.Ocr.Calls;
+            desk.Screen.Fade(level);
+            for (var i = 0; i < 12; i++) await desk.LookAsync(.06);
+            Check.Equal(string.Join("、", Three), Here(await desk.LookAsync(.06)), $"剩 {level:P0}");
+            Check.Equal(calls, desk.Ocr.Calls, "還是同一組，不必重讀");
+            desk.Screen.Fade(1);
+            for (var i = 0; i < 12; i++) await desk.LookAsync(.06);
+            Check.Equal(string.Join("、", Three), Here(await desk.LookAsync(.06)), "亮回來");
+        }
+    }
+
     [Test("卡片真的換了位置，一秒後就跟過去")]
     public static async Task MovesAlong()
     {

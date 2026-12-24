@@ -15,6 +15,12 @@ internal sealed class AugmentPanel(double[] centers, TimeProvider time)
     const double Still = 0.005;
     /// <summary>收起來之後，差縮回 Near 以內、比最遠的時候近了 Return，才算又打開了。淡出途中才不會誤判。</summary>
     const double Near = 0.3, Return = 0.05;
+    /// <summary>
+    /// 三張一起變暗，也可能只是畫面的亮度在變（HDR、特效），不是在收。暗了又自己亮回來，就把 Same 放寬到比那次再多 Room，之後同樣的起伏不再跟著閃；
+    /// 停在比較暗的樣子不動這麼久，就當作它現在就長這樣。真的收起來會一路淡過 Shallow，也不會停在半路。
+    /// </summary>
+    const double Room = 0.05, Shallow = 0.5;
+    static readonly TimeSpan Settled = TimeSpan.FromSeconds(0.4);
     /// <summary>外框剩這麼多以下是被蓋住了；打開時每一張都到 Opened 才算，標籤才會一起出現、不會浮在空的地方。</summary>
     const double Covered = 0.5, Opened = 0.65;
     /// <summary>外框旁邊的卡片內側有多暗。實錄最多 22，別的視窗從 43 起。</summary>
@@ -49,6 +55,8 @@ internal sealed class AugmentPanel(double[] centers, TimeProvider time)
     bool away = true;               // 整個面板都淡掉了，或正在淡掉
     bool open;                      // 探測線這一次認得出面板
     double least, most = 1;         // 看得到時最像的一次、看不到時最不像的一次
+    double slack = Same;            // 比最像的時候差多少才算在收
+    long? steady;                   // 從什麼時候開始，變暗了但一直停著不動
     double shift;                   // 標題比預期的位置低多少（單位 H），那條線要跟著挪
     long? lookedAt;
 
@@ -64,6 +72,8 @@ internal sealed class AugmentPanel(double[] centers, TimeProvider time)
     public bool Waiting => cards.Any(c => Rimmed(c) && !c.Kept && !c.Refused);
     /// <summary>認得任何一張。</summary>
     public bool Known => cards.Any(c => c.Mark is not null);
+    /// <summary>發現亮度自己在起伏，放寬了幾次。</summary>
+    public int Eased { get; private set; }
     /// <summary>上一次報出去的時候，有卡片看得到。</summary>
     public bool Told { get; set; }
 
@@ -161,8 +171,15 @@ internal sealed class AugmentPanel(double[] centers, TimeProvider time)
         // 外框亮得比標題慢，要等它；被別的視窗蓋住外框的那幾張不等
         var lit = cards.Any(c => c.Lit >= Opened) && cards.All(c => !c.Framed || c.Lit >= Opened);
         var back = closest <= Same || closest <= Near && closest <= most - Return && lit;
-        if (away && back) (away, least) = (false, closest);
-        else if (!away && closest > least + Same) (away, most) = (true, closest);
+        // 面板好好地開著、每一張都還是原來的字，只是暗了一點而且不動了
+        var still = away && open && cards.All(c => c.Kept && c.Lit >= Opened && !c.Moving);
+        steady = still ? steady ?? time.GetTimestamp() : null;
+        if (away && (back || steady is { } since && time.GetElapsedTime(since) >= Settled))
+        {
+            if (Math.Max(most, closest) <= Shallow && Math.Max(most, closest) + Room > slack) (slack, Eased) = (Math.Max(most, closest) + Room, Eased + 1);
+            (away, least, steady) = (false, closest, null);
+        }
+        else if (!away && closest > least + slack) (away, most) = (true, closest);
         (least, most) = (Math.Min(least, closest), Math.Max(most, closest));
     }
 

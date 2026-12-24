@@ -127,7 +127,9 @@ public sealed class AugmentReader : IAugmentReader
             if (panel is null) return [];
 
             panel.LookAtFrames(frames, left, h, probe is not null);
+            var eased = panel.Eased;
             LookAtTitles(panel, area);
+            if (eased == 0 && panel.Eased > 0) Log.Info("選海克斯時畫面的亮度在變，標籤不跟著收放");
             if (probe is not null && probe.Centers.Length == panel.Centers.Length) await ReadTitlesAsync(ocr!, matcher!, panel, probe, area, ct);
 
             // 還沒有標籤時就在這裡等卡片都停好，才會一起出現，也不必等到下一次才發現。已經有標籤的，哪幾張要收得馬上說
