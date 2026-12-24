@@ -17,6 +17,8 @@ public sealed record UpdateView(string State, string Version, string? From = nul
 public sealed class Updater : IDisposable
 {
     const string Repository = "SerenityOuO/frostline";
+    const int Switches = 3;       // 一次下載最多換幾條連線
+    const long Enough = 1 << 20;  // 每秒不到這麼多就算太慢
     const long Room = 500L << 20; // 安裝檔約 80 MB，解開約 200 MB，再留一點
     static readonly TimeSpan Stall = TimeSpan.FromSeconds(30), Rest = TimeSpan.FromHours(12), Fresh = TimeSpan.FromDays(3);
 
@@ -62,6 +64,8 @@ public sealed class Updater : IDisposable
     public TimeSpan First { get; init; } = TimeSpan.FromSeconds(15);
     internal TimeSpan Every { get; init; } = TimeSpan.FromHours(6);
     internal TimeSpan Later { get; init; } = TimeSpan.FromMinutes(30);
+    /// <summary>每隔這麼久看一次下載快不快。</summary>
+    internal TimeSpan Watch { get; init; } = TimeSpan.FromSeconds(8);
 
     /// <param name="from">測試時換成這台電腦上的假發行頁</param>
     /// <param name="unproven">剛換完檔打開的：呼叫 Settle 之前什麼紀錄都不動。這一版萬一開不起來會換回舊版，舊版要靠這些紀錄知道試過了，不然會一直重複換</param>
@@ -270,11 +274,19 @@ public sealed class Updater : IDisposable
         return want;
     }
 
+    /// <summary>GitHub 偶爾會有一條連線中途變得很慢，另開一條就正常。太慢就換一條接著下載；換了幾次都一樣，就是網路本來就慢，不再換。</summary>
     async Task DownloadAsync(Release release, string part, CancellationToken ct)
     {
+        for (var left = Switches; !await PullAsync(release, part, left > 0, ct); left--) Log.Info("下載新版的連線太慢，換一條接著下載");
+    }
+
+    /// <summary>用一條連線下載，從已經有的地方接著。太慢、該換一條時回假。</summary>
+    async Task<bool> PullAsync(Release release, string part, bool picky, CancellationToken ct)
+    {
         var have = File.Exists(part) ? new FileInfo(part).Length : 0;
-        if (have == release.Size) return;
+        if (have == release.Size) return true;
         if (have > release.Size) have = 0;
+        var begun = false; // 開始有資料了
         using var stall = CancellationTokenSource.CreateLinkedTokenSource(ct);
         try
         {
@@ -286,21 +298,37 @@ public sealed class Updater : IDisposable
             if (reply.StatusCode != HttpStatusCode.PartialContent || reply.Content.Headers.ContentRange?.From != have) have = 0;
             await using var from = await reply.Content.ReadAsStreamAsync(stall.Token);
             await using var to = new FileStream(part, have > 0 ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.Read);
+            begun = true;
+            picky &= have > 0 || reply.Headers.AcceptRanges.Contains("bytes"); // 不能接續的話，換一條就要從頭來
+            var patience = picky ? Watch : Stall;
             var buffer = new byte[128 << 10];
-            var told = Environment.TickCount64;
+            var (told, since, mark) = (Environment.TickCount64, Environment.TickCount64, have);
+            stall.CancelAfter(patience);
             for (int read; (read = await from.ReadAsync(buffer, stall.Token)) > 0;)
             {
                 if ((have += read) > release.Size) throw Unusable("檔案比說好的大");
                 await to.WriteAsync(buffer.AsMemory(0, read), ct);
-                stall.CancelAfter(Stall);
+                stall.CancelAfter(patience);
                 progress = (double)have / release.Size;
-                if (Environment.TickCount64 - told < 200) continue;
-                told = Environment.TickCount64;
+                var now = Environment.TickCount64;
+                if (picky && now - since >= Watch.TotalMilliseconds)
+                {
+                    var got = have - mark;
+                    if (got * 1000 < Enough * (now - since) && release.Size - have > got) return false; // 再一下就好了的話不換
+                    (since, mark) = (now, have);
+                }
+                if (now - told < 200) continue;
+                told = now;
                 Changed?.Invoke();
             }
         }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new HttpRequestException("等太久沒有資料"); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            if (picky && begun) return false;
+            throw new HttpRequestException("等太久沒有資料");
+        }
         if (have < release.Size) throw new HttpRequestException("下載到一半斷了");
+        return true;
     }
 
     static async Task<string> HashAsync(string file, CancellationToken ct = default)
