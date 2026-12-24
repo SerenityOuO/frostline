@@ -18,9 +18,9 @@ sealed class LiveGame : IDisposable
     readonly Dictionary<string, int> streaks = new(StringComparer.Ordinal);
     readonly Queue<double> offsets = new();
     string team = "";
-    double heard, felt;
+    double heard, felt, rises, again;
+    double? fell;
     int next, looks;
-    bool dead;
 
     /// <summary>遊戲上次有回應是什麼時候。</summary>
     public double Answered { get; private set; }
@@ -59,7 +59,7 @@ sealed class LiveGame : IDisposable
 
     /// <summary>
     /// 讀現在的狀況。一秒叫一次，但該問的才真的問：遊戲要一邊畫畫面一邊回答，問得勤就可能少畫幾張。
-    /// 擊殺兩秒問一次，是幾秒發生的遊戲自己會記著，晚一點問一樣準；血量四秒問一次，剛拿到擊殺（是不是殘血）和死了之後（什麼時候復活）才每秒問。
+    /// 擊殺兩秒問一次，是幾秒發生的遊戲自己會記著，晚一點問一樣準；血量四秒問一次，剛拿到擊殺才連問三次，看是不是殘血。
     /// </summary>
     public async Task UpdateAsync(Match match, CancellationToken ct)
     {
@@ -69,12 +69,32 @@ sealed class LiveGame : IDisposable
             var news = ((await ReadAsync($"eventdata?eventID={next}", ct) as JsonObject)?["Events"] as JsonArray ?? []).OfType<JsonObject>().Where(e => Number(e["EventID"]) >= next).ToList();
             if (news.Count > 0 && await OffsetAsync(ct) is { } offset) foreach (var happened in news) Add(match, happened, offset); // 對不了時的話，下次再問到同樣這幾件
         }
-        if (looks <= 0 && !dead && Clock.Now - felt < 3.9) return;
+        if (fell is { } from) { await RiseAsync(match, from, ct); return; }
+        if (looks <= 0 && Clock.Now - felt < 3.9) return;
         (felt, looks) = (Clock.Now, looks - 1);
-        if ((await ReadAsync("activeplayer", ct) as JsonObject)?["championStats"] is not JsonObject body || Number(body["maxHealth"]) is not (> 0 and var full)) return;
-        var left = Math.Clamp(Number(body["currentHealth"]) / full, 0, 1);
-        match.Health.Add(new(Math.Round(Clock.Now, 2), Math.Round(left, 3)));
-        dead = left <= 0;
+        if ((await ReadAsync("activeplayer", ct) as JsonObject)?["championStats"] is JsonObject body && Number(body["maxHealth"]) is > 0 and var full)
+            match.Health.Add(new(Math.Round(Clock.Now, 2), Math.Round(Math.Clamp(Number(body["currentHealth"]) / full, 0, 1), 3)));
+    }
+
+    /// <summary>
+    /// 死了，看什麼時候復活。不能看血量：死的那一刻剛好吸到血，血量會停在那個數字，不是 0（2026-12-24 真的打時看到，一場 8 次有 7 次）。
+    /// 遊戲會說還有幾秒；怕提早復活，最多隔五秒再確認一次。
+    /// </summary>
+    async Task RiseAsync(Match match, double from, CancellationToken ct)
+    {
+        if (Clock.Now < again || (await ReadAsync("playerlist", ct) as JsonArray)?.FirstOrDefault(p => Names(p).Overlaps(me)) is not { } mine) return;
+        var (now, down) = (Clock.Now, mine["isDead"]?.ToString() == "true");
+        if (!down && rises == double.MaxValue) // 有些英雄死了還能動幾秒，等一下才算真的死
+        {
+            again = now + 1;
+            if (now - from > 10) fell = null;
+            return;
+        }
+        rises = down ? now + Number(mine["respawnTimer"]) : Math.Min(rises, now);
+        match.Greys.RemoveAll(g => g.From == from);
+        match.Greys.Add(new(from, Math.Round(rises, 2)));
+        again = now + Math.Clamp(rises - now, .5, 5);
+        if (!down) fell = null;
     }
 
     /// <summary>遊戲的第 0 秒，是這邊時鐘的第幾秒。</summary>
@@ -103,7 +123,10 @@ sealed class LiveGame : IDisposable
                 streaks[victim] = 0;
                 streaks[killer] = streaks.GetValueOrDefault(killer) + 1;
                 if (me.Contains(killer)) { match.Kills.Add(new(time, happened["Assisters"] is not JsonArray { Count: > 0 }, ended, heroes.GetValueOrDefault(victim, ""))); looks = 3; }
-                if (me.Contains(victim)) { match.Deaths.Add(time); dead = true; }
+                if (!me.Contains(victim)) break;
+                match.Deaths.Add(time);
+                match.Health.RemoveAll(h => h.Time >= time);
+                (fell, rises, again) = (time, double.MaxValue, 0);
                 break;
             case "Ace" when happened["AcingTeam"]?.ToString() == team: match.Aces.Add(time); break;
             case "GameEnd": match.Result = happened["Result"]?.ToString() ?? ""; break;

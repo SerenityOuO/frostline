@@ -283,6 +283,7 @@ await Task.WhenAll(
         var fight = new Match { Kills = [new(30, true, 0), new(32, true, 3)], Aces = [32.1], Deaths = [35] };
         Same("雙殺 雙殺、一打二、終結對方連殺、團滅、一瞬間、同歸於盡 7", $"{One(fight).Label} {One(fight).Why} {One(fight).Score}", "一打二團滅後死掉");
         Same(0, Highlights.Find(new() { Kills = [new(30, false, 0)], Health = [new(30, 0.05)], Deaths = [31] }).Count, "殘血但馬上死，不算");
+        Same(0, Highlights.Find(new() { Kills = [new(30, true, 0)], Health = [new(28, 0.05)], Deaths = [29], Greys = [new(29, 44)] }).Count, "死了之後才拿到的，不算殘血反殺");
         Same("三殺 四殺 五殺", string.Join(' ', ((double[][])[[1, 2, 3], [1, 2, 3, 4], [1, 2, 3, 4, 5]]).Select(k => One(Played(k)).Label)), "叫法");
         return null;
     }),
@@ -293,9 +294,9 @@ await Task.WhenAll(
         Same("22-41 92-105", Look(Played(30, 38, 100, 102)), "兩波各自一段");
         var died = Played(30, 34); died.Deaths.Add(35);
         Same("22-36", Look(died), "死了就收");
-        var back = Played(30, 34); back.Health.AddRange([new(24, 0), new(26, 0), new(27, 1), new(29, 1)]);
-        Same("27-37", Look(back), "剛復活就接戰");
-        var after = Played(30, 34); after.Health.AddRange([new(20, 1), new(29, 0), new(33, 0)]);
+        var back = Played(30, 34); back.Greys.Add(new(12, 26.4));
+        Same("26.4-37", Look(back), "剛復活就接戰");
+        var after = Played(30, 34); after.Greys.AddRange([new(5, 15), new(29, 45)]);
         Same("22-37", Look(after), "死後才拿到的擊殺照樣留完整");
         for (var seed = 0; seed < 300; seed++)
         {
@@ -380,7 +381,7 @@ await Task.WhenAll(
         True(Clock.Now - live.Answered > 2.3, "遊戲關了要知道");
         return null;
     }),
-    Try("讀對局資料：平常很少問，剛擊殺和死了之後才每秒看血量", async () =>
+    Try("讀對局資料：平常很少問；死了之後血量卡住，也知道什麼時候復活", async () =>
     {
         // 遊戲要一邊畫畫面一邊回答，問得勤會害它少畫幾張
         using var game = new FakeGame();
@@ -388,7 +389,8 @@ await Task.WhenAll(
         var begun = Clock.Now;
         game.Time = () => Clock.Now - begun;
         const double Fell = 15, Rose = 20;
-        game.Health = t => t < 8 || t >= Rose ? 0.9 : t < Fell ? 0.08 : 0;
+        game.Health = t => t < 8 || t >= Rose ? 0.9 : 0.08; // 死了之後停在 8%，不會歸零
+        game.Down = t => t is >= Fell and < Rose ? Rose - t : 0;
         game.Kill(9, FakeGame.Me, "敵人甲");
         game.Kill(Fell, "敵人乙", FakeGame.Me);
         var match = await live.JoinAsync(default) ?? throw new InvalidOperationException("沒有加入對局");
@@ -400,13 +402,12 @@ await Task.WhenAll(
         }
         var calm = await Until(8);
         True(calm is >= 4 and <= 8, $"沒事的 8 秒問了 {calm} 次");
-        await Until(Rose + 2);
+        var dying = await Until(Rose + 2);
         Same((1, 1), (match.Kills.Count, match.Deaths.Count), "擊殺和死亡");
         Same("單殺 擊殺、單挑、只剩 8% 血 5", string.Join(' ', Highlights.Find(match).Select(m => $"{m.Label} {m.Why} {m.Score}")), "看得出是殘血");
-        var down = match.Health.Where(h => h.Left == 0).Select(h => h.Time).ToList();
-        True(down.Count >= 3 && down.Zip(down.Skip(1), (a, b) => b - a).Max() < 1.6 && begun + Rose - down[^1] < 1.6, $"死的時候看了 {down.Count} 次，最後一次在復活前 {begun + Rose - down[^1]:0.0} 秒");
-        var back = match.Health.First(h => h.Time > down[^1]);
-        True(back.Left == 0.9 && back.Time - begun - Rose < 1.6, "復活沒有馬上知道");
+        True(match.Greys is [var grey] && Math.Abs(grey.From - begun - Fell) < .05 && Math.Abs(grey.To - begun - Rose) < .1, $"灰畫面 {string.Join('、', match.Greys.Select(g => $"{g.From - begun:0.00}～{g.To - begun:0.00}"))}");
+        True(!match.Health.Any(h => h.Time - begun is > Fell and < Rose) && match.Health[^1].Left == 0.9, "死了之後的血量不能算");
+        True(dying <= 24, $"擊殺、死掉、復活這 14 秒問了 {dying} 次");
         return null;
     }),
     Try("只連這台電腦", async () =>

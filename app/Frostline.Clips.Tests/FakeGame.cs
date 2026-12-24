@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
@@ -21,6 +22,8 @@ sealed class FakeGame : IDisposable
     /// <summary>現在是遊戲的第幾秒。</summary>
     public Func<double> Time { get; set; } = () => 0;
     public Func<double, double> Health { get; set; } = _ => 1;
+    /// <summary>還有幾秒復活，0＝活著。死了之後 Health 不一定是 0，真的遊戲也是這樣。</summary>
+    public Func<double, double> Down { get; set; } = _ => 0;
     /// <summary>觀戰或看重播時，遊戲不會說「你是誰」。</summary>
     public bool Watching { get; set; }
     public bool Closed { get; set; }
@@ -62,8 +65,11 @@ sealed class FakeGame : IDisposable
     {
         var now = Time();
         if (Closed || now < 0) return null;
-        static string Player(string name, string champion, string alias, string team) =>
-            $$"""{"championName":"{{champion}}","rawChampionName":"game_character_displayname_{{alias}}","riotId":"{{name}}#TW2","riotIdGameName":"{{name}}","summonerName":"{{name}}","team":"{{team}}","isDead":false,"level":9}""";
+        string Player(string name, string champion, string alias, string team)
+        {
+            var down = name == Me ? Down(now) : 0;
+            return $$"""{"championName":"{{champion}}","rawChampionName":"game_character_displayname_{{alias}}","riotId":"{{name}}#TW2","riotIdGameName":"{{name}}","summonerName":"{{name}}","team":"{{team}}","isDead":{{(down > 0 ? "true" : "false")}},"respawnTimer":{{down.ToString("0.000", CultureInfo.InvariantCulture)}},"level":9}""";
+        }
         lock (events) return path.Split('?')[0]["/liveclientdata/".Length..] switch
         {
             "playerlist" => $"[{Player("隊友", "拉克絲", "Lux", "ORDER")},{Player(Me, "雷茲", "Ryze", "ORDER")},{Player("敵人甲", "凱爾", "Kayle", "CHAOS")},{Player("敵人乙", "蓋倫", "Garen", "CHAOS")}]",
