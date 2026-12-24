@@ -267,7 +267,7 @@ public sealed class Updater : IDisposable
         {
             await DownloadAsync(release, part, ct);
             if (await HashAsync(part, ct) == want) break;
-            File.Delete(part); // 接續的那一半可能是壞的，從頭再抓一次
+            await FreeAsync(() => { File.Delete(part); return true; }, ct); // 接續的那一半可能是壞的，從頭再抓一次
             if (attempt > 0) throw Unusable("檢查碼對不上");
         }
         Swap.File(part, Setup(release));
@@ -297,7 +297,7 @@ public sealed class Updater : IDisposable
             reply.EnsureSuccessStatusCode();
             if (reply.StatusCode != HttpStatusCode.PartialContent || reply.Content.Headers.ContentRange?.From != have) have = 0;
             await using var from = await reply.Content.ReadAsStreamAsync(stall.Token);
-            await using var to = new FileStream(part, have > 0 ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.Read);
+            await using var to = await FreeAsync(() => new FileStream(part, have > 0 ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.Read), stall.Token);
             begun = true;
             picky &= have > 0 || reply.Headers.AcceptRanges.Contains("bytes"); // 不能接續的話，換一條就要從頭來
             var patience = picky ? Watch : Stall;
@@ -331,9 +331,20 @@ public sealed class Updater : IDisposable
         return true;
     }
 
+    /// <summary>防毒會打開剛寫好的檔案來掃，約 50 毫秒，這時會說被別人占著，等一下再試就好。換連線時剛關好就要再打開，特別容易碰到。</summary>
+    static async Task<T> FreeAsync<T>(Func<T> what, CancellationToken ct)
+    {
+        for (var left = 50; ; left--)
+        {
+            try { return what(); }
+            catch (Exception e) when (left > 0 && (e.HResult & 0xFFFF) is 5 or 32 or 33) { }
+            await Task.Delay(100, ct);
+        }
+    }
+
     static async Task<string> HashAsync(string file, CancellationToken ct = default)
     {
-        await using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, FileOptions.SequentialScan);
+        await using var stream = await FreeAsync(() => new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, FileOptions.SequentialScan), ct);
         return Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, ct));
     }
 

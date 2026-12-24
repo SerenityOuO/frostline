@@ -147,7 +147,7 @@ public static partial class AppTests
                 LiveStyle Only(string name) => new("x", name, .5, true);
                 bool Same((List<Rect> Words, List<Rect> Lines, List<Rect> Diamonds, string) a, (List<Rect> Words, List<Rect> Lines, List<Rect> Diamonds, string) b) =>
                     a.Words.SequenceEqual(b.Words) && a.Lines.SequenceEqual(b.Lines) && a.Diamonds.SequenceEqual(b.Diamonds);
-                foreach (var (why, styles) in ((string, LiveStyle[])[])[("都不合", [ap]), ("名字太長", [Only("attack_damage")])])
+                foreach (var (why, styles) in ((string, LiveStyle[])[])[("都不合", [ap]), ("名字太長", [Only("attack_damage_carry")])])
                     Check.True(Same(With(styles), plain), $"{tier}：{why}，和只有評級一樣");
                 Check.True(Same(With(tank, ap with { Fits = true }), With(Only("通用"))) && With(Only("通用")).Words.Count == 2, $"{tier}：兩派都合");
                 kinds = 3;

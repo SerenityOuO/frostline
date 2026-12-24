@@ -193,6 +193,28 @@ public static partial class UpdateTests
         Check.True(File.ReadAllBytes(Installer(other)).AsSpan().SequenceEqual(web.Setup));
     }
 
+    [Test("更新：防毒剛好占著下載到一半的檔案，等它放開再接著下載")]
+    public static async Task WaitsForScanner()
+    {
+        using var web = new FakeReleases();
+        var folder = NewFolder();
+        Directory.CreateDirectory(folder);
+        using var updater = new Updater(Mine, folder, from: web.Base);
+        Task<bool> run;
+        using (var scanner = new FileStream(Installer(folder) + ".part", FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        {
+            scanner.Write(web.Setup, 0, 500_000);
+            scanner.Flush(true);
+            run = RunAsync(updater);
+            await Until(() => updater.View.State == "downloading", "開始接著下載");
+            await Task.Delay(400);
+            Check.True(!run.IsCompleted, "占著的時候要等，不能當成下載失敗");
+        }
+        Check.True(await run && updater.Ready, "放開之後接著下載完");
+        Check.Equal("Frostline-Setup.exe bytes=500000-", web.Asked.Last());
+        Check.True(File.ReadAllBytes(Installer(folder)).AsSpan().SequenceEqual(web.Setup));
+    }
+
     [Test("更新：下載太慢或沒動靜就換一條連線接著下載；換了幾次都慢就不再換")]
     public static async Task Switches()
     {
