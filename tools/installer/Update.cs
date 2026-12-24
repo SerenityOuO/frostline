@@ -209,11 +209,11 @@ static class Update
         while (gone.Count > 0) { var name = gone[gone.Count - 1]; Move(Path.Combine(Old, name), Path.Combine(target, name), seconds); gone.RemoveAt(gone.Count - 1); }
     }
 
-    static void Move(string here, string there, int seconds) { Try(seconds, () => Directory.Move(here, there)); }
-    static void Remove(string folder) { Try(6, () => { if (Directory.Exists(folder)) Directory.Delete(folder, true); }); }
+    internal static void Move(string here, string there, int seconds) { Try(seconds, () => Directory.Move(here, there)); }
+    internal static void Remove(string folder) { Try(6, () => { if (Directory.Exists(folder)) Directory.Delete(folder, true); }); }
 
     /// <summary>防毒常會打開剛寫好的檔案來掃，這時改名、刪除、覆寫都會失敗，等一下再試就好。</summary>
-    static void Try(int seconds, Action what)
+    internal static void Try(int seconds, Action what)
     {
         for (var clock = Stopwatch.StartNew(); ; Thread.Sleep(100))
             try { what(); return; }

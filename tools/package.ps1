@@ -12,7 +12,16 @@ $out = Join-Path $root ".build\$Name"
 $stage = Join-Path $root ".build\$Name-stage"
 if (-not $Release) { $Release = ([xml](Get-Content (Join-Path $root 'app\Directory.Build.props') -Raw)).SelectSingleNode('//Version').InnerText }
 $app = Join-Path $stage 'Frostline'
-foreach ($d in $out, $stage) { if (Test-Path $d) { Remove-Item $d -Recurse -Force }; New-Item -ItemType Directory $d | Out-Null }
+# 只清自己以前做出來的。名字撞到別的資料夾就停，不要把別人的東西刪掉
+$ours = 'Frostline-Setup.exe', 'Frostline-win-x64.zip', 'SHA256SUMS.txt', 'Frostline', 'Version.cs'
+foreach ($d in $out, $stage) {
+    if (Test-Path $d) {
+        $other = Get-ChildItem $d -Force | Where-Object { $_.Name -notin $ours } | Select-Object -First 1
+        if ($other) { throw "$d 裡有不是打包做出來的東西（$($other.Name)），沒有動它。換一個 -Name 再試。" }
+        foreach ($try in 1..5) { try { Remove-Item $d -Recurse -Force -ErrorAction Stop; break } catch { if ($try -eq 5) { throw }; Start-Sleep 2 } } # 防毒可能正在看
+    }
+    New-Item -ItemType Directory $d | Out-Null
+}
 
 '[1/4] 建置'
 # AppRelative：只用程式旁邊 dotnet\ 裡的那一份執行環境

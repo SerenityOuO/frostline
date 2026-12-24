@@ -63,7 +63,10 @@ static class Setup
         return false;
     }
 
-    /// <summary>先整份解到旁邊，成功了才換上去；換到一半失敗就把舊的放回來。data（設定與紀錄）永遠不動。</summary>
+    /// <summary>
+    /// 先整份解到旁邊，成功了才換上去；換到一半失敗就把舊的放回來。data（設定與紀錄）永遠不動。
+    /// 防毒會打開剛解出來的檔案來掃，那一下子改不了名、也刪不掉，所以都用 Update 那套「等一下再試」（沒有的話，大約六次會有一次裝不起來）。
+    /// </summary>
     static void Install(Action<int> report)
     {
         if (Running(Exe)) throw new InvalidOperationException("霜線正在執行。請在螢幕右下角的霜線圖示按右鍵，選「結束」，再裝一次。");
@@ -73,7 +76,7 @@ static class Setup
 
         string fresh = target + ".new", old = target + ".old";
         if (Directory.Exists(old)) throw new InvalidOperationException("上次更新沒有完成，舊版還留在：\n" + old + "\n請先確認裡面的東西，再把它移走。");
-        if (Directory.Exists(fresh)) Directory.Delete(fresh, true);
+        Update.Remove(fresh);
         Unpack(fresh, report);
 
         Directory.CreateDirectory(target);
@@ -86,25 +89,25 @@ static class Setup
             {
                 var name = Path.GetFileName(path);
                 if (name.Equals("data", StringComparison.OrdinalIgnoreCase)) continue;
-                Directory.Move(path, Path.Combine(old, name));
+                Update.Move(path, Path.Combine(old, name), 10);
                 gone.Add(name);
             }
             foreach (var path in Directory.GetFileSystemEntries(fresh))
             {
                 var name = Path.GetFileName(path);
-                Directory.Move(path, Path.Combine(target, name));
+                Update.Move(path, Path.Combine(target, name), 10);
                 placed.Add(name);
             }
         }
         catch
         {
-            foreach (var name in placed) Directory.Move(Path.Combine(target, name), Path.Combine(fresh, name));
-            foreach (var name in gone) Directory.Move(Path.Combine(old, name), Path.Combine(target, name));
+            foreach (var name in placed) Update.Move(Path.Combine(target, name), Path.Combine(fresh, name), 60);
+            foreach (var name in gone) Update.Move(Path.Combine(old, name), Path.Combine(target, name), 60);
             Directory.Delete(old);
             throw;
         }
-        Directory.Delete(fresh, true);
-        Directory.Delete(old, true);
+        Update.Remove(fresh);
+        Update.Remove(old);
 
         // 程式已經裝好了，捷徑建不起來不算失敗
         foreach (var place in shortcuts)
@@ -129,7 +132,7 @@ static class Setup
                 var path = Path.GetFullPath(Path.Combine(root, name));
                 if (!path.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("安裝檔內容不對，請重新下載。");
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
-                entry.ExtractToFile(path);
+                Update.Try(6, () => entry.ExtractToFile(path, true)); // 寫完還要改日期，那時也可能被占著
                 if (new FileInfo(path).Length != entry.Length) throw new InvalidDataException("安裝檔不完整，請重新下載。");
                 done += entry.Length;
                 report((int)(done * 95 / total));

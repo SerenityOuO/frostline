@@ -334,6 +334,17 @@ public static partial class UpdateTests
         Check.Equal(0, await Install(home.Folder));
         Check.True(File.ReadAllText(home.In("how.txt")) == "0.2.0" && File.Exists(home.In("Frostline.exe")) && !Directory.Exists(home.In(".update")) && File.ReadAllText(home.In("data/matches.db")) == "紀錄");
 
+        // 防毒剛好占著一個檔案：等它放開再換，不能因為這樣就裝不起來
+        Task<int> waits;
+        using (new FileStream(home.In("web/index.html"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            waits = Install(home.Folder);
+            await Task.Delay(1500);
+            Check.True(!waits.IsCompleted, "占著的時候要等");
+        }
+        Check.Equal(0, await waits, "放開之後要裝好");
+        Check.True(File.Exists(home.In("Frostline.exe")) && !Directory.Exists(home.Folder + ".new") && !Directory.Exists(home.Folder + ".old"), "不留下暫存");
+
         var others = NewFolder();
         Directory.CreateDirectory(others);
         File.WriteAllText(Path.Combine(others, "作業.docx"), "重要");
