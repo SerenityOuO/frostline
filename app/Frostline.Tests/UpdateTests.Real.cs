@@ -42,8 +42,12 @@ public static partial class UpdateTests
         public string Log { get { using var reader = new StreamReader(new FileStream(In("data/logs/frostline.log"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite)); return reader.ReadToEnd(); } }
         public Process[] Running => [.. Process.GetProcessesByName("Frostline").Where(p => { try { return p.MainModule!.FileName.Equals(Exe, StringComparison.OrdinalIgnoreCase); } catch (Exception) { return false; } })];
 
+        /// <summary>在跑的每一個是怎麼打開的，沒過時才看得出是誰。</summary>
+        public string Lines => string.Join("、", Running.Select(p => { try { return $"{p.StartTime:HH:mm:ss} {CommandLine(p)}"; } catch (Exception) { return "剛結束"; } }));
+
         /// <param name="zip">用免安裝版解開，不用安裝檔裝</param>
-        public Stage(bool zip, string? setup = null, double patience = 1)
+        /// <param name="clips">打開自動剪片。要和 <see cref="NoGame"/> 一起用，才不會錄到使用者正在打的那一場</param>
+        public Stage(bool zip, string? setup = null, double patience = 1, bool clips = false)
         {
             this.patience = patience;
             if (zip) ZipFile.ExtractToDirectory(Packed("release", "Frostline-win-x64.zip"), Path.GetDirectoryName(Folder)!);
@@ -54,7 +58,8 @@ public static partial class UpdateTests
                 Check.Equal(0, install.ExitCode, "安裝");
             }
             Directory.CreateDirectory(In("data"));
-            File.WriteAllText(In("data/settings.json"), """{"convertId":false,"theme":"light"}""");
+            // 影片一定要另外放：不然會看到使用者自己的剪片資料夾，裡面有還沒剪完的就會打開剪片行程
+            File.WriteAllText(In("data/settings.json"), JsonSerializer.Serialize(new { convertId = false, theme = "light", clips, clipFolders = new[] { Path.Combine(Path.GetDirectoryName(Folder)!, "影片") } }));
             File.WriteAllText(In("data/使用者的.txt"), "留著");
             Old = Version;
             using (var next = ZipFile.OpenRead(Packed("next", "Frostline-win-x64.zip")))
@@ -65,6 +70,8 @@ public static partial class UpdateTests
             }
             Web = new() { Tag = "v" + New, Setup = File.ReadAllBytes(setup ?? Packed("next", "Frostline-Setup.exe")) };
         }
+
+        public static readonly string[] NoGame = ["--clips-with", "--game http://127.0.0.1:9/ FrostlineRehearsal"];
 
         /// <summary>真的打開霜線，接到假的客戶端。</summary>
         public Process Open(params string[] args)
@@ -109,7 +116,8 @@ public static partial class UpdateTests
             var tray = Tray;
             PostMessageW(tray, 0x8001 /* Tray.Callback */, 0, 0x7B /* WM_CONTEXTMENU */);
             await Until(() => Windows().Any(w => w is { Kind: "#32768", Visible: true }), "選單打開");
-            foreach (var key in new[] { 0x26 /* 上 */, 0x0D /* Enter */ }) PostMessageW(tray, 0x100, key, 0);
+            // 選單剛出現時還沒開始收按鍵，太快按「上」會漏掉，變成什麼都沒選到
+            foreach (var key in new[] { 0x26 /* 上 */, 0x0D /* Enter */ }) { await Task.Delay(200); PostMessageW(tray, 0x100, key, 0); }
         }
 
         public static string CommandLine(Process process)
@@ -157,7 +165,7 @@ public static partial class UpdateTests
         Check.True(again.WaitForExit(5000) && again.ExitCode == 0, "換到一半按圖示：不能從正在搬的資料夾跑起來");
         await ClientTests.Wait(() => stage.Version == stage.New && !Handover.InProgress(stage.Folder), "換好", 60);
         Console.WriteLine($"    從開始換到開好 {clock.Elapsed.TotalSeconds:0.0} 秒");
-        Check.True(old.HasExited && stage.Running.Length == 1, "只剩新版");
+        Check.True(old.HasExited && stage.Running.Length == 1, "只剩新版：" + stage.Lines);
         Check.True(stage.Main is not null && !Stage.CommandLine(stage.Running[0]).Contains("--minimized"), "剛剛按過圖示，視窗要打開");
         Check.True(stage.Log.Contains($"從 {stage.Old} 更新到 {stage.New}") && stage.Log.Contains("更新：換好了") && !stage.Log.Contains(" 注意 "), stage.Log);
         await stage.SettledAsync();
@@ -179,7 +187,7 @@ public static partial class UpdateTests
         await ClientTests.Wait(() => stage.Windows().Any(w => w.Visible && w.Process != old.Id && w.Title == "霜線"), "換檔的畫面蓋上去", 5);
         await ClientTests.Wait(() => stage.Version == stage.New && !Handover.InProgress(stage.Folder), "換好", 60);
         Console.WriteLine($"    從開始換到開好 {clock.Elapsed.TotalSeconds:0.0} 秒");
-        Check.True(old.HasExited && stage.Running.Length == 1, "只剩新版");
+        Check.True(old.HasExited && stage.Running.Length == 1, "只剩新版：" + stage.Lines);
         Check.Equal(before.Place, stage.Main!.Value.Place, "同一個位置");
         var line = Stage.CommandLine(stage.Running[0]);
         Check.True(line.Contains("--page #/champions") && line.Contains("--under") && line.Contains("--updates-from"), line);
@@ -216,19 +224,22 @@ public static partial class UpdateTests
         Check.True(!Handover.InProgress(stage.Folder) && stage.Version == stage.Old, "不會馬上又換一次");
     }
 
-    [Test("更新演練：從右鍵選單結束霜線，順便換好，不再打開；下次打開就是新版")]
+    [Test("更新演練：從右鍵選單結束霜線，剪片行程也收掉，順便換好，不再打開；下次打開就是新版")]
     public static async Task RealQuit()
     {
         if (NotPacked()) return;
-        await using var stage = new Stage(zip: false);
-        var old = stage.Open("--minimized");
+        await using var stage = new Stage(zip: false, clips: true);
+        var old = stage.Open(["--minimized", .. Stage.NoGame]);
         await ClientTests.Wait(() => File.Exists(stage.In("data/logs/frostline.log")) && stage.Log.Contains("下載好了"), "下載好", 60);
+        await ClientTests.Wait(() => stage.Running.Length == 2, "剪片行程也開著", 10);
+        var clock = Stopwatch.StartNew();
         await stage.ChooseQuitAsync();
+        Check.True(clock.Elapsed.TotalSeconds < 2.5, $"按得太慢，霜線已經自己開始換了：{clock.Elapsed.TotalSeconds:0.0} 秒"); // 演練時收著 3 秒就會換
         await ClientTests.Wait(() => old.HasExited && stage.Version == stage.New && !Handover.InProgress(stage.Folder), "結束之後換好", 60);
         await Task.Delay(500);
-        Check.True(stage.Running.Length == 0, "使用者是要結束，不可以又打開");
+        Check.True(stage.Running.Length == 0, "使用者是要結束，不可以又打開：" + stage.Lines);
         Check.True(!Directory.Exists(stage.In(".update")), "換檔留下的東西清掉");
-        stage.Open();
+        stage.Open(Stage.NoGame);
         await ClientTests.Wait(() => stage.Main is not null && stage.Log.Contains($"從 {stage.Old} 更新到 {stage.New}"), "下次打開是新版", 30);
         await stage.SettledAsync();
     }
