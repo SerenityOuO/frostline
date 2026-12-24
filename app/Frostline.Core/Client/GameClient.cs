@@ -456,12 +456,13 @@ public sealed class GameClient : IGameClient
     }
 
     /// <summary>
-    /// 等局內介面開始回應，之後每 4 秒看一次自己的等級、血量和身上的裝備；有待選的海克斯時，等級與血量每秒看一次。打完了沒，每 2 秒聽一次。
+    /// 等局內介面開始回應，之後每 4 秒看一次自己的等級、血量和身上的裝備；有待選的海克斯時，等級與血量每秒看一次；血很少或陣亡時，連名單也一起看。打完了沒，每 2 秒聽一次。
     /// 客戶端不在（或說沒在對局）而局內介面也沒回應，才算離開對局；載入中本來就還沒回應，多等一陣子。
     /// </summary>
     async Task FollowGameAsync(CancellationToken ct)
     {
         string? name = null; // 自己在局內的名字，同一場不會變
+        var fallen = false;  // 名單上一次說自己陣亡了
         for (var (up, silent, rest, hear) = (false, 0, 0, 0); ;) // rest：再過幾毫秒才看裝備；hear：再過幾毫秒才聽打完了沒
         {
             var wait = 2000;
@@ -470,18 +471,27 @@ public sealed class GameClient : IGameClient
                 _clock = (time, Stopwatch.GetTimestamp());
                 if (!up) // 剛開打，或遊戲重開過
                 {
-                    _event = 0;
+                    (_event, fallen) = (0, false);
                     var (process, began) = (FindGameProcess(), DateTimeOffset.UtcNow.AddSeconds(-time).ToUnixTimeMilliseconds());
                     Update(s => s with { Phase = GamePhase.Game, GameProcessId = process, StartedAt = s.StartedAt == 0 ? began : s.StartedAt });
                     var side = (await MeAsync()).Text("team") switch { "ORDER" => "blue", "CHAOS" => "red", _ => null };
                     if (side is not null) Update(s => s with { MySide = side });
                 }
                 (up, silent) = (true, 0);
-                wait = Current.Supported && await PendingAsync(time, ct) ? 1000 : 4000;
-                if (rest <= 0 && Current.Supported)
+                wait = 4000;
+                if (Current.Supported)
                 {
-                    TakeWorn(await MeAsync());
-                    rest = 4000;
+                    var self = await InGameAsync("activeplayer", ct);
+                    var (health, full) = (self.At("championStats").Number("currentHealth"), self.At("championStats").Number("maxHealth"));
+                    // 陣亡那一刻吸到血，血量只會歸零不到 1 秒，之後整段停在一個很低的數字（實測 222／2384 停了 30 秒），
+                    // 所以要看名單怎麼說。名單有 29 KB，平常 4 秒看一次就好；血很少、或已經陣亡時才每次都看
+                    if (rest <= 0 || fallen || health <= full * .25)
+                    {
+                        var me = await MeAsync();
+                        if (me.ValueKind == JsonValueKind.Object) fallen = me.Flag("isDead");
+                        if (rest <= 0) { TakeWorn(me); rest = 4000; }
+                    }
+                    if (Pending(self.Int("level"), fallen || health <= 0, time)) wait = 1000;
                 }
             }
             else
@@ -605,15 +615,14 @@ public sealed class GameClient : IGameClient
         return id;
     }
 
-    /// <summary>看一次自己的等級與血量，回傳還有沒有待選的海克斯。</summary>
-    async Task<bool> PendingAsync(double time, CancellationToken ct)
+    /// <summary>記下現在的等級、是不是陣亡，回傳還有沒有待選的海克斯。</summary>
+    bool Pending(int level, bool dead, double time)
     {
         // 斷線重連回到同一局時，接著原本的次數算
         if (_augmentsGame != Current.GameId) lock (_gate) (_augments, _augmentsGame) = (new(), Current.GameId);
-        var me = await InGameAsync("activeplayer", ct);
-        if (me.Int("level") is > 0 and var level)
+        if (level > 0) // 0 是沒問到
         {
-            lock (_gate) _augments.Observe(level, me.At("championStats").Number("currentHealth") <= 0, time);
+            lock (_gate) _augments.Observe(level, dead, time);
             PublishMoment();
         }
         return _augments.Pending > 0;

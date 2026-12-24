@@ -776,6 +776,30 @@ public static class ClientTests
         Check.True(!rig.Moments.Last().ShouldLook, "對局結束就不用再看");
     }
 
+    [Test("海克斯時機：陣亡那一刻吸到血，血量不是 0，還是要整段都看；活過來才開始倒數 20 秒")]
+    public static async Task DeadWithHealth()
+    {
+        foreach (var (stuck, seconds, why) in ((double, int, string)[])[(157, 3, "血停在很低的地方"), (1210, 6, "血停在很高的地方，最慢 4 秒也要知道")])
+        {
+            await using var rig = await Rig.AtAsync("InProgress");
+            rig.Mock.Tweak = (path, json) => { if (path == "activeplayer") json["championStats"]!["currentHealth"] = stuck; };
+            rig.Mock.Game = (3, false, 130);
+            await Wait(() => rig.Moments.Count > 0, "接上了");
+            rig.Mock.Game = (7, false, 300);
+            await Wait(() => rig.Moments.Last() is { Pending: true, ShouldLook: false }, "升到 7 級有得選，但還活著，不看", 6);
+            rig.Mock.Game = (7, true, 330);
+            await Wait(() => rig.Moments.Last().ShouldLook, why, seconds);
+            rig.Mock.Game = (7, true, 380);
+            await Task.Delay(2500);
+            Check.True(rig.Moments.Last().ShouldLook, $"躺了 50 秒還是要看：{why}");
+            rig.Mock.Game = (7, false, 381);
+            await Task.Delay(1500);
+            Check.True(rig.Moments.Last().ShouldLook, "剛復活");
+            rig.Mock.Game = (7, false, 410);
+            await Wait(() => !rig.Moments.Last().ShouldLook, "復活超過 20 秒", 3);
+        }
+    }
+
     [Test("身上的裝備：約 4 秒看一次，照編號排，不含藥水和飾品；換格子不算有變，讀不到、找不到自己時維持上一次的；評級關掉照樣看，對局頁要用；別的模式不看")]
     public static async Task Worn()
     {

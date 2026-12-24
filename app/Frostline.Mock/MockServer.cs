@@ -258,8 +258,10 @@ public sealed class MockServer : IAsyncDisposable
             node!["level"] = game.Level;
             if (game.Dead) node["championStats"]!["currentHealth"] = 0.0;
         }
-        if (path == "playerlist" && Worn is { } worn)
-            node!.AsArray().First(p => (string?)p!["riotId"] == (string?)all["activePlayer"]!["riotId"])!["items"] =
+        var mine = path == "playerlist" ? node!.AsArray().First(p => (string?)p!["riotId"] == (string?)all["activePlayer"]!["riotId"])! : null;
+        if (mine is not null) (mine["level"], mine["isDead"]) = (game.Level, game.Dead);
+        if (mine is not null && Worn is { } worn)
+            mine["items"] =
                 new JsonArray([.. worn.Select((id, slot) => new JsonObject { ["itemID"] = id, ["slot"] = slot, ["count"] = 1, ["consumable"] = id == 2003 /* 藥水 */ })]);
         if (path == "eventdata")
         {
