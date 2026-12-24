@@ -71,8 +71,9 @@ static class Highlights
         Add(kills.Count == 1 && alone == 1, 1, "單挑");
         Add(alone >= 2, 2, "一打" + alone switch { <= 2 => "二", 3 => "三", 4 => "四", _ => "五" });
         var died = match.Deaths.Any(t => t >= end - 0.5 && t <= end + 5);
+        var lying = match.Greys.Any(g => g.From <= end && g.To >= end); // 死了之後才拿到的
         var lowest = match.Health.Where(h => h.Left > 0 && h.Time >= start - 6 && h.Time <= end + 3).Select(h => h.Left).DefaultIfEmpty(1).Min();
-        Add(!died && lowest <= 0.25, lowest <= 0.10 ? 3 : 2, $"只剩 {Math.Max(1, lowest * 100):0}% 血");
+        Add(!died && !lying && lowest <= 0.25, lowest <= 0.10 ? 3 : 2, $"只剩 {Math.Max(1, lowest * 100):0}% 血");
         var ended = kills.Max(k => k.EndedStreak);
         Add(ended >= 3, ended >= 5 ? 2 : 1, "終結對方連殺");
         Add(match.Aces.Any(t => t >= start - 0.5 && t <= end + 3), 1, "團滅");
@@ -90,7 +91,7 @@ static class Highlights
     public static Cut Around(Moment moment, Match match)
     {
         var from = moment.Start - Before;
-        if (match.Health.LastOrDefault(h => h.Time < moment.Start && h.Left <= 0) is { } grey && match.Health.Any(h => h.Time > grey.Time && h.Time <= moment.Start)) from = Math.Max(from, Math.Min(grey.Time + 1, moment.Start - .5)); // 一秒看一次血量，所以最多再灰一秒
+        if (match.Greys.LastOrDefault(g => g.To <= moment.Start) is { } grey) from = Math.Max(from, Math.Min(grey.To, moment.Start - .5));
         return new(from, Math.Min(moment.End + After, match.Deaths.Where(t => t >= moment.End).Select(t => t + 1).DefaultIfEmpty(double.MaxValue).Min()));
     }
 }

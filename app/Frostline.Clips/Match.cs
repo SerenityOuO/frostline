@@ -7,8 +7,11 @@ namespace Frostline.Clips;
 /// <summary>你的一次擊殺。Alone＝沒有隊友幫忙；EndedStreak＝對方死前已經連續殺了幾個人；Victim＝殺了哪位英雄（英文代號）。</summary>
 sealed record Kill(double Time, bool Alone, int EndedStreak, string Victim = "");
 
-/// <summary>你某一刻的血量，1＝全滿，0＝死了。</summary>
+/// <summary>你活著時某一刻的血量，1＝全滿。</summary>
 sealed record Health(double Time, double Left);
+
+/// <summary>你死了、等復活的那段時間，畫面是灰的。</summary>
+sealed record Grey(double From, double To);
 
 /// <summary>一小段錄好的畫面。</summary>
 sealed record Segment(string File, double Start, double End);
@@ -40,6 +43,7 @@ sealed partial class Match
     /// <summary>我方團滅對面的時間。</summary>
     public List<double> Aces { get; set; } = [];
     public List<Health> Health { get; set; } = [];
+    public List<Grey> Greys { get; set; } = [];
     public List<Segment> Segments { get; set; } = [];
     public List<SoundFile> Sounds { get; set; } = [];
     /// <summary>已經剪好的精彩片段（第一殺的時間）。剪到一半停掉，下次不用重來。</summary>
