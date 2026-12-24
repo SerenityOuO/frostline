@@ -29,10 +29,14 @@ sealed class Runner(Func<Wishes> wishes, Voice voice, Uri game, Func<(nint Windo
             if (!wishes().On)
             {
                 while (find() is not null && !wishes().On) await Task.Delay(1000, ct); // 打到一半關掉的，等遊戲結束再剪，不搶顯示卡
-                if (!wishes().On) { await CutAllAsync(ffmpeg, ct); return; }
+                if (!wishes().On) { await CutAllAsync(ffmpeg, ct); voice.Working?.Invoke(false); return; }
                 finished = 0; // 又打開了，還在打的這一場接著錄
             }
-            if (find() is not { } playing || playing.Process == finished) await CutAllAsync(ffmpeg, ct); // 正在打的話先錄，打完再剪，不搶顯示卡
+            if (find() is not { } playing || playing.Process == finished) // 正在打的話先錄，打完再剪，不搶顯示卡
+            {
+                await CutAllAsync(ffmpeg, ct);
+                voice.Working?.Invoke(false);
+            }
             if (recorded >= games) return;
             var now = wishes();
             try { voice.Problem(await RecordAsync(ffmpeg, now, ct)); }
@@ -66,6 +70,7 @@ sealed class Runner(Func<Wishes> wishes, Voice voice, Uri game, Func<(nint Windo
         var folder = Path.Combine(now.Output, Raw, match.Name);
         Directory.CreateDirectory(folder);
         match.Save(folder);
+        voice.Working?.Invoke(true); // 到剪完才說 false：中間沒有空檔，霜線不會剛好挑在打完、還沒開始剪的時候更新
         voice.Note("開始錄");
 
         var moments = new List<Moment>();
@@ -150,6 +155,7 @@ sealed class Runner(Func<Wishes> wishes, Voice voice, Uri game, Func<(nint Windo
                 var done = Path.Combine(folder, Done);
                 if (File.Exists(done) && File.ReadAllText(done) == useless) await Match.DeleteAsync(folder); // 上次沒刪乾淨
                 if (!Match.Has(folder) || File.Exists(done)) continue;
+                voice.Working?.Invoke(true);
                 for (var tries = 1; ; tries++)
                     try
                     {

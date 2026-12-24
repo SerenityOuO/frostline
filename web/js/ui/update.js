@@ -142,7 +142,7 @@ function settle() {
 
 // ── 設定頁 ──
 
-const LATER = { game: '打完再更新', live: '直播完再更新', join: '匯出完再更新' }
+const LATER = { game: '打完再更新', live: '直播完再更新', clips: '剪完再更新', join: '匯出完再更新' }
 export async function updateRows(row) {
   await refresh()
   if (!now) return null

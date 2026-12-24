@@ -54,7 +54,7 @@ public static class ClipTests
         try
         {
             using var clips = new Clipping(store);
-            var bridge = new ApiBridge(Fixtures.Root, store, null!, null!, new(null!, null!, null!, null!, null, clips));
+            var bridge = new ApiBridge(Fixtures.Root, store, null!, null!, new(null!, null!, null!, null!, Clips: clips));
             ApiReply Ask(string path, string method = "GET", string body = "", string? range = null) =>
                 bridge.HandleAsync(method, new Uri("https://frostline.local/api/" + path), Encoding.UTF8.GetBytes(body), range).GetAwaiter().GetResult();
             JsonElement List() => Parse(Encoding.UTF8.GetString(Ask("clips").Body));
@@ -102,7 +102,7 @@ public static class ClipTests
         var folder = NewFolder();
         var store = NewSettings(folder);
         using var clips = new Clipping(store);
-        var bridge = new ApiBridge(Fixtures.Root, store, null!, null!, new(null!, null!, null!, null!, null, clips));
+        var bridge = new ApiBridge(Fixtures.Root, store, null!, null!, new(null!, null!, null!, null!, Clips: clips));
         (int Status, string Text) Ask(string path, string method = "GET", string body = "")
         {
             var r = bridge.HandleAsync(method, new Uri("https://frostline.local/api/" + path), Encoding.UTF8.GetBytes(body)).GetAwaiter().GetResult();
@@ -132,7 +132,7 @@ public static class ClipTests
         var (first, second, elsewhere, downloads) = (NewFolder(), NewFolder(), NewFolder(), NewFolder());
         var store = NewSettings(first, second);
         using var clips = new Clipping(store);
-        var bridge = new ApiBridge(Fixtures.Root, store, null!, null!, new(null!, null!, null!, null!, null, clips));
+        var bridge = new ApiBridge(Fixtures.Root, store, null!, null!, new(null!, null!, null!, null!, Clips: clips));
         ApiReply Ask(string path, string? range = null) => bridge.HandleAsync("GET", new Uri("https://frostline.local/api/" + path), [], range).GetAwaiter().GetResult();
         string Names() => string.Join('|', Parse(Encoding.UTF8.GetString(Ask("songs").Body)).EnumerateArray().Select(s => s.GetProperty("name").GetString()).Order(StringComparer.Ordinal));
         string Write(string folder, string name, int size) { var path = Path.Combine(folder, name); File.WriteAllBytes(path, new byte[size]); return path; }
@@ -208,13 +208,14 @@ public static class ClipTests
         for (var clock = Stopwatch.StartNew(); !ok(); Thread.Sleep(20)) Check.True(clock.ElapsedMilliseconds < milliseconds, why);
     }
 
-    [Test("和剪片行程說話：打開時和每次改設定都送一份，聽得懂它說的三種話，關掉時它要跟著結束")]
+    [Test("和剪片行程說話：打開時和每次改設定都送一份，聽得懂它說的每一種話，關掉時它要跟著結束")]
     public static void Talk()
     {
         var heard = Path.Combine(NewFolder(), "聽到的.txt");
         // 假的剪片行程：先說兩句，再把聽到的都寫下來
-        using var recorder = new ClipRecorder($"/d /c echo +& echo !broken& echo hello& findstr \"^\" > \"{heard}\"") { Program = Path.Combine(Environment.SystemDirectory, "cmd.exe") };
-        var (changed, problems) = (0, new List<string?>());
+        using var recorder = new ClipRecorder($"/d /c echo +& echo *& echo !broken& echo hello& findstr \"^\" > \"{heard}\"") { Program = Path.Combine(Environment.SystemDirectory, "cmd.exe") };
+        var (changed, problems, turns) = (0, new List<string?>(), 0);
+        recorder.Turned += () => turns++;
         recorder.Changed += () => changed++;
         recorder.Problem += why => { lock (problems) problems.Add(why); };
         var wishes = new Wishes([NewFolder()], ["League of Legends"], On: false);
@@ -222,6 +223,7 @@ public static class ClipTests
         Check.Equal(0, recorder.ProcessId, "關著、也沒有沒剪完的，就不用打開");
         recorder.Follow(wishes with { On = true });
         Until(() => problems.Count > 0, "沒有聽到問題");
+        Check.True(recorder.Working && turns == 1, "它說開始剪了");
         recorder.Follow(wishes with { On = true, Height = 1440 });
         var child = Process.GetProcessById(recorder.ProcessId);
         recorder.Dispose();
@@ -232,6 +234,20 @@ public static class ClipTests
         Check.True(sent.All(w => w.On && w.Folders.SequenceEqual(wishes.Folders)), "內容要一樣");
         recorder.Follow(wishes with { On = true });
         Check.Equal(0, recorder.ProcessId, "結束之後不再打開");
+    }
+
+    [Test("剪片行程說剪完了、或自己停了，都不再擋住更新")]
+    public static void Rests()
+    {
+        foreach (var (says, why) in ((string, string)[])[("echo *& echo .& findstr x", "剪完了"), ("echo *& exit 1", "當掉了")])
+        {
+            using var recorder = new ClipRecorder($"/d /c {says}") { Program = Path.Combine(Environment.SystemDirectory, "cmd.exe") };
+            var turns = new List<bool>();
+            recorder.Turned += () => { lock (turns) turns.Add(recorder.Working); };
+            recorder.Follow(new Wishes([NewFolder()], [], On: true));
+            Until(() => { lock (turns) return turns.Count >= 2; }, why);
+            Check.True(turns is [true, false] && !recorder.Working, why);
+        }
     }
 
     [Test("真的剪片行程：關著而且沒有要剪的，馬上結束；開著就一直等，霜線一走它也走")]

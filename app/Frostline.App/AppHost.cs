@@ -68,6 +68,7 @@ sealed partial class AppHost
         broadcast.Failed += why => ui.BeginInvoke(() => { if (!quitting) tray.Hint("直播模式已停止", why); });
         clips.Changed += () => ui.BeginInvoke(() => window?.Web?.Post("clips", new { }));
         clips.Joined += step => ui.BeginInvoke(() => { window?.Web?.Post("join", step); FollowUpdates(); });
+        clips.Turned += () => ui.BeginInvoke(FollowUpdates);
         clips.Songs.Arrived += file => ui.BeginInvoke(() => _ = AddSongAsync(file, chosen: false));
         clips.Failed += why => ui.BeginInvoke(() => { untold = why; TellClips(); });
         live.Changed += state => ui.BeginInvoke(() => OnLive(state));

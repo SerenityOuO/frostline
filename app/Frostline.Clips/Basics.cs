@@ -26,7 +26,8 @@ public sealed record Wishes(IReadOnlyList<string> Folders, IReadOnlyList<string>
 /// <param name="Note">寫進紀錄檔，不可以有玩家名字和資料夾位置</param>
 /// <param name="Problem">使用者該知道的問題；null＝現在沒事</param>
 /// <param name="Changed">影片多了或少了</param>
-public sealed record Voice(Action<string> Note, Action<string?> Problem, Action Changed);
+/// <param name="Working">true＝開始錄或開始剪；false＝手上的都剪完了，現在被關掉也不會白做</param>
+public sealed record Voice(Action<string> Note, Action<string?> Problem, Action Changed, Action<bool>? Working = null);
 
 /// <summary>剪片行程共用的時鐘（秒）。畫面、聲音、擊殺都換算成同一個時間，剪的時候才對得起來。</summary>
 static class Clock

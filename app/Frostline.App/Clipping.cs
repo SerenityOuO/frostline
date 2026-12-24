@@ -28,6 +28,11 @@ public sealed class Clipping : IDisposable
     /// <summary>使用者該知道的問題；沒事是 null。</summary>
     public string? Problem { get; private set; }
 
+    /// <summary>背景正在錄，或還沒剪完。</summary>
+    public bool Working => recorder.Working;
+    /// <summary><see cref="Working"/> 變了。從背景執行緒來。</summary>
+    public event Action? Turned;
+
     /// <param name="more">開發用：另外轉交給剪片行程的參數，見 <see cref="ClipHost"/></param>
     public Clipping(ISettingsStore settings, string more = "")
     {
@@ -35,6 +40,7 @@ public sealed class Clipping : IDisposable
         Songs = new(() => Folders);
         recorder = new($"--clips {more}");
         recorder.Changed += () => Changed?.Invoke();
+        recorder.Turned += () => Turned?.Invoke();
         recorder.Problem += why =>
         {
             if (why == Problem) return;

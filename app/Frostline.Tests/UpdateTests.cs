@@ -420,7 +420,8 @@ public static partial class UpdateTests
         Check.True(Good(hidden: 60) && Good(GamePhase.Idle, hidden: 60) && !Good(hidden: 59), "視窗收著");
         Check.True(Good(visible: true, away: 300) && !Good(visible: true, hidden: 999, away: 299), "視窗開著");
         foreach (var phase in Enum.GetValues<GamePhase>().Except([GamePhase.Offline, GamePhase.Idle])) Check.True(!Good(phase, hidden: 999, away: 999), $"{phase}");
-        Check.True(!Good(busy: "live", hidden: 999) && !Good(hidden: 999, full: true), "直播中、別的程式佔滿螢幕");
+        Check.True(!Good(hidden: 999, full: true), "別的程式佔滿螢幕");
+        foreach (var busy in new[] { "live", "clips", "join" }) Check.True(!Good(busy: busy, hidden: 999) && !Good(GamePhase.Idle, busy, visible: true, away: 999), busy);
     }
 
     [Test("更新的介面：開發版不更新；查詢、看過、不能換時的回答都對")]

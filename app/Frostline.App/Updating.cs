@@ -25,7 +25,7 @@ public sealed class Updating : IDisposable
 
     /// <summary>開發版沒有。</summary>
     public Updater? Updater { get; }
-    /// <summary>現在不能換的原因：game 選角或對局中、live 直播中、join 正在匯出影片。</summary>
+    /// <summary>現在不能換的原因：game 選角或對局中、live 直播中、clips 正在錄或剪、join 正在匯出影片。</summary>
     public string? Busy { get; set; }
     public UpdateArrival? Arriving { get; set; }
     /// <summary>把自己交給換檔程式，由 AppHost 給。</summary>

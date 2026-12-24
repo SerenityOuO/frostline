@@ -26,6 +26,11 @@ sealed class ClipRecorder(string arguments = "--clips") : IDisposable
     /// <summary>使用者該知道的問題；null＝沒事了。</summary>
     public event Action<string?>? Problem;
 
+    /// <summary>正在錄，或還有沒剪完的。行程停了就不算。</summary>
+    public bool Working { get; private set; }
+    /// <summary><see cref="Working"/> 變了。從背景執行緒來。</summary>
+    public event Action? Turned;
+
     /// <summary>照這份設定做。該跑卻沒在跑就打開，所以隨時可以再叫一次；已經在跑的，下一場就會照新的。</summary>
     public void Follow(Wishes wishes)
     {
@@ -75,6 +80,7 @@ sealed class ClipRecorder(string arguments = "--clips") : IDisposable
     {
         while (process.StandardOutput.ReadLine() is { } line) // 行程結束才會讀完
             if (line == "+") Changed?.Invoke();
+            else if (line is "*" or ".") Turn(line == "*");
             else if (line.StartsWith('!')) Problem?.Invoke(line.Length > 1 ? line[1..] : null);
             else Log.Info("自動剪片：" + line);
         process.WaitForExit();
@@ -85,9 +91,17 @@ sealed class ClipRecorder(string arguments = "--clips") : IDisposable
             process.Dispose();
             if (closing) return;
         }
+        Turn(false);
         if (code != 0) Log.Warn($"剪片行程停了（{code}）");
         // 正要結束時又打開，或是當掉了：再開一次。隔一下是怕它一打開就當掉，一直重來
         if (wanted is { On: true } again) Task.Delay(code == 0 ? 1000 : 20_000).ContinueWith(_ => { if (ReferenceEquals(wanted, again)) Follow(again); });
+    }
+
+    void Turn(bool on)
+    {
+        if (Working == on) return;
+        Working = on;
+        Turned?.Invoke();
     }
 
     /// <summary>霜線要結束了。正在錄的會收好、正在剪的先停，下次打開再接著做。</summary>

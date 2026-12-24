@@ -429,9 +429,11 @@ await Task.WhenAll(
         var (output, folder) = (Path.Combine(root, "空的"), Path.Combine(root, "空的", "暫存", "一場"));
         Directory.CreateDirectory(folder);
         Played(10).Save(folder);
+        var turns = "";
         using var enough = new CancellationTokenSource(4000);
-        try { await new Runner(() => new([output], []), Quiet(), LiveGame.Official, () => null).RunAsync(enough.Token); } catch (OperationCanceledException) { }
+        try { await new Runner(() => new([output], []), Quiet() with { Working = on => turns += on ? "*" : "." }, LiveGame.Official, () => null).RunAsync(enough.Token); } catch (OperationCanceledException) { }
         True(!Directory.Exists(folder) && Directory.GetFiles(output).Length == 0, "應該清乾淨");
+        Same("*.", turns, "開始剪、剪完各說一次");
         return null;
     }),
     Try("片庫：列出、收藏、刪除、滿了刪舊的，自己在檔案總管刪掉也不會亂", async () =>
