@@ -12,7 +12,7 @@
 </picture></a>
 </p>
 
-Windows 專用，不用註冊 ・ [用之前請先看](#用之前請先看)
+![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-3fb4d8?style=for-the-badge) ![繁體中文](https://img.shields.io/badge/介面-繁體中文-5a6fe0?style=for-the-badge) ![MIT](https://img.shields.io/badge/授權-MIT-9a45ea?style=for-the-badge)
 
 </div>
 
