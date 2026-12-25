@@ -50,7 +50,7 @@ public static class ClipTests
     {
         var (folder, binned) = (NewFolder(), new List<string>());
         var (recycle, store) = (Library.Recycle, NewSettings(folder));
-        Library.Recycle = file => { binned.Add(Path.GetFileName(file)); File.Delete(file); };
+        Library.Recycle = file => { File.Delete(file); binned.Add(Path.GetFileName(file)); };
         try
         {
             var clips = new Clipping(store);
