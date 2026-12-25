@@ -58,6 +58,7 @@ public sealed class Fetch(HttpClient http)
         var have = File.Exists(part) ? new FileInfo(part).Length : 0;
         if (have == size) return true;
         if (have > size) have = 0;
+        if (have > 0) { step((double)have / size); tell(); } // 接著抓的，還沒連上就是上次停的地方，不要先掉回零
         var begun = false; // 開始有資料了
         using var stall = CancellationTokenSource.CreateLinkedTokenSource(ct);
         try

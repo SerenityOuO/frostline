@@ -63,9 +63,12 @@ public static partial class UpdateTests
                 Check.True(setup.View.Problem!.Contains("接著下載") && !FfmpegSetup.Done, setup.View.Problem!);
                 site.CutAfter = -1;
                 site.Hold = new();
+                var first = 0.0;
+                setup.Changed += () => { if (first == 0 && site.Asked.Count == 1 && setup.Part is { } part) first = part; };
                 setup.Start();
-                Check.True(setup.View is { Part: 0, Problem: null }, "再按一次，剛剛的原因就收掉");
-                await Until(() => setup.Part > .3, "下載一半");
+                Check.True(setup.View is { Part: not null, Problem: null }, "再按一次，剛剛的原因就收掉");
+                await Until(() => setup.Part > .35, "下載一半");
+                Check.True(first is > .2 and < .35, $"還沒連上網站，進度就要從上次停的地方開始，不能先掉回零：{first:0.00}");
                 setup.Paused = true;
                 await Until(() => setup.Part is null, "開打了就停");
                 Check.Equal(new FfmpegView(3, null, null, true), setup.View, "等打完");
