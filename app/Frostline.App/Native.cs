@@ -19,7 +19,16 @@ static unsafe class Native
 {
     // ── 視窗 ──
     public const int WM_CLOSE = 0x10, WM_SETTINGCHANGE = 0x1A, WM_WINDOWPOSCHANGING = 0x46, WM_CONTEXTMENU = 0x7B, WM_NCCALCSIZE = 0x83, WM_NCHITTEST = 0x84, WM_SYSCOMMAND = 0x112, WM_HOTKEY = 0x312, WM_APP = 0x8000;
-    public const int SC_MAXIMIZE = 0xF030;
+    public const int WM_NCLBUTTONDOWN = 0xA1, WM_POPUPSYSTEMMENU = 0x313, HTCAPTION = 2;
+    public const int SC_MAXIMIZE = 0xF030, SC_RESTORE = 0xF120;
+    [DllImport("user32.dll")] public static extern bool PostMessageW(nint window, int message, nint w, nint l);
+    [DllImport("user32.dll")] public static extern bool ReleaseCapture();
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
+    /// <summary>左鍵現在真的按著。問的是實體按鍵，所以要看左右鍵有沒有對調。</summary>
+    public static bool LeftIsDown => GetAsyncKeyState(GetSystemMetrics(23) != 0 ? 2 : 1) < 0;
+    /// <summary>滑鼠現在的位置，包成視窗訊息要的樣子。</summary>
+    public static nint CursorParam() => GetCursorPos(out var at) ? (nint)((at.Y & 0xFFFF) << 16 | (at.X & 0xFFFF)) : 0;
     public const int HTTOP = 12, HTTOPLEFT = 13, HTTOPRIGHT = 14;
     public const int GWL_EXSTYLE = -20, GWL_STYLE = -16;
     public const nint WS_FRAME = 0xC40000; // WS_CAPTION | WS_THICKFRAME

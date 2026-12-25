@@ -57,6 +57,7 @@ function pickVersion() {
 }
 function apply(patch) {
   Object.assign(state, patch)
+  if ('version' in patch || 'bracket' in patch) stale()
   pickVersion()
   for (const fn of listeners) fn(patch)
 }
@@ -72,6 +73,17 @@ export function set(patch) {
   apply(patch)
 }
 
+// 要數電腦上開著哪些程式的，一次約 0.1 秒：上次的先拿去畫，新的到了再換上。later 是新的那一份，本來就是新的就沒有
+const lately = new Map()
+export async function recall(path) {
+  const fresh = api(path).then(got => { lately.set(path, got); return got })
+  fresh.catch(() => {})
+  if (!lately.has(path)) return { now: await fresh.catch(() => null), later: null }
+  return { now: lately.get(path), later: fresh }
+}
+/** 滑鼠移到按鈕上就先問，按下去時已經有了 */
+export const warm = (...paths) => { for (const path of paths) recall(path) }
+
 /** 剛改的設定存好了，再問才會是新的 */
 export const settled = () => saving
 
@@ -82,10 +94,23 @@ export const stats = file => {
 // 只有 ARAMKit 有的東西（選取率、藍紅方、出裝）。拿不到是 null，平均照樣能看
 export const extra = file => stats(file).catch(() => null)
 // 幾個網站的平均，主程式照存下來的分段與版本算好；剛改完設定要等它存好再問。
-// 主程式的資料會更新，所以這裡不留，每次打開頁面都問；sources 是這份用哪幾站的哪一份算的
+// 主程式每次都要重讀三站的檔案，慢的時候要 0.3 秒，換頁不能等它：問過的先用上次的，背後再問一次給下次用。
+// 資料真的換了，whenNewer 和下面都會走 apply，那時全部丟掉重問。sources 是這份用哪幾站的哪一份算的
+const averages = new Map()
+let turn = 0   // 丟掉過幾次；丟掉之前問的，回來時已經是舊的
+/** 知道資料換了：下次重新問，不先拿舊的 */
+export const stale = () => { averages.clear(); turn++ }
 export async function avg(file) {
   await saving
-  const got = await api(`avg/${file}`), kit = got.sources?.[0], { version, dataDate } = state.info
+  const fresh = ask(file)
+  if (!averages.has(file)) return fresh
+  fresh.catch(() => {})
+  return averages.get(file)
+}
+async function ask(file) {
+  const mine = turn, got = await api(`avg/${file}`)
+  if (mine === turn) averages.set(file, got)
+  const kit = got.sources?.[0], { version, dataDate } = state.info
   // ARAMKit 換了新的一份：手上的版本清單也要跟著換，不然選取率、出裝會是上一份的
   if (kit?.version && (kit.version !== version || (kit.date && kit.date !== dataDate))) {
     await versionList().catch(() => {})

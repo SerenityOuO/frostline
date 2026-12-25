@@ -3,7 +3,7 @@ import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { ROOT, WIDTHS, read, view, saved, errors, js, until, open, click, type, press, push, tell, sent, size, calm, wait, hint, percent, squeezed } from './edge.mjs'
+import { ROOT, WIDTHS, read, view, saved, errors, js, until, open, click, type, press, push, tell, sent, size, calm, wait, hint, percent, squeezed, spot, hold, drop } from './edge.mjs'
 import { STATES, RARE, ready, scores, show, want } from './states.mjs'
 
 const ALL = { ...STATES, ...RARE }
@@ -141,7 +141,7 @@ test('小視窗的標題列就是選單；放大縮小會跟主程式說，也�
   }
   await size(460)
   await click('#titlebar [title^="展開"]')
-  await until(`chrome.webview.sent.at(-1)?.type === 'size'`, '跟主程式說')
+  await until(`chrome.webview.sent.at(-1)?.data?.small === false`, '跟主程式說')
   assert.deepEqual(await last(), { type: 'size', data: { small: false } })
   assert.equal(await js(`document.querySelector('#outlet').classList.contains('sizing')`), true, '視窗換好之前，舊的那一頁先收起來')
   await at('#/', '總覽')
@@ -149,7 +149,7 @@ test('小視窗的標題列就是選單；放大縮小會跟主程式說，也�
   await click('#nav a[href="#/augments"]')
   await at('#/augments')
   await click('#titlebar [title^="收成"]')
-  await until(`chrome.webview.sent.at(-1)?.type === 'size'`, '跟主程式說')
+  await until(`chrome.webview.sent.at(-1)?.data?.small === true`, '跟主程式說')
   assert.deepEqual(await last(), { type: 'size', data: { small: true } })
   assert.equal(await js(`document.querySelector('#outlet').classList.contains('sizing')`), true, '視窗換好之前，舊的那一頁先收起來')
   await at('#/live')
@@ -376,3 +376,38 @@ test('圖片全都拿不到時，畫面上一張破圖都沒有', async () => {
 })
 
 test('整輪下來頁面沒有出錯', () => assert.deepEqual(errors, []))
+
+test('換頁不等慢的資料：回對局頁先用上次的平均，設定頁先畫上次的聲音清單；換大小不走換頁的動畫', async () => {
+  await size(460)
+  view.give.broadcast = { running: false, sounds: [] }
+  await open('#/live', '.live', { motion: 'on' })
+  await click('#titlebar .at-settings')
+  await at('#/settings')
+  // 之後這幾個一直不回答
+  await js(`{ const old = fetch; window.fetch = (u, o) => /avg|broadcast|sounds/.test(u) ? new Promise(() => {}) : old(u, o); window.moves = 0; const vt = document.startViewTransition; document.startViewTransition = function (f) { moves++; return vt.call(this, f) } } void 0`)
+  await click('#titlebar .brand')
+  await until(`!!document.querySelector('.live')`, '對局頁')
+  await click('#titlebar .at-settings')
+  await until(`!!document.querySelector('.settings')`, '設定頁')
+  await until(`!('plain' in document.documentElement.dataset)`, '動完有收乾淨')
+  await size(1280)
+  const before = await js('moves')
+  await click('#titlebar [title^="收成"]')
+  await until(`!!document.querySelector('.live') && !document.querySelector('.sizing')`, '收成小視窗')
+  assert.equal(await js('moves'), before)
+})
+
+test('標題列空白的地方：拖了才說要拖，按兩下、按右鍵也會說；按在按鈕上的不算', async () => {
+  await size(1280)
+  await open('#/live', '.live')
+  const said = () => js(`chrome.webview.sent.map(m => m.type).filter(t => ['drag', 'twice', 'menu'].includes(t)).join()`)
+  const gap = await spot('#titlebar .grow'), button = await spot('#titlebar .find'), far = p => ({ x: p.x + 40, y: p.y + 30 })
+  await hold(gap, { x: gap.x + 1, y: gap.y }); await drop(gap)
+  assert.equal(await said(), '', '只是點一下')
+  await hold(button, far(button)); await drop(far(button))
+  assert.equal(await said(), '', '從按鈕上開始的不算')
+  await hold(gap, far(gap)); await drop(far(gap))
+  assert.equal(await said(), 'drag', '一次拖只說一次')
+  await js(`for (const type of ['dblclick', 'contextmenu']) for (const at of ['.grow', '.find']) document.querySelector('#titlebar ' + at).dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }))`)
+  assert.equal(await said(), 'drag,twice,menu')
+})

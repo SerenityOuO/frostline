@@ -1395,6 +1395,13 @@ public static partial class AppTests
         Check.True(corner.X > outer.Left && client.Width < outer.Width);
 
         nint Hit(int x, int y) => SendMessageW(hwnd, Native.WM_NCHITTEST, 0, (y & 0xFFFF) << 16 | (x & 0xFFFF));
+        w.TitleTwice(); Hide(w); Pump(TimeSpan.FromMilliseconds(100)); Hide(w);
+        Check.Equal(WindowState.Maximized, w.WindowState, "標題列按兩下放到最大");
+        w.TitleTwice(); Pump(TimeSpan.FromMilliseconds(100)); Hide(w);
+        Check.Equal(WindowState.Normal, w.WindowState, "再按兩下還原");
+        Native.GetWindowRect(hwnd, out var same); Check.Equal(outer, same);
+        w.Drag(); Pump(TimeSpan.FromMilliseconds(100));
+        Native.GetWindowRect(hwnd, out same); Check.Equal(outer, same, "滑鼠沒按著就不拖，不然視窗會黏在滑鼠上");
         Check.Equal(12, Hit(outer.Left + outer.Width / 2, outer.Top + 2), "上緣可以拉");
         Check.Equal(13, Hit(outer.Left + 12, outer.Top + 2), "左上角可以拉");
         Check.Equal(10, Hit(outer.Left + 2, outer.Top + outer.Height / 2), "左緣可以拉");
@@ -1459,6 +1466,7 @@ public static partial class AppTests
         Check.Equal(("maximize", ""), heard[1]);
         w.Web!.Post("live", new LiveState { Phase = GamePhase.Game });
         Wait(() => Run("got.join()") == "\"live:game\"", "網頁收到主程式的訊息");
+        Check.True(!w.Web.View.CoreWebView2.Settings.IsNonClientRegionSupportEnabled, "打開的話每換一次頁，畫面這條執行緒會被占住約 2 秒，按什麼都沒反應");
 
         Run("window.out = '等'; fetch('https://example.com/').then(() => out = '通了', () => out = '擋住')");
         Wait(() => Run("out") != "\"等\"", "外站要求有結果");

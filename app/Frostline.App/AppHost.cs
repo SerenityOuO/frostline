@@ -210,6 +210,9 @@ sealed partial class AppHost
             case "minimize": window!.WindowState = WindowState.Minimized; break;
             case "maximize": window!.WindowState = window.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized; break;
             case "close": window!.HideToTray(); break;
+            case "drag": window!.Drag(); break;
+            case "twice": window!.TitleTwice(); break;
+            case "menu": window!.TitleMenu(); break;
             case "size" when data.ValueKind == JsonValueKind.Object && data.TryGetProperty("small", out var small) && small.ValueKind is JsonValueKind.True or JsonValueKind.False: window!.Resize(wide: small.ValueKind == JsonValueKind.False); break;
             case "open" when data.ValueKind == JsonValueKind.Object && data.TryGetProperty("url", out var url) && url.ValueKind == JsonValueKind.String: WebPane.OpenOutside(url.GetString()); break;
             case "wipeRatings": _ = WipeAsync(); break;

@@ -1,7 +1,7 @@
 // 網址形式：#/champions/157。上一頁的去處依「從哪裡來」決定：
 //   從搜尋點內容（英雄、海克斯、裝備）→ 返回時回到搜尋，打過的字還在
 //   從搜尋點功能（頁面、設定）→ 直接過去，返回到它平常的上一層
-import { transition } from './motion.js'
+import { play, transition } from './motion.js'
 
 const HOME = '/live'   // 打開程式第一個看到的，也是最上層
 const routes = []
@@ -61,7 +61,7 @@ async function show(shared, scrollTo, after) {
   try { view = await page(target.params) } catch (e) { view = failure(e) }
   await after
   if (mine !== token) return
-  const moved = await transition(() => {
+  const change = () => {
     current?.dispose?.()
     view.mount?.()   // 舊的那一頁已經拍下來了，要從那邊拿東西過來的現在才拿
     current = view
@@ -70,7 +70,10 @@ async function show(shared, scrollTo, after) {
     outlet.scrollTop = scrollTo
     document.title = `${view.title ?? target.route.meta.title} · 霜線`
     hooks.onRoute(target)
-  }, shared, view.home)
+  }
+  // 視窗剛換大小的不走換頁的動畫：那要先把整個畫面拍下來，還會被換大小打斷
+  const moved = after ? change() : await transition(change, shared, view.home)
+  if (after) play(view.el, [{ opacity: 0 }, { opacity: 1 }], 140)
   view.entered?.(moved)
 }
 function failure(e) {

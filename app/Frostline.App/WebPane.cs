@@ -57,7 +57,7 @@ sealed class WebPane : IDisposable
 
         var core = View.CoreWebView2;
         var s = core.Settings;
-        s.IsNonClientRegionSupportEnabled = true; // 網頁的 app-region: drag 才能拖動視窗
+        s.IsNonClientRegionSupportEnabled = false; // 不可以打開：每換一次頁，這條執行緒會被 WebView2 占住約 2 秒，網頁問的都要排隊。拖標題列由網頁說一聲，見 MainWindow.Drag
         s.AreDefaultContextMenusEnabled = s.AreDevToolsEnabled = s.IsStatusBarEnabled = s.IsBuiltInErrorPageEnabled = false;
         s.IsZoomControlEnabled = s.IsPinchZoomEnabled = s.IsSwipeNavigationEnabled = s.AreBrowserAcceleratorKeysEnabled = false;
         s.IsPasswordAutosaveEnabled = s.IsGeneralAutofillEnabled = s.AreHostObjectsAllowed = false;

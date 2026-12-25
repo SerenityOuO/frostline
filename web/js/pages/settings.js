@@ -1,6 +1,6 @@
 import { arrange, h } from '../core/dom.js'
 import { RATINGS } from '../core/features.js'
-import { api, lag, res, state, set, settled, onChange, ZOOMS } from '../core/data.js'
+import { api, lag, recall, res, state, set, settled, stale, onChange, ZOOMS } from '../core/data.js'
 import { host, send, hear, openOutside } from '../core/host.js'
 import { segmented, section, toggle } from '../ui/controls.js'
 import { flip, play, still } from '../core/motion.js'
@@ -52,6 +52,7 @@ function siteRows(first) {
     const [got] = await Promise.all([api('sources/renew', { method: 'POST', body: '{}' }).catch(() => null), new Promise(r => setTimeout(r, still() ? 0 : 1100))])   // 線至少走完一趟
     box.classList.remove('busy')
     const changed = !!got && show(got.sources)
+    if (changed) stale()
     say(h('span', null, got?.paused ? '打完會自己更新' : !got?.asked ? '有網站連不上，晚點再試' : changed ? '更新好了' : '已經是最新的'))
     timer = setTimeout(ready, 6000)
   }
@@ -93,7 +94,7 @@ function broadcast(first) {
   draw(first)
   const forget = hear('broadcast', refresh)
   addEventListener('focus', refresh) // 切出去開了別的程式，回來清單要是新的
-  return { rows: [row('直播模式（DC 選 720P 也清楚）', null, live, 'live'), title, list, more], dispose: () => { forget(); removeEventListener('focus', refresh) } }
+  return { rows: [row('直播模式（DC 選 720P 也清楚）', null, live, 'live'), title, list, more], draw, dispose: () => { forget(); removeEventListener('focus', refresh) } }
 }
 
 // 影片存在哪裡、錄誰的聲音。平常會勾的（遊戲、麥克風、Discord）固定在上面，其他開著的程式收起來
@@ -122,7 +123,7 @@ function clipRows(films, first) {
   const forget = [hear('clips', again), onChange(patch => { if ('clipFolders' in patch) again() })]
   addEventListener('focus', reopen)
   return {
-    problem, tool, dispose: () => { for (const stop of forget) stop(); tool.dispose(); removeEventListener('focus', reopen) },
+    problem, tool, list, dispose: () => { for (const stop of forget) stop(); tool.dispose(); removeEventListener('focus', reopen) },
     rows: [row('影片存在哪裡', '換了地方，之前的影片還是看得到。', h('div', { class: 'set-place' }, folder, h('button', { class: 'btn quiet', type: 'button', onClick: () => send('clipFolder') }, '更改')), 'clipFolder'),
       row('錄誰的聲音', null, null, 'clipSounds'), usual, more],
   }
@@ -167,7 +168,8 @@ function gameRows(first, champions) {
 }
 
 export default async function settings() {
-  const [about, sites, live, cast, films, sounds] = await Promise.all(['about', 'sources', 'live', 'broadcast', 'clips', 'clips/sounds'].map(p => api(p).catch(() => null)))
+  const [[about, sites, live, films], { now: cast, later: castLater }, { now: sounds, later: soundsLater }] = await Promise.all([
+    Promise.all(['about', 'sources', 'live', 'clips'].map(p => api(p).catch(() => null))), recall('broadcast'), recall('clips/sounds')])
   const [mine, champions] = await Promise.all([myGames().catch(() => null), res('champions').catch(() => ({}))]), games = mine && gameRows(mine, champions)
   const controls = {} // 設定名稱 → 畫面上的開關
   const behind = lag(live?.gameVersion)   // 遊戲改版了、統計還沒跟上（或反過來），平常是空的
@@ -224,6 +226,8 @@ export default async function settings() {
           h('p', null, `霜線不是 Riot Games 的產品，也沒有得到 Riot 認可。Riot 的規定不允許第三方工具顯示海克斯勝率${RATINGS ? '或推算隱藏分' : ''}，請自己衡量帳號風險。`),
           h('p', null, '想看別人怎麼說：', out('OP.GG', 'https://op.gg/zh-tw/lol/modes/aram-mayhem'), '　', out('Blitz', 'https://blitz.gg/lol/aram-mayhem'), '　', out('ARAMKit 部落格', 'https://aramkit.com/zh-TW/blog')),
           about ? h('p', { class: 'num' }, `霜線 ${about.version}　統計快取 ${about.cacheMB} MB　記憶體 ${about.memoryMB} MB`) : null))))))
+  castLater?.then(got => stream?.draw(got), () => {})
+  soundsLater?.then(got => clips?.list(got), () => {})
   // 從搜尋點某個開關進來：直接捲到那一項，亮一下
   const entered = () => {
     const at = history.state?.focus && el.querySelector(`#set-${history.state.focus}`)

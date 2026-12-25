@@ -1,6 +1,6 @@
 import { h, sign, $ } from './core/dom.js'
 import { RATINGS } from './core/features.js'
-import { boot, state, set, onChange, ZOOMS } from './core/data.js'
+import { boot, state, set, onChange, warm, ZOOMS } from './core/data.js'
 import { route, start, go, back, hooks, refresh } from './core/router.js'
 import { openSearch, bindSearch, glass } from './ui/search.js'
 import { host, send } from './core/host.js'
@@ -61,7 +61,7 @@ const resize = small => async () => {
   if (outlet.classList.contains('sizing')) {   // 本來就在那一頁，不會換頁
     outlet.classList.remove('sizing')
     outlet.scrollTop = top
-    play(outlet.firstChild, [{ opacity: 0 }, { opacity: 1 }], 300)
+    play(outlet.firstChild, [{ opacity: 0 }, { opacity: 1 }], 140)
   }
   sizing = false
 }
@@ -90,6 +90,24 @@ function chrome() {
       h('button', { type: 'button', 'aria-label': '最小化', onClick: act('minimize') }, h('i', { class: 'w-min' })),
       h('button', { class: 'wide-only', type: 'button', 'aria-label': '放大或還原', onClick: act('maximize') }, h('i', { class: 'w-max' })),
       h('button', { type: 'button', 'aria-label': '收到系統匣', class: 'x', onClick: act('close') }, h('i', { class: 'w-x' })))] : []))
+}
+
+// 標題列空白的地方：拖著走、按兩下放大或還原、按右鍵出視窗選單。真的做的是主程式。
+// 不用 CSS 的 app-region：WebView2 每換一次頁都要為它忙 2 秒，那段時間按什麼都沒反應
+function grip(bar) {
+  const empty = e => !e.target.closest('button, a, input')
+  let from = null
+  bar.addEventListener('pointerdown', e => { from = e.button === 0 && e.pointerType === 'mouse' && empty(e) ? e : null })
+  addEventListener('pointermove', e => {
+    if (!from) return
+    if (!(e.buttons & 1)) { from = null; return }
+    if (Math.hypot(e.screenX - from.screenX, e.screenY - from.screenY) < 3) return   // 只是點一下
+    from = null
+    send('drag')
+  })
+  addEventListener('pointerup', () => { from = null })
+  bar.addEventListener('dblclick', e => { if (empty(e)) send('twice') })
+  bar.addEventListener('contextmenu', e => { if (empty(e)) { e.preventDefault(); send('menu') } })
 }
 
 function navigation() {
@@ -139,12 +157,15 @@ addEventListener('keydown', e => {
   if (next && next !== now) set({ zoom: next })
 })
 
+addEventListener('pointerover', e => { if (e.target.closest?.('.at-settings, .nav a[href="#/settings"]') && !e.target.closest('[aria-current]')) warm('broadcast', 'clips/sounds') })
+
 // 內容捲到玻璃底下了，標題列的下緣才畫那條細線
 $('#outlet').addEventListener('scroll', e => document.body.classList.toggle('scrolled', e.target.scrollTop > 2), { passive: true })
 
 await boot()
 theme()
 chrome()
+grip($('#titlebar'))
 navigation()
 bindSearch()
 hooks.reopenSearch = q => openSearch(q)

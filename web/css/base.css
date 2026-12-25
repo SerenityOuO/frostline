@@ -24,9 +24,8 @@ b, strong { font-weight: 600; }
 ::selection { background: color-mix(in srgb, var(--gain) 35%, transparent); }
 
 /* 標題列 */
-.titlebar { grid-column: 1 / -1; display: flex; align-items: center; gap: 2px; padding: 0 var(--s3) 0 var(--s5); app-region: drag; -webkit-app-region: drag; position: relative; z-index: 5; }
-.titlebar > * { app-region: no-drag; -webkit-app-region: no-drag; }
-.titlebar .grow { app-region: drag; -webkit-app-region: drag; align-self: stretch; }
+.titlebar { grid-column: 1 / -1; display: flex; align-items: center; gap: 2px; padding: 0 var(--s3) 0 var(--s5); position: relative; z-index: 5; }
+.titlebar .grow { align-self: stretch; }
 /* 圖示按鈕：滑過去亮起來，放大鏡往前探一下 */
 .sign { width: 16px; height: 16px; display: block; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .act { flex: none; width: 36px; height: 30px; display: grid; place-items: center; border-radius: 9px; color: var(--ink-3); transition: color var(--d1), background var(--d2); }
@@ -67,6 +66,7 @@ kbd { font: 400 11px/1 var(--font-num); padding: 4px 6px; border-radius: 4px; ba
 ::view-transition-old(root) { animation: vt-out 130ms linear both; }
 ::view-transition-new(root) { animation: vt-in 300ms 70ms var(--ease) both; }
 ::view-transition-old(frostline), ::view-transition-new(frostline) { height: 100%; width: 100%; object-fit: fill; }
+:root[data-plain]::view-transition-group(*) { animation-duration: 200ms; } :root[data-plain]::view-transition-old(root) { animation-duration: 80ms; } :root[data-plain]::view-transition-new(root) { animation: vt-in 180ms var(--ease) both; }
 @keyframes vt-out { to { opacity: 0; } }
 @keyframes vt-in { from { opacity: 0; } }
 .titlebar { view-transition-name: titlebar; } .nav { view-transition-name: nav; }

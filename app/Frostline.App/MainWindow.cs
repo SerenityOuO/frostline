@@ -139,6 +139,18 @@ sealed partial class MainWindow : Window
         Native.SetWindowPos(handle, 0, place.Left, place.Top, place.Width, place.Height, Native.SWP_FRAMECHANGED | Native.SWP_NOOWNERZORDER);
     }
 
+    // ── 網頁畫的標題列：拖、按兩下、按右鍵，都交給系統照平常的標題列做。用寄的，不在網頁的訊息裡等它做完 ──
+
+    /// <summary>從現在的滑鼠位置開始拖視窗。靠邊排列、把最大化的拖下來，都是系統原本的行為。</summary>
+    public void Drag()
+    {
+        if (full || !Native.LeftIsDown) return; // 已經放開了還叫系統拖，視窗會黏在滑鼠上
+        Native.ReleaseCapture();
+        Native.PostMessageW(handle, Native.WM_NCLBUTTONDOWN, Native.HTCAPTION, Native.CursorParam());
+    }
+    public void TitleTwice() => Native.PostMessageW(handle, Native.WM_SYSCOMMAND, Native.IsZoomed(handle) ? Native.SC_RESTORE : Native.SC_MAXIMIZE, 0);
+    public void TitleMenu() => Native.PostMessageW(handle, Native.WM_POPUPSYSTEMMENU, 0, Native.CursorParam());
+
     unsafe nint OnWindowMessage(nint window, int message, nint w, nint l, ref bool handled)
     {
         switch (message)
