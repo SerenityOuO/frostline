@@ -1,16 +1,19 @@
-// 自己的戰績：對局頁的那條線、戰績頁的數字與篩選、設定頁的清除與還原。記了什麼是主程式的事，這裡只看畫面和送出去的要求。
+// 自己的戰績：對局頁的那條線、戰績頁的數字、篩選和點開、設定頁的清除與還原。記了什麼是主程式的事，這裡只看畫面和送出去的要求。
 import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { read, view, errors, js, until, open, click, type, press, push, tell, size, wait, hint, fits } from './edge.mjs'
+import { read, view, errors, js, until, open, click, type, press, push, tell, size, wait, hint, fits, squeezed } from './edge.mjs'
 import { STATES, ready } from './states.mjs'
 
 const FULL = await read('ui/games.json')
+const [champions, augments, styles] = await Promise.all(['champions', 'augments', 'archetypes'].map(n => read(`aramkit/res-${n}.json`)))
 const q = JSON.stringify
 const texts = selector => js(`[...document.querySelectorAll(${q(selector)})].filter(e => e.checkVisibility()).map(e => e.innerText.replace(/\\s+/g, ' ').trim())`)
 const text = async selector => (await texts(selector))[0] ?? null
 const give = (games, ended = null) => { view.give.games = { games, ended } }
-const count = (key, value) => FULL.games.filter(g => g[key] === value)
-const result = list => `${list.filter(g => g.result === 'win').length} 勝 ${list.filter(g => g.result === 'loss').length} 敗`
+const won = list => list.filter(g => g.result === 'win').length, lost = list => list.filter(g => g.result === 'loss').length
+const result = list => `${won(list)} 勝 ${lost(list)} 敗`
+const played = list => list.filter(g => g.result === 'win' || g.result === 'loss')
+const last20 = list => played(list).slice(0, 20)
 /** 假的主程式：刪除和復原真的會改清單，並記下網頁送來什麼 */
 const serve = () => js(`{ window.asked = []; let games = ${q(view.give.games.games)}; const all = games, old = fetch
   window.fetch = (u, o) => { if (o?.method !== 'POST') return old(u, o)
@@ -56,7 +59,7 @@ test('從對局頁進去：按標題看全部，按頭像直接到那一場；�
   await open('#/live', '#recent .beat')
   await click('#recent h2 a')
   await until(`document.body.dataset.page === '/games'`, '戰績頁')
-  assert.equal(await text('.games-total'), result(FULL.games))
+  assert.equal(await text('.games-total'), result(last20(FULL.games)))
   await js('history.back()')
   await until(`document.body.dataset.page === '/live' && document.querySelectorAll('#recent .beat').length`, '回到對局')
   const target = FULL.games.filter(g => g.result !== 'remake')[7]
@@ -81,43 +84,165 @@ test('從搜尋進去：打「戰績」或「輸贏」都直接到，返回不�
   }
 })
 
-test('戰績頁：總數、每位英雄、每一派都和紀錄對得上；重開的和不知道輸贏的不算；不到 30 場不寫勝率', async () => {
-  const [champions, styles] = await Promise.all([read('aramkit/res-champions.json'), read('aramkit/res-archetypes.json')])
+const names = g => [champions[g.champion].name, ...g.augments.map(a => augments[a].name)]
+const shown = () => js(`[...document.querySelectorAll('.game')].map(e => +e.id.slice(5))`)
+const ids = list => list.map(g => g.id)
+
+test('戰績頁最上面：近 20 場的勝率、平均 KDA、正在幾連勝；個人紀錄從全部場次裡找，按了直接到那一場', async () => {
   await open('#/games', '.games .game')
-  assert.equal(await text('.games-total'), result(FULL.games))
-  for (const [at, key, name] of [[1, 'champion', id => champions[id].name], [2, 'style', id => styles[id].name]]) {
-    await js(`document.querySelectorAll('.tally')[${at - 1}].querySelector('.more:not([hidden])')?.click()`)
-    const rows = await js(`[...document.querySelectorAll('.tally')[${at - 1}].querySelectorAll('.tally-row')].map(r => [r.querySelector('.tally-name').textContent, r.querySelector('.tally-say').textContent, +r.querySelector('.won').style.getPropertyValue('--n'), +r.querySelector('.lost').style.getPropertyValue('--n')])`)
-    const real = FULL.games.filter(g => g[key] && g.result !== 'remake'), keys = [...new Set(real.map(g => g[key]))]
-    assert.equal(rows.length, keys.length, key)
-    for (const id of keys) {
-      const list = real.filter(g => g[key] === id), [won, lost] = ['win', 'loss'].map(r => list.filter(g => g.result === r).length)
-      assert.deepEqual(rows.find(r => r[0] === name(id)), [name(id), result(list), won, lost])
-    }
+  const recent = last20(FULL.games), sum = key => recent.reduce((n, g) => n + (g.score?.[key] ?? 0), 0)
+  assert.deepEqual(await texts('.form h2, .form-rate, .form-say p:last-child span'), ['近 20 場', `${Math.round(won(recent) / 20 * 100)} %`, result(recent), `KDA ${((sum('kills') + sum('assists')) / sum('deaths')).toFixed(2)}`])
+  assert.equal(await js(`document.querySelectorAll('.trail .beat').length`), 20)
+  const streak = played(FULL.games).findIndex(g => g.result !== FULL.games[0].result)
+  assert.equal(await text('.beat-run'), `${streak} 連勝`)
+
+  const best = key => FULL.games.filter(g => g.score && g.result !== 'remake').reduce((a, g) => g.score[key] > a.score[key] ? g : a)
+  let run = 0, most = 0
+  for (const g of played(FULL.games)) { run = g.result === 'win' ? run + 1 : 0; most = Math.max(most, run) }
+  const damage = best('damage'), kills = best('kills'), penta = FULL.games.find(g => g.score?.pentas)
+  assert.deepEqual(await texts('.record'), [`${damage.score.damage.toLocaleString('en-US')} 最高傷害`, `${kills.score.kills} 最多擊殺`, '1 次 五殺', `${most} 場 最長連勝`])
+  for (const [at, g] of [[1, damage], [3, penta]]) {
+    await click(`.record:nth-child(${at})`)
+    await until(`(() => { const r = document.querySelector('#game-${g.id}')?.getBoundingClientRect(); return r && r.top > 0 && r.bottom < innerHeight })()`, '捲到那一場')
   }
-  const many = Array.from({ length: 30 }, (_, i) => ({ ...FULL.games[0], id: 1000 + i, at: FULL.games[0].at - i * 1e6, result: i % 3 ? 'win' : 'loss' }))
-  give(many)
+  give(FULL.games.map(g => ({ ...g, score: g.score && { ...g.score, pentas: 0 } })))
   await open('#/games', '.games .game')
-  assert.deepEqual((await texts('.tally-say')).map(t => t.replace(/敗 ?/, '敗 ')), ['20 勝 10 敗 67%', '20 勝 10 敗 67%'], '滿 30 場才寫')
+  assert.deepEqual(await js(`(() => { const b = document.querySelectorAll('.record')[2]; return [b.innerText.replace(/\\s+/g, ' '), b.disabled] })()`), ['0 次 五殺', true], '沒有五殺就沒有地方可以跳')
 })
 
-test('戰績頁：按一位英雄或一派，整頁只看那些場次；再按一次放開', async () => {
+test('常玩的英雄、海克斯勝率：和紀錄對得上，重開的和不知道輸贏的不算；只選過一次的海克斯不排，不到 10 場不寫勝率', async () => {
   await open('#/games', '.games .game')
-  const id = FULL.games[0].champion, mine = count('champion', id)
-  await click('.tally-row')
-  assert.equal(await text('.games-total'), result(mine))
-  assert.deepEqual((await texts('.game')).length, mine.length)
-  assert.equal(await js(`document.querySelectorAll('.trail .beat').length`), mine.filter(g => g.result !== 'remake').length)
-  const ways = new Set(mine.filter(g => g.style && g.result !== 'remake').map(g => g.style))
-  assert.equal(await js(`document.querySelectorAll('.tally')[1].querySelectorAll('.tally-row').length`), ways.size, '流派只剩他走過的')
-  assert.equal(await js(`document.querySelector('.tally-row').getAttribute('aria-pressed')`), 'true')
-  await click('.tally-row')
-  assert.equal(await text('.games-total'), result(FULL.games))
+  const block = async at => {
+    await js(`document.querySelectorAll('.favs-block')[${at}].querySelector('.more:not([hidden])')?.click()`)
+    return js(`[...document.querySelectorAll('.favs-block')[${at}].querySelectorAll('.fav')].map(r => [r.querySelector('.fav-name').textContent, r.querySelector('.fav-say').textContent, +r.querySelector('.won').style.flexGrow, +r.querySelector('.lost').style.flexGrow])`)
+  }
+  const real = played(FULL.games), count = (id, has) => { const list = real.filter(g => has(g).includes(id)); return { id, list, won: won(list), lost: lost(list) } }
+  const groups = has => [...new Set(real.flatMap(has))].map(id => count(id, has)), row = table => g => [table[g.id].name, result(g.list), g.won, g.lost]
+  const heroes = await block(0), hexes = await block(1), sorted = rows => rows.toSorted((a, b) => a[0].localeCompare(b[0]))
+  assert.deepEqual(sorted(heroes), sorted(groups(g => [g.champion]).map(row(champions))))
+  assert.deepEqual(heroes.map(r => r[2] + r[3]), heroes.map(r => r[2] + r[3]).toSorted((a, b) => b - a), '打最多場的在前面')
+  assert.deepEqual(sorted(hexes), sorted(groups(g => g.augments).filter(g => g.list.length >= 2).map(row(augments))))
+  const luck = hexes.map(([, , w, l]) => (w + 1) / (w + l + 2))
+  assert.deepEqual(luck, luck.toSorted((a, b) => b - a), '贏得多的在前面')
+
+  give(Array.from({ length: 30 }, (_, i) => ({ ...FULL.games[0], id: 1000 + i, at: FULL.games[0].at - i * 1e6, result: i % 3 ? 'win' : 'loss' })))
+  await open('#/games', '.games .game')
+  assert.deepEqual([...new Set(await texts('.fav-say'))], ['67%，30 場'], '滿 10 場才寫')
+})
+
+test('篩選：輸贏、英雄、海克斯都能找，打一部分也可以；按圖示就是替你打字，再按一次放開；一場都沒有會說', async () => {
+  await open('#/games', '.games .game')
+  const [first] = FULL.games, name = champions[first.champion].name, hex = augments[first.augments[0]].name
+  const rows = list => ids(list).slice(0, 20)
+  assert.deepEqual(await shown(), rows(FULL.games), '一次 20 場')
+  await click('.games > .more')
+  assert.equal((await shown()).length, FULL.games.length)
+
+  await click('.games-bar .seg label:nth-of-type(3)')
+  assert.deepEqual(await shown(), rows(FULL.games.filter(g => g.result === 'loss')))
+  assert.equal(await text('.games-met'), `${lost(FULL.games)} 場`)
+  await click('.games-bar .seg label:nth-of-type(1)')
+
+  await click('.fav')   // 最常玩的
+  const favorite = await text('.fav[aria-pressed="true"] .fav-name'), his = FULL.games.filter(g => champions[g.champion].name === favorite)
+  assert.equal(await js(`document.querySelector('.games-bar .field input').value`), favorite)
+  assert.deepEqual([await shown(), await text('.games-met')], [rows(his), `${his.length} 場，${result(his)}`])
+  assert.equal(await text('.games-total'), result(last20(FULL.games)), '最上面還是近 20 場')
+  await click('.fav[aria-pressed="true"]')
+  assert.deepEqual([await shown(), await js(`document.querySelectorAll('.fav[aria-pressed="true"]').length`)], [rows(FULL.games), 0])
+
+  for (const word of [name, hex, hex.slice(0, 2)]) {
+    await js(`(() => { const i = document.querySelector('.games-bar .field input'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+    await type('.games-bar .field input', word)
+    const whole = names(first).includes(word), want = rows(FULL.games.filter(g => names(g).some(n => whole ? n === word : n.includes(word))))
+    await until(`JSON.stringify([...document.querySelectorAll('.game')].map(e => +e.id.slice(5))) === ${q(q(want))}`, word)
+  }
+  await type('.games-bar .field input', '不存在')
+  await until(`!document.querySelector('.game')`, '沒有符合的')
+  assert.deepEqual([await text('.games-none'), await text('.games-met')], ['沒有這樣的場次。', ''])
+  await click('.record')   // 跳到某一場時，篩掉了就先放開
+  await until(`document.querySelectorAll('.game').length >= 20`, '放開篩選')
+  assert.equal(await js(`document.querySelector('.games-bar .field input').value`), '')
+})
+
+test('一場一列：輸贏、KDA、傷害占整隊幾成、特別的地方都和紀錄一樣；沒讀到的留空白', async () => {
+  const fresh = { ...FULL.games[0], id: 6e9, at: Date.now() - 15e5, length: 1200, result: null, score: null }
+  give([fresh, ...FULL.games])
+  await open('#/games', '.games .game')
+  await click('.games > .more')
+  const rows = await js(`[...document.querySelectorAll('.game')].map(e => { const t = s => e.querySelector(s)?.innerText.replace(/\\s+/g, ' ').trim() ?? ''; return [+e.id.slice(5), e.dataset.result, t('.game-over b'), t('.game-kda'), t('.game-dealt'), t('.game-marks')] })`)
+  assert.equal(rows.length, FULL.games.length + 1)
+  const says = { damage: '傷害最高', taken: '最能扛', healed: '補血最多', held: '控場最久', towers: '拆塔最多' }
+  for (const g of [fresh, ...FULL.games]) {
+    const [, result, over, kda, dealt, marks] = rows.find(r => r[0] === g.id), s = g.score
+    assert.equal(result, g.result ?? '')
+    assert.equal(over, { win: '勝利', loss: '失敗', remake: '重開' }[g.result] ?? (g === fresh ? '結算中' : '沒紀錄'))
+    if (!s) { assert.deepEqual([kda, dealt, marks], ['', '', ''], `${g.id} 沒讀到`); continue }
+    assert.equal(kda, `${s.kills}/${s.deaths}/${s.assists} KDA ${((s.kills + s.assists) / Math.max(1, s.deaths)).toFixed(2)}`)
+    assert.match(dealt, new RegExp(` ${Math.round(s.damage / s.teamDamage * 100)}%$`))
+    if (g.result === 'remake') { assert.equal(marks, '', '重開的沒有什麼好說的'); continue }
+    if (s.pentas) assert.match(marks, /^五殺/)
+    else if (s.quadras) assert.match(marks, /^四殺/)
+    for (const [key, word] of Object.entries(says)) if (!s.best.includes(key)) assert.doesNotMatch(marks, new RegExp(word), `${g.id} 沒有${word}`)
+    if (!s.pentas && !s.quadras) for (const key of s.best.slice(0, 2)) assert.match(marks, new RegExp(says[key]))
+  }
+})
+
+test('點開：自己的傷害怎麼來的、兩隊十個人的數字；問過就不再問；再按一次收起來，用鍵盤也可以', async () => {
+  await open('#/games', '.games .game')
+  const [first] = FULL.games, { me, fighters } = await read(`ui/games_${first.id}.json`), row = `#game-${first.id}`, num = v => v.toLocaleString('en-US'), s = first.score
+  view.asked.length = 0
+  await click(`${row} .game-head`)
+  await until(`!!document.querySelector('${row} .teams')`, '點開')
+  assert.equal(await js(`document.querySelector('${row} .game-head').getAttribute('aria-expanded')`), 'true')
+  assert.deepEqual(await texts(`${row} .mine-dealt li b`), [s.physical, s.magic, s.pure].map(num))
+  assert.deepEqual(await texts(`${row} .mine-rest dd`), [num(s.taken), num(s.healed), `${s.held} 秒`, num(s.towers), num(s.gold)])
+  const side = blue => fighters.filter(p => p.blue === blue).toSorted((a, b) => b.damage - a.damage), mine = fighters[me]
+  const teams = await js(`[...document.querySelectorAll('${row} .team')].map(t => [t.dataset.result, t.querySelector('header').innerText.replace(/\\s+/g, ' ').trim(), [...t.querySelectorAll('.mate')].map(m => [m.querySelector('.mate-name').textContent, m.querySelector('.mate-kda').innerText.replace(/\\s+/g, ''), m.querySelector('.mate-dealt .num').textContent, m.querySelectorAll('.loadout-augs .aug').length, m.querySelectorAll('.loadout-items > *').length])])`)
+  const said = (people, [result, word]) => [result, `${word} ${['kills', 'deaths', 'assists'].map(k => people.reduce((n, p) => n + p[k], 0)).join('/')}`,
+    people.map(p => [champions[p.champion].name, `${p.kills}/${p.deaths}/${p.assists}`, num(p.damage), p.augments.filter(a => augments[a]).length, p.items.length])]
+  assert.deepEqual(teams, [said(side(mine.blue), ['win', '勝利']), said(side(!mine.blue), ['loss', '失敗'])], '自己那隊在上面，傷害高的在前面')
+  assert.deepEqual(await texts(`${row} .mate.me .mate-name`), [champions[first.champion].name])
+  assert.ok(fighters.some(p => p.items.includes(2421)))
+  assert.equal(await js(`document.querySelectorAll('${row} .missing').length`), 0, '用過的護腕號碼會變，照樣認得')
+  assert.doesNotMatch(await js(`document.querySelector('${row}').innerText`), /null|undefined|NaN|\[object/)
+  await js(`document.querySelector('${row} .game-head').focus()`)
+  await press('Enter', 13, { text: '\r' })
+  await until(`!document.querySelector('${row} .game-more')`, '收起來')
+  assert.equal(await js(`document.querySelector('${row} .game-head').getAttribute('aria-expanded')`), 'false')
+  await press('Enter', 13, { text: '\r' })
+  await until(`!!document.querySelector('${row} .teams')`, '再打開')
+  assert.equal(view.asked.filter(p => p === `games/${first.id}`).length, 1, '問一次就好')
+
+  const remade = FULL.games.find(g => g.result === 'remake')
+  await click(`#game-${remade.id} .game-head`)
+  await until(`!!document.querySelector('#game-${remade.id} .teams')`, '重開的也點得開')
+  assert.deepEqual(await texts(`#game-${remade.id} .team header b`), ['我方', '對方'], '重開的沒有輸贏')
+  await click(`#game-${FULL.games[1].id} .game-head`)
+  await until(`!!document.querySelector('#game-${FULL.games[1].id} .game-more')`, '兩隊的沒讀到')
+  assert.match(await text(`#game-${FULL.games[1].id} .game-wait`), /還沒讀到兩隊的資料/)
+})
+
+test('點開的時候還在結算：先說在等，資料一到就補上，不會自己收起來，鍵盤也還停在那裡', async () => {
+  const [first, ...rest] = FULL.games, now = { ...first, at: Date.now() - 15e5 }, row = `#game-${first.id}`
+  give([{ ...now, result: null, score: null }, ...rest])
+  await open('#/games', '.games .game')
+  await click(`${row} .game-head`)
+  await until(`!!document.querySelector('${row} .game-wait')`, '在等')
+  assert.match(await text(`${row} .game-wait`), /^正在等/)
+  await js(`document.querySelector('${row} .game-head').focus()`)
+  give([now, ...rest])
+  await tell('games')
+  await until(`!!document.querySelector('${row} .teams')`, '補上兩隊')
+  assert.deepEqual(await js(`[document.querySelector('${row}').dataset.result, document.querySelectorAll('${row} .game-more').length, document.activeElement === document.querySelector('${row} .game-head')]`), ['win', 1, true])
+  assert.equal(await text('.beat-run'), `${played([now, ...rest]).findIndex(g => g.result !== 'win')} 連勝`)
 })
 
 test('戰績頁沒有刪除和清除；從搜尋打「清除」直接到設定頁那一列', async () => {
   await open('#/games', '.games .game')
-  assert.doesNotMatch(await js(`document.querySelector('.games').textContent`), /刪除|清除/)
+  await click('.game-head')
+  await until(`!!document.querySelector('.teams')`, '點開')
+  assert.doesNotMatch(await js(`document.querySelector('.games').textContent`), /刪除|清除|復原/, '點開也沒有')
   await click('.find')
   await until(`!!document.querySelector('.finder[open]')`, '搜尋')
   await type('#q', '清除戰績')
@@ -162,26 +287,45 @@ test('設定頁全部清除：要按兩次；清掉後也能還原；沒有紀�
   assert.deepEqual(await js(`[document.querySelector('#set-games .btn').disabled, document.querySelector('#games .fold').checkVisibility()]`), [true, false])
   await open('#/games', '.games-none')
   assert.equal(await text('.games-none'), '打完一場，就會記在這條線上。')
+  assert.equal(await js(`[...document.querySelectorAll('.game, .fav, .record, .games-bar, .form-say')].some(e => e.checkVisibility())`), false, '沒有打過就只有那條線')
 })
 
 test('打完一場：開著的戰績頁自己補上；流派晚一點才知道，線上和清單都會換', async () => {
   give(FULL.games.slice(1))
   await open('#/games', '.games .game')
-  const [first] = FULL.games, name = (await read('aramkit/res-champions.json'))[first.champion].name, style = (await read('aramkit/res-archetypes.json'))[first.style].name
+  const [first] = FULL.games, name = champions[first.champion].name, style = styles[first.style].name
   give([{ ...first, style: null }, ...FULL.games.slice(1)])
   await tell('games')
   await until(`!!document.querySelector('#game-${first.id}')`, '多一場')
   assert.doesNotMatch(await hint('.trail .beat'), new RegExp(style))
   give(FULL.games)
   await tell('games')
-  await until(`document.querySelector('#game-${first.id} small').textContent === ${q(style)}`, '補上流派')
+  await until(`document.querySelector('#game-${first.id} .game-name').textContent === ${q(name + style)}`, '補上流派')
   assert.match(await hint('.trail .beat'), new RegExp(`${name}\\s+${style}`))
 })
 
 test('各種寬度都不會疊字、不會超出畫面；資料缺一塊時照樣看得到', async () => {
   await fits([['live', '#/games', '.games .game'], ['live', '#/live', '#recent .beat'], ['live', '#/settings', '#set-games']])
-  give([{ id: 1, at: FULL.games[0].at, length: null, champion: 999999, style: 'nobody', augments: [999999], items: [999999], result: null }])
+  give([{ id: 1, at: FULL.games[0].at, length: null, champion: 999999, style: 'nobody', augments: [999999], items: [999999], result: null, score: null }])
   await open('#/games', '.games .game')
+  await click('.game-head')
+  await until(`!!document.querySelector('.game-more')`, '點開')
   assert.doesNotMatch(await js(`document.querySelector('.games').innerText`), /null|undefined|NaN|\[object/)
   assert.deepEqual(errors, [])
+})
+
+test('點開以後，各種寬度都不會疊字、不會超出畫面', async () => {
+  const bad = []
+  try {
+    for (const width of [360, 420, 460, 760, 899, 900, 1040, 1199, 1280, 1440, 1699, 1700, 1995]) {
+      await size(width)
+      await open('#/games', '.games .game')
+      await js(`document.querySelector('.game-head').click()`)
+      await until(`!!document.querySelector('.teams')`, '點開')
+      for (const b of await squeezed()) bad.push(`${width} 寬 ${b}`)
+      const broken = await js(`[...document.querySelectorAll('.loadout-items')].filter(e => new Set([...e.children].map(c => c.offsetTop)).size > 1).length`)
+      if (broken) bad.push(`${width} 寬有 ${broken} 排裝備掉到下一行`)
+    }
+  } finally { await size(1240) }
+  assert.deepEqual(bad, [])
 })

@@ -132,9 +132,10 @@ public sealed partial class ApiBridge(string webRoot, ISettingsStore settings, I
 
     sealed record Chosen(IReadOnlyList<long>? Ids);
 
-    /// <summary>自己的戰績。刪除、復原完一律回最新的整份。</summary>
+    /// <summary>自己的戰績，後面接編號就是那一場的兩隊。刪除、復原完一律回最新的整份。</summary>
     static ApiReply Mine(MyGames games, string rest, byte[] body)
     {
+        if (long.TryParse(rest, out var id)) return games.TableOf(id) is { } table ? Ok(table) : Problem(404, "這一場還沒有兩隊的數字");
         if (rest is not ("" or "remove" or "restore")) return Problem(404, "沒有這個介面");
         if (rest == "") _ = games.FillStylesAsync();   // 補到了會再通知網頁來拿
         else
@@ -146,7 +147,7 @@ public sealed partial class ApiBridge(string webRoot, ISettingsStore settings, I
             if (rest == "remove") games.Remove(ids);
             else games.Restore(ids);
         }
-        return Ok(new { games = games.All.Select(g => new { g.Id, g.At, g.Length, g.Champion, g.Style, g.Augments, g.Items, g.Result }), games.Ended });
+        return Ok(new { games = games.All.Select(g => new { g.Id, g.At, g.Length, g.Champion, g.Style, g.Augments, g.Items, g.Result, g.Score }), games.Ended });
     }
 
     /// <summary>霜線自己的更新。一律回最新的狀況；下載在背景繼續，有變化會另外通知網頁。</summary>

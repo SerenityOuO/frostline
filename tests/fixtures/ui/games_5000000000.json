@@ -1,0 +1,283 @@
+{
+ "me": 8,
+ "fighters": [
+  {
+   "champion": 51,
+   "blue": true,
+   "level": 16,
+   "kills": 8,
+   "deaths": 11,
+   "assists": 11,
+   "damage": 29558,
+   "taken": 26958,
+   "healed": 4192,
+   "held": 21,
+   "towers": 0,
+   "gold": 13524,
+   "augments": [
+    3081,
+    3086,
+    1105,
+    1237
+   ],
+   "items": [
+    3032,
+    3008,
+    3153,
+    3085,
+    3031,
+    2421
+   ]
+  },
+  {
+   "champion": 53,
+   "blue": true,
+   "level": 16,
+   "kills": 7,
+   "deaths": 16,
+   "assists": 10,
+   "damage": 23674,
+   "taken": 21692,
+   "healed": 898,
+   "held": 15,
+   "towers": 0,
+   "gold": 11068,
+   "augments": [
+    3081,
+    2064,
+    1041,
+    2076
+   ],
+   "items": [
+    6631,
+    3111,
+    3046,
+    3071,
+    3031,
+    3742
+   ]
+  },
+  {
+   "champion": 518,
+   "blue": true,
+   "level": 16,
+   "kills": 5,
+   "deaths": 7,
+   "assists": 16,
+   "damage": 20338,
+   "taken": 25597,
+   "healed": 20961,
+   "held": 12,
+   "towers": 2395,
+   "gold": 15140,
+   "augments": [
+    1373,
+    2018,
+    1328,
+    2096
+   ],
+   "items": [
+    3032,
+    3006,
+    3085,
+    3031,
+    3153,
+    3036
+   ]
+  },
+  {
+   "champion": 238,
+   "blue": true,
+   "level": 16,
+   "kills": 5,
+   "deaths": 11,
+   "assists": 23,
+   "damage": 24961,
+   "taken": 22541,
+   "healed": 9782,
+   "held": 41,
+   "towers": 2395,
+   "gold": 11932,
+   "augments": [
+    2099,
+    1019,
+    3060,
+    1243
+   ],
+   "items": [
+    126697,
+    6696,
+    6676,
+    6694,
+    3036,
+    2517
+   ]
+  },
+  {
+   "champion": 161,
+   "blue": true,
+   "level": 16,
+   "kills": 9,
+   "deaths": 14,
+   "assists": 14,
+   "damage": 25041,
+   "taken": 14004,
+   "healed": 4192,
+   "held": 37,
+   "towers": 598,
+   "gold": 11139,
+   "augments": [
+    1073,
+    1022,
+    3131
+   ],
+   "items": [
+    3032,
+    3006,
+    123430,
+    3031,
+    6333
+   ]
+  },
+  {
+   "champion": 800,
+   "blue": false,
+   "level": 16,
+   "kills": 18,
+   "deaths": 9,
+   "assists": 27,
+   "damage": 52413,
+   "taken": 14955,
+   "healed": 20961,
+   "held": 4,
+   "towers": 0,
+   "gold": 11271,
+   "augments": [
+    1013,
+    1181,
+    1053,
+    3265
+   ],
+   "items": [
+    3084,
+    2504,
+    3083,
+    6665,
+    2502,
+    4401
+   ]
+  },
+  {
+   "champion": 876,
+   "blue": false,
+   "level": 16,
+   "kills": 8,
+   "deaths": 3,
+   "assists": 38,
+   "damage": 29071,
+   "taken": 15941,
+   "healed": 9782,
+   "held": 20,
+   "towers": 2395,
+   "gold": 15812,
+   "augments": [
+    2099,
+    1019,
+    3060,
+    1243
+   ],
+   "items": [
+    126697,
+    6696,
+    6676,
+    6694,
+    3036,
+    2517
+   ]
+  },
+  {
+   "champion": 202,
+   "blue": false,
+   "level": 16,
+   "kills": 10,
+   "deaths": 8,
+   "assists": 23,
+   "damage": 27677,
+   "taken": 55860,
+   "healed": 4192,
+   "held": 31,
+   "towers": 0,
+   "gold": 16396,
+   "augments": [
+    1063,
+    1077,
+    1238,
+    1384
+   ],
+   "items": [
+    3032,
+    3008,
+    123430,
+    6333,
+    3065,
+    3031
+   ]
+  },
+  {
+   "champion": 157,
+   "blue": false,
+   "level": 16,
+   "kills": 8,
+   "deaths": 8,
+   "assists": 29,
+   "damage": 23813,
+   "taken": 40584,
+   "healed": 20961,
+   "held": 5,
+   "towers": 598,
+   "gold": 13557,
+   "augments": [
+    3078,
+    1077,
+    3131,
+    1058
+   ],
+   "items": [
+    3046,
+    3006,
+    123430,
+    6333,
+    3065,
+    3031
+   ]
+  },
+  {
+   "champion": 240,
+   "blue": false,
+   "level": 16,
+   "kills": 15,
+   "deaths": 6,
+   "assists": 21,
+   "damage": 40062,
+   "taken": 15920,
+   "healed": 0,
+   "held": 36,
+   "towers": 0,
+   "gold": 14254,
+   "augments": [
+    1238,
+    1048,
+    1373,
+    3051
+   ],
+   "items": [
+    6655,
+    4645,
+    3089,
+    4646,
+    3157,
+    3135
+   ]
+  }
+ ]
+}

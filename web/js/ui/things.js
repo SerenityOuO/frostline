@@ -38,6 +38,12 @@ export const augFace = (augments, id, size) => {
   const a = augments[id]
   return tooltip(h('span', { class: `aug ${a.rarity}` }, img(a.icon, size)), describe(a.icon, a.name, `${RARITY[a.rarity]}海克斯`, a.tooltip?.blocks))
 }
+// 用過一次會換成另一個號碼的裝備，來源的名單裡只有還沒用的那件
+const SPENT = { 2421: 2420 }
+export const itemFace = (items, id, size) => {
+  const it = items[id] ?? items[SPENT[id]]
+  return it ? tooltip(h('span', { class: 'ico' }, img(it.icon, size)), describe(it.icon, it.name, it.priceTotal ? `${it.priceTotal} 金` : null, it.tooltip?.blocks)) : h('span', { class: 'ico missing' }, '？')
+}
 const spellIcon = (spells, id, size) => tooltip(h('span', { class: 'ico', tabindex: '0' }, img(spells[id].icon, size, spells[id].name)), describe(spells[id].icon, spells[id].name, null, spells[id].tooltip?.blocks))
 export const spellPair = (spells, list, size) => h('span', { class: 'order' }, list.map(x => spellIcon(spells, x.id, size)))
 // 「E>Q>W」：先點滿哪一個。skills 是這位英雄自己的四個技能

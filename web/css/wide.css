@@ -28,11 +28,6 @@
   .map { grid-template-columns: 216px minmax(0, 1fr); column-gap: var(--s5); align-content: center; } .map img { grid-row: span 4; height: 144px; margin: 0; }
   .boards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
-  /* 戰績：左邊是常玩的英雄和流派，右邊一場一列 */
-  .games { display: grid; grid-template-columns: 420px minmax(0, 1fr); column-gap: var(--beside); align-items: start; }
-  .games > * { grid-column: 2; } .games > :is(.page-head, .trail, .games-none) { grid-column: 1 / -1; }
-  .games > .tallies { grid-column: 1; grid-row: span 2; grid-template-columns: minmax(0, 1fr); row-gap: var(--s6); } .games-list > :first-child { margin-top: 0; }
-
   /* 影片和接片：框剛好和影片一樣寬，兩邊不用補模糊的底 */
   .page.video { max-width: max(1196px, (100vh - var(--title-h) - 286px) * 16 / 9 + 2 * var(--s6)); } .page.montage.video { max-width: max(1196px, (100vh - var(--title-h) - 380px) * 16 / 9 + 2 * var(--s6)); }
   .clips { --row: 5; gap: 12px; grid-auto-rows: calc((100cqw - 12px * (var(--row) - 1)) / var(--row) * 9 / 16); } .clip-game { grid-template-columns: 172px minmax(0, 1fr); }

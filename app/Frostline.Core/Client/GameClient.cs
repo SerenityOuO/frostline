@@ -23,6 +23,7 @@ public sealed class GameClient : IGameClient
     readonly ClientOptions _options;
     readonly LcuHttp _lcu;
     readonly MatchHistory _history;
+    readonly OwnHistory _own;
     readonly ItemSets _itemSets;
     readonly IAcceptButton? _button;
     readonly CancellationTokenSource _stop = new();
@@ -66,11 +67,13 @@ public sealed class GameClient : IGameClient
         (_settings, _options) = (settings, options.Checked());
         _lcu = new(() => options.LcuBase is null && settings.Current.InstallDirectory is { } directory ? ClientLocator.FromLockfile(directory) : null);
         _history = new(options, _lcu);
+        _own = new(_lcu, () => Current.Phase is GamePhase.Offline or GamePhase.Loading or GamePhase.Game ? null : _me?.Puuid);
         _history.Answered += (puuid, name, tag) => _ = GuardAsync(FillNameAsync(puuid, name, tag));
         _itemSets = new(_lcu, lookAgain: options.LcuBase is null ? TimeSpan.FromSeconds(2) : TimeSpan.FromMilliseconds(30)); // 模擬時不用真的等
     }
 
     public IMatchHistory History => _history;
+    public IOwnHistory Own => _own;
     public GameSnapshot Current => _current;
     public event Action<GameSnapshot>? Changed;
     public event Action<AugmentMoment>? AugmentMomentChanged;

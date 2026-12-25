@@ -11,7 +11,7 @@ using Rig = Frostline.Tests.ClientTests.Rig;
 namespace Frostline.Tests;
 
 /// <summary>自己的戰績小本子。對局全部由模擬的客戶端演，不碰真的客戶端，也不連網。</summary>
-public static class MyGamesTests
+public static partial class MyGamesTests
 {
     const long Id = 9900000500;
     const int Yasuo = 157;
@@ -31,25 +31,28 @@ public static class MyGamesTests
         public readonly MockServer Mock, Arena;
         public readonly GameClient Client;
         public readonly MyGames Games;
+        /// <summary>打完去讀對戰紀錄的那一個。不測它的時候不接，才看得出小本子自己記到什麼。</summary>
+        public readonly CatchUp? Up;
         public int Told;
         readonly bool _own;
 
-        public Desk(MockServer mock, MockServer? arena = null, string? file = null, double justNow = 20)
+        public Desk(MockServer mock, MockServer? arena = null, string? file = null, double justNow = 20, double[]? waits = null)
         {
             (Mock, Arena, File, _own) = (mock, arena ?? mock, file ?? NewFile(), file is null);
             Client = new(new ClientTests.FakeSettings(new()), mock.Options with { InGameBase = Arena.Base }) { JustNow = TimeSpan.FromSeconds(justNow) };
             Games = Open(File);
             Client.Changed += Games.Follow;
+            if (waits is not null) Client.Changed += (Up = new(Client.Own, Games) { Waits = waits, Gap = TimeSpan.FromMilliseconds(20) }).Follow;
             Games.Changed += () => Interlocked.Increment(ref Told);
         }
 
         /// <summary>從選角一路走到開打。</summary>
-        public static async Task<Desk> PlayingAsync(double time = 30, Action<MockServer>? prepare = null, double justNow = 20)
+        public static async Task<Desk> PlayingAsync(double time = 30, Action<MockServer>? prepare = null, double justNow = 20, double[]? waits = null)
         {
             var mock = new MockServer();
             prepare?.Invoke(mock);
             await mock.SetPhaseAsync("ChampSelect");
-            var desk = new Desk(mock, justNow: justNow);
+            var desk = new Desk(mock, justNow: justNow, waits: waits);
             desk.Client.Start();
             await desk.Until(s => s.Phase == GamePhase.Select, "選角");
             desk.Mock.Game = (3, false, time);   // 先放好，一進場就問得到，不用多等
@@ -59,11 +62,10 @@ public static class MyGamesTests
         }
 
         /// <summary>同一個客戶端，把霜線關掉再開。</summary>
-        public async Task<Desk> ReopenAsync()
+        public async Task<Desk> ReopenAsync(double[]? waits = null)
         {
-            await Client.DisposeAsync();
-            await Games.DisposeAsync();
-            var desk = new Desk(Mock, Arena, File);
+            await CloseAsync();
+            var desk = new Desk(Mock, Arena, File, waits: waits);
             desk.Client.Start();
             return desk;
         }
@@ -95,13 +97,22 @@ public static class MyGamesTests
             await Task.Delay(50);   // 通知排在後面送
         }
 
+        public MyGame Of(long id) => Check.NotNull(Games.All.SingleOrDefault(g => g.Id == id), $"沒有 {id} 這一場");
+        /// <summary>讀自己的對戰紀錄讀了幾次，照先後：清單是 list，單局是編號。</summary>
+        public List<string> Read() => [.. Mock.Requests.Where(r => r.Path.StartsWith("/lol-match-history/")).Select(r => r.Path.EndsWith("/matches") ? "list" : r.Path[(r.Path.LastIndexOf('/') + 1)..])];
         public MyGame Only() => Games.All is [var one] ? one : throw new CheckFailed($"應該剛好一場，結果是 {Games.All.Count} 場");
         public int Asked(string path) => Arena.Requests.Count(r => r.Path.EndsWith(path));
 
-        public async ValueTask DisposeAsync()
+        async Task CloseAsync()
         {
+            if (Up is not null) await Up.DisposeAsync();
             await Client.DisposeAsync();
             await Games.DisposeAsync();
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            await CloseAsync();
             if (_own) await Mock.DisposeAsync();
         }
     }
@@ -453,11 +464,11 @@ public static class MyGamesTests
 
         var (status, all) = await Ask("GET", "games");
         Check.Equal("200 3,2,1/3", $"{status} {Ids(all)}", "清單");
-        Check.Equal("""{"id":3,"at":1798000000003,"length":1000,"champion":157,"style":null,"augments":[],"items":[3031],"result":"loss"}""", all!["games"]![0]!.ToJsonString(), "一場");
+        Check.Equal("""{"id":3,"at":1798000000003,"length":1000,"champion":157,"style":null,"augments":[],"items":[3031],"result":"loss","score":null}""", all!["games"]![0]!.ToJsonString(), "一場");
         Check.Equal("2,1/", Ids((await Ask("POST", "games/remove", """{"ids":[3]}""")).Body), "刪掉一場");
         Check.Equal("/", Ids((await Ask("POST", "games/remove", """{"ids":[1,2]}""")).Body), "全部清除");
         Check.Equal("3,2,1/3", Ids((await Ask("POST", "games/restore", """{"ids":[1,2,3]}""")).Body), "復原");
-        foreach (var (method, path, body, want) in new[] { ("GET", "games/remove", "", 405), ("POST", "games", "", 405), ("POST", "games/remove", "[3]", 400), ("POST", "games/remove", "{}", 400), ("POST", "games/restore", "", 400), ("GET", "games/3", "", 404) })
+        foreach (var (method, path, body, want) in new[] { ("GET", "games/remove", "", 405), ("POST", "games", "", 405), ("POST", "games/remove", "[3]", 400), ("POST", "games/remove", "{}", 400), ("POST", "games/restore", "", 400), ("GET", "games/3", "", 404), ("GET", "games/hi", "", 404), ("POST", "games/3", "", 405) })
             Check.Equal(want, (await Ask(method, path, body)).Status, $"{method} {path} {body}");
     }
 }

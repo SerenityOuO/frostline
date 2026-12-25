@@ -208,8 +208,10 @@ static class DevCommands
         await using var client = new GameClient(settings, ClientOptions.FromArguments(args));
         using var ratings = new RatingService(Paths.RatingsFile, stats);
         await using var games = new MyGames(Path.Combine(Paths.Data, "my-games.json"), () => stats.GetStyleOfAsync());
+        await using var catchUp = new CatchUp(client.Own, games);
         await using var live = new LiveCoordinator(settings, stats, client, client.History, ratings, new AugmentReader());
         client.Changed += games.Follow;
+        client.Changed += catchUp.Follow;
         live.Changed += games.Follow;
         if (args.Contains("--mock")) live.Start(); // 和 --smoke 一樣，沒指定就不連線
         var web = args.SkipWhile(a => a != "--web").ElementAtOrDefault(1) ?? Path.Combine(AppContext.BaseDirectory, "web");

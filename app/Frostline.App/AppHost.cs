@@ -25,6 +25,7 @@ sealed partial class AppHost
     readonly RatingService ratings;
     readonly LiveCoordinator live;
     readonly MyGames games;
+    readonly CatchUp catchUp;
     readonly ApiBridge bridge;
     readonly Broadcast broadcast;
     readonly Updating updates;
@@ -50,6 +51,7 @@ sealed partial class AppHost
         ratings = new(Paths.RatingsFile, stats);
         live = new(settings, stats, client, client.History, ratings, new AugmentReader());
         games = new(Path.Combine(Paths.Data, "my-games.json"), () => stats.GetStyleOfAsync());
+        catchUp = new(client.Own, games);
         broadcast = new(settings);
         updates = Updating.Create(settings, args);
         clips = new(settings, args.SkipWhile(a => a != "--clips-with").ElementAtOrDefault(1) ?? "");
@@ -75,6 +77,7 @@ sealed partial class AppHost
         clips.Failed += why => ui.BeginInvoke(() => { untold = why; TellClips(); });
         live.Changed += state => ui.BeginInvoke(() => OnLive(state));
         client.Changed += games.Follow;
+        client.Changed += catchUp.Follow; // 排在後面：小本子先知道這一場打完了
         live.Changed += games.Follow;
         games.Changed += () => ui.BeginInvoke(() => window?.Web?.Post("games", new { }));
         live.RatingsChanged += () => ui.BeginInvoke(() => window?.Web?.Post("rating", new { }));
@@ -253,6 +256,7 @@ sealed partial class AppHost
         try
         {
             await live.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(3));
+            await catchUp.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
             await client.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
             await games.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
         }

@@ -42,7 +42,7 @@ public static class EndToEndTests
     /// <summary>走完一場之後留下的所有東西。</summary>
     sealed record Round(List<LiveState> States, LiveState Final, string Opening, string Second, List<MockRequest> Requests,
         (int History, int Web) BeforeGame, (int History, int Web) AfterGame, bool RefusedInGame, bool OfflineInGame,
-        byte[] ItemSets, string Overview, string Player, string FoundHidden, object? HiddenPlayer, string Database, string LogText, string ReaderLife, int RatingsChanged, int Accepts, AdviceDetail Page, Fit Fit, MyGame Mine, string MineFile);
+        byte[] ItemSets, string Overview, string Player, string FoundHidden, object? HiddenPlayer, string Database, string LogText, string ReaderLife, int RatingsChanged, int Accepts, AdviceDetail Page, Fit Fit, MyGame Mine, MyGame Proven, string MineFile);
 
     static readonly Lazy<Task<Round>> OneRound = new(PlayAsync);
 
@@ -59,7 +59,7 @@ public static class EndToEndTests
         {
             var web = new StatsTests.FakeWeb();
             StatsTests.AddTaiwan(web);
-            await using var mock = new MockServer { Password = "SECRET-PASSWORD", Token = "SECRET-TOKEN", Worn = [] };
+            await using var mock = new MockServer { Password = "SECRET-PASSWORD", Token = "SECRET-TOKEN", Worn = [], Filed = false };
             var settings = new SettingsStore(Paths.SettingsFile);
             settings.Update(s => s with { AutoAccept = true });
             using var stats = new StatsSource(settings, web);
@@ -69,7 +69,9 @@ public static class EndToEndTests
             var reader = new FakeReader();
             var live = new LiveCoordinator(settings, stats, client, client.History, ratings, reader, findWindow: _ => 1, inFront: _ => true, mouse: () => (reader.Down, 1000, 400));
             var games = new MyGames(Path.Combine(Paths.Data, "my-games.json"), () => stats.GetStyleOfAsync());
+            var catchUp = new CatchUp(client.Own, games) { Waits = [0, .. Enumerable.Repeat(.3, 100)], Gap = TimeSpan.FromMilliseconds(50) };
             client.Changed += games.Follow;
+            client.Changed += catchUp.Follow;
             live.Changed += games.Follow;
             var states = new ConcurrentQueue<LiveState>();
             var ratingsChanged = 0;
@@ -134,19 +136,23 @@ public static class EndToEndTests
             foreach (var phase in (string[])["WaitingForStats", "PreEndOfGame", "EndOfGame"]) await mock.SetPhaseAsync(phase);
             await Until(s => s.Phase == GamePhase.Ended, "結算");
             await ClientTests.Wait(() => Dump(ratings.GetPlayer(Me)).Contains($"{GameId}"), "這場存進資料庫", 15);
+            var mine = games.All.Single(g => g.Id == GameId); // 還查不到對戰紀錄，只有自己看到的
+            mock.Filed = true;
+            await ClientTests.Wait(() => games.Lacking([GameId]).Count == 0, "照自己的對戰紀錄補好");
             var final = live.Current;
             await mock.SetPhaseAsync("Lobby");
             await Until(s => s is { Phase: GamePhase.Lobby, Teams.Count: 0 }, "回到大廳");
 
             var (overview, player, found, hidden) = (Dump(ratings.GetOverview(Me)), Dump(ratings.GetPlayer(Me)), Dump(ratings.Find(HiddenName)), ratings.GetPlayer(HiddenId));
             await live.DisposeAsync();
+            await catchUp.DisposeAsync();
             await client.DisposeAsync();
             await games.DisposeAsync();
             ratings.Dispose(); // 關掉之後才讀得到寫完整的檔案
             return new([.. states], final, opening, second, [.. mock.Requests], atStart, atEnd, refused, offline, mock.ItemSets, overview, player, found, hidden,
                 Encoding.UTF8.GetString(File.ReadAllBytes(Paths.RatingsFile)), string.Join('\n', log) + File.ReadAllText(Path.Combine(Paths.Logs, "frostline.log")),
                 string.Join(' ', reader.Life), ratingsChanged, button.Presses, page, fit,
-                games.All.Single(), File.ReadAllText(Path.Combine(Paths.Data, "my-games.json")));
+                mine, games.All.Single(g => g.Id == GameId), File.ReadAllText(Path.Combine(Paths.Data, "my-games.json")));
         }
         finally { (Paths.Data, Log.Echo) = (before, echo); }
     }
@@ -273,16 +279,18 @@ public static class EndToEndTests
         Check.True(round.RatingsChanged > 2, "資料有更新要通知");
     }
 
-    [Test("整場：自己的小本子記到兩次海克斯、裝備和輸贏，檔案裡只有自己這一場的數字")]
+    [Test("整場：自己的小本子記到兩次海克斯、裝備和輸贏，打完再照對戰紀錄改成準的；檔案裡沒有任何人的名字")]
     public static async Task Notebook()
     {
         var round = await OneRound.Value;
         var mine = round.Mine;
         Check.Equal((GameId, 157, 350, Outcome.Win), (mine.Id, mine.Champion, mine.Length!.Value, mine.Result!.Value), "這一場");
         Check.Equal("3078,1323 3006,3031", $"{string.Join(',', mine.Augments)} {string.Join(',', mine.Items)}", "選了什麼、買了什麼");
+        Check.True(mine.Score is null, "還沒讀到對戰紀錄");
+        Check.Equal((1082, Outcome.Loss, "1180,1323,3085,3063", 175422), (round.Proven.Length!.Value, round.Proven.Result!.Value, string.Join(',', round.Proven.Augments), round.Proven.Score!.TeamDamage!.Value), "素材那一場寫的，和上面演的不一樣，以它為準");
         var file = JsonDocument.Parse(round.MineFile).RootElement;
-        Check.Equal("games", string.Join(',', file.EnumerateObject().Select(p => p.Name)), "檔案");
-        Check.Equal("id,at,champion,length,result,style,augments,items,bought", string.Join(',', file.GetProperty("games")[0].EnumerateObject().Select(p => p.Name)), "只有這些欄位");
+        Check.Equal("games,gone", string.Join(',', file.EnumerateObject().Select(p => p.Name)), "檔案");
+        Check.Equal("id,at,champion,length,result,style,augments,items,bought,score", string.Join(',', file.GetProperty("games")[0].EnumerateObject().Select(p => p.Name)), "只有這些欄位");
         Check.True(round.MineFile.All(char.IsAscii), "沒有任何人的名字");
     }
 

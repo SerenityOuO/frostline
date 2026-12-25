@@ -25,7 +25,7 @@ public sealed class MockServer : IAsyncDisposable
     sealed record Fault(string PathPart, int Status, int? RetryAfter) { public int Left; }
     sealed record StoredMatch(string Id, HashSet<string> People, HashSet<string> Tags, string Json);
 
-    readonly HttpListener _listener = new();
+    readonly HttpListener _listener;
     readonly ConcurrentDictionary<Client, bool> _clients = new();
     readonly ConcurrentQueue<MockRequest> _requests = new();
     readonly List<Fault> _faults = [];
@@ -33,19 +33,31 @@ public sealed class MockServer : IAsyncDisposable
     readonly Task _loop;
     string _selectFile = "champ-select-session.pick.json";
     byte[] _itemSets = Bytes("item-sets.json");
+    bool _played; // 打完過一場
 
     public MockServer(int port = 0)
     {
-        if (port == 0)
-        {
-            using var probe = new TcpListener(IPAddress.Loopback, 0);
-            probe.Start();
-            port = ((IPEndPoint)probe.LocalEndpoint).Port;
-        }
-        Base = new($"http://127.0.0.1:{port}");
-        _listener.Prefixes.Add(Base.ToString());
-        _listener.Start();
+        (_listener, Base) = Listen(port);
         _loop = Task.Run(ListenAsync);
+    }
+
+    /// <summary>沒有指定埠號就請系統挑一個。系統有時會留著一段不給用（存取被拒），換一個再試。</summary>
+    static (HttpListener, Uri) Listen(int port)
+    {
+        for (var tries = 1; ; tries++)
+        {
+            var mine = port;
+            if (mine == 0)
+            {
+                using var probe = new TcpListener(IPAddress.Loopback, 0);
+                probe.Start();
+                mine = ((IPEndPoint)probe.LocalEndpoint).Port;
+            }
+            var (listener, address) = (new HttpListener(), new Uri($"http://127.0.0.1:{mine}"));
+            listener.Prefixes.Add(address.ToString());
+            try { listener.Start(); return (listener, address); }
+            catch (HttpListenerException) when (port == 0 && tries < 50) { }
+        }
     }
 
     public Uri Base { get; }
@@ -72,6 +84,8 @@ public sealed class MockServer : IAsyncDisposable
     public IReadOnlyList<int>? Worn { get; set; }
     /// <summary>局內：打完時事件裡寫的結果，例如 Win、Lose。null 是還沒打完。</summary>
     public string? Result { get; set; }
+    /// <summary>剛打完的那一場，自己的對戰紀錄裡查得到了沒。真的客戶端要過一陣子才有。</summary>
+    public bool Filed { get; set; } = true;
 
     // ── 控制 ──
 
@@ -82,6 +96,7 @@ public sealed class MockServer : IAsyncDisposable
         if (raw == "ChampSelect") _selectFile = "champ-select-session.pick.json";
         if (raw is not ("InProgress" or "Reconnect")) Game = null;
         if (raw is "ChampSelect" or "GameStart") Result = null;
+        _played |= AfterGame.Contains(raw);
         if (AfterGame.Contains(raw) && _matches[0].Id != "TW2_9900000500") _matches = [Store(Read("sgp-game.TW2_9900000500.json")), .. _matches];
         await SendEventAsync(PhasePath, JsonSerializer.Serialize(raw));
         if (raw == "ChampSelect" && !MuteSelectEvents) await SendSelectAsync();
@@ -173,8 +188,8 @@ public sealed class MockServer : IAsyncDisposable
         if (path == "/lol-patch/v1/game-version") return (200, JsonSerializer.SerializeToUtf8Bytes(GameVersion));
         const string byPuuid = "/lol-summoner/v2/summoners/puuid/", games = "/lol-match-history/v1/games/", lists = "/lol-match-history/v1/products/lol/";
         if (path.StartsWith(byPuuid)) return Person(path[byPuuid.Length..]);
-        if (path.StartsWith(games)) return path.EndsWith("/9900000500") ? (200, Bytes("lcu-game.9900000500.json")) : (404, null);
-        if (path.StartsWith(lists)) return (200, Bytes("lcu-match-history.list.json"));
+        if (path.StartsWith(games)) return Match(path[games.Length..]) is { } match ? (200, JsonSerializer.SerializeToUtf8Bytes(match)) : (404, null);
+        if (path.StartsWith(lists)) return (200, JsonSerializer.SerializeToUtf8Bytes(Recent()));
 
         var file = path switch
         {
@@ -202,6 +217,31 @@ public sealed class MockServer : IAsyncDisposable
             "" => (404, Bytes("champ-select-session.404.json")),
             _ => (200, Tweaked(path, Bytes(file))),
         };
+    }
+
+    /// <summary>自己最近幾場，每一場只有自己。打完的那一場查得到以後也會在裡面。</summary>
+    JsonNode Recent()
+    {
+        var list = JsonNode.Parse(Bytes("lcu-match-history.list.json"))!;
+        if (!_played || Match("9900000500") is not { } last) return list;
+        foreach (var part in new[] { "participants", "participantIdentities" }) last[part] = new JsonArray(last[part]![0]!.DeepClone());
+        list["games"]!["games"]!.AsArray().Insert(0, last);
+        return list;
+    }
+
+    /// <summary>自己打過的一場，十個人都在。清單上的那幾場只有自己的數字，其他九個人借素材那一場的。</summary>
+    JsonNode? Match(string id)
+    {
+        var match = JsonNode.Parse(Bytes("lcu-game.9900000500.json"))!;
+        if (id == "9900000500") return Filed ? match : null;
+        if (JsonNode.Parse(Bytes("lcu-match-history.list.json"))!["games"]!["games"]!.AsArray().FirstOrDefault(g => $"{g!["gameId"]}" == id) is not { } mine) return null;
+        foreach (var name in new[] { "gameId", "queueId", "gameCreation", "gameDuration", "gameModeMutators" }) match[name] = mine[name]!.DeepClone();
+        // 自己坐的位置每一場不一樣，把素材那一場的第一位換過去
+        var at = (int)mine["participants"]![0]!["participantId"]! - 1;
+        var who = match["participantIdentities"]!;
+        (who[at]!["player"], who[0]!["player"]) = (who[0]!["player"]!.DeepClone(), who[at]!["player"]!.DeepClone());
+        match["participants"]![at] = mine["participants"]![0]!.DeepClone();
+        return match;
     }
 
     const string SessionPath = "/lol-gameflow/v1/session";

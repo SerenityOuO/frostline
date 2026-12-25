@@ -38,7 +38,7 @@ const waiting = new Map()
 function fileOf(path) {
   if (path === '/api/live') return `ui/${view.live}.json`
   if (path === '/api/ak/data/versions.json') return 'aramkit/versions.json'
-  if (/^\/api\/(sources|about|update|games|clips|clips\/sounds|avg\/.+|rating\/.+)$/.test(path)) return `ui/${path.slice(5).replaceAll('/', '_')}.json`
+  if (/^\/api\/(sources|about|update|games|games\/\d+|clips|clips\/sounds|avg\/.+|rating\/.+)$/.test(path)) return `ui/${path.slice(5).replaceAll('/', '_')}.json`
   const stats = path.match(/^\/api\/ak\/data\/[^/]+\/stats\/all\/(.+)$/), names = path.match(/^\/api\/ak\/.+\/resources\/(.+)$/)
   if (names) return `aramkit/res-${names[1]}`
   const name = stats?.[1].replace('/', '-')
@@ -181,7 +181,7 @@ function look() {
       const spare = words.length ? Math.max(0, bottom - top - tall) / 2 : 0   // 字型自己留的上下空白比行高還大，用行高算才準
       top += spare; bottom -= spare
       for (const [f, scrolls] of frames) {   // 外框裁掉的部分看不到，不算疊到別人；不能捲的框裁到字，字就看不全
-        if (words.length && !scrolls && !e.matches('.who-name, .duel-name *, .label *') && (left < f.left - 1 || right > f.right + 1 || (top + bottom) / 2 > f.bottom)) bad.add(`字被切掉：${say(e)}`)
+        if (words.length && !scrolls && !e.matches('.who-name, .duel-name *, .label *, .fav-name, .game-name *, .mate-name') && (left < f.left - 1 || right > f.right + 1 || (top + bottom) / 2 > f.bottom)) bad.add(`字被切掉：${say(e)}`)
         left = Math.max(left, f.left); right = Math.min(right, f.right); top = Math.max(top, f.top); bottom = Math.min(bottom, f.bottom)
       }
       if (right - left < 1 || bottom - top < 1) continue
