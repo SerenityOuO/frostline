@@ -5,6 +5,9 @@ import { clock, when } from '../core/format.js'
 import { hear } from '../core/host.js'
 import { play, still, SWEEP } from '../core/motion.js'
 import { pageHead } from '../ui/controls.js'
+import { marquee } from '../ui/marquee.js'
+import { toolRow } from '../ui/tool.js'
+import { undo } from '../ui/undo.js'
 import { load, post, file, pathOf, streak, marksOf, starButton, face, draft, keep as save, fly, flying, alight, lend, returning, condemned } from '../ui/clips.js'
 
 const PAUSE = 140   // 滑鼠停在一格上多久才開始播（毫秒），只是經過的不算
@@ -16,17 +19,18 @@ export default async function videos() {
   const picked = new Set(again.filter(id => data.clips.some(c => c.id === id))), cards = new Map(), heads = new Map(), names = new Map()   // 畫過的留著重用，清單變了才能從舊位置滑過去
   const el = h('div', { class: 'page videos' })
   const problem = h('p', { class: 'problem', role: 'status' })
+  const need = toolRow(state.clips ? data.tool : null, spot => h('div', { class: 'need' }, h('span', null, '還缺 ffmpeg，裝好才能錄影和剪片'), spot))
   const days = h('div')
 
   const card = clip => {
     const name = data.hero(clip.champion)?.name ?? clip.name
     const pic = h('span', { class: 'clip-pic', data: { shared: 'film' } }, h('img', { src: file(clip, 'poster'), alt: '', draggable: 'false', decoding: 'async' }), seams(clip))
     const run = h('i', { class: 'clip-run' })
-    const open = h('a', { class: 'clip-open', href: '#' + pathOf(clip), 'aria-label': `${name}${clip.label}，${clock(clip.length)}` })
+    const open = h('a', { class: 'clip-open', href: '#' + pathOf(clip), draggable: 'false', 'aria-label': `${name}${clip.label}，${clock(clip.length)}` })
     const pick = h('button', { class: 'clip-tick', type: 'button', role: 'checkbox', 'aria-checked': 'false', 'aria-label': `選取${name}${clip.label}` }, h('b', { class: 'num' }))
     const choose = () => { if (!picked.delete(clip.id)) picked.add(clip.id); mark() }
     pick.addEventListener('click', choose)
-    open.addEventListener('click', e => { if (e.ctrlKey || e.metaKey) return; e.preventDefault(); picked.size ? choose() : enter() })
+    open.addEventListener('click', e => { e.preventDefault(); picked.size || e.ctrlKey ? choose() : enter() })
     const box = h('article', { class: 'clip' + (clip.streak >= 4 || clip.parts?.length ? ' grand' : ''), data: { id: clip.id } },
       pic, open,
       h('span', { class: 'clip-text' }, h('strong', null, name), streak(clip)), h('span', { class: 'clip-len num' }, clock(clip.length)), run,
@@ -79,6 +83,7 @@ export default async function videos() {
     const groups = Map.groupBy(data.clips, c => when(Date.parse(c.at)))
     problem.textContent = data.problem ?? ''
     problem.hidden = !data.problem
+    if (state.clips || need.hidden) need.show(state.clips ? data.tool : null)
     days.replaceChildren(...[...groups].map(([day, list]) => h('section', { class: 'day' }, keep(heads, day, () => h('h2', null, day)),
       [...Map.groupBy(list, c => c.match || c.id)].map(([match, clips]) => h('div', { class: 'clip-game' }, keep(names, match, () => title(clips[0])),
         h('div', { class: 'game-clips' }, h('div', { class: 'clips' }, clips.sort(best).map(c => keep(cards, c.id + c.version, () => card(c))))))))))
@@ -97,9 +102,11 @@ export default async function videos() {
     state.clips ? null : h('button', { class: 'btn', type: 'button', onClick: () => set({ clips: true }) }, '打開自動剪片'))
 
   // 換了清單：走的原地化掉，還在的從舊位置滑過去補上，剛剪好的由一條白線帶出來
+  const melting = new Map()   // 正在化掉的那幾格，和怎麼停下來
   function settle(change) {
     const was = new Map([...days.querySelectorAll('.clip, h2, .clip-game-name')].map(x => [x, x.getBoundingClientRect()]))
     change()
+    for (const [x, stop] of melting) if (days.contains(x)) stop()   // 還沒化完就回來了：還原得很快，或根本刪不掉
     const seen = r => r.bottom > 0 && r.top < innerHeight
     if (!still()) {
       const origin = el.getBoundingClientRect()
@@ -107,9 +114,10 @@ export default async function videos() {
       for (const [x, a] of was) if (!x.isConnected && seen(a)) {
         Object.assign(x.style, { position: 'absolute', left: `${a.left - origin.left}px`, top: `${a.top - origin.top}px`, width: `${a.width}px`, height: `${a.height}px`, margin: 0, pointerEvents: 'none', zIndex: 1 })
         x.classList.add('gone'); el.append(x)
-        const melt = x.animate([{ opacity: 1, transform: 'none', filter: 'none' }, { opacity: 0, transform: 'scale(.9)', filter: 'brightness(1.7) blur(5px)' }], { duration: 380, delay: turn++ * 34, easing: 'cubic-bezier(.4,0,.7,.4)', fill: 'both' })
-        const done = () => { x.remove(); x.removeAttribute('style'); x.classList.remove('gone'); melt.cancel() }
-        melt.finished.then(done, done)
+        const melt = x.animate([{ opacity: 1, transform: 'none', filter: 'none' }, { opacity: 0, transform: 'scale(.9)', filter: 'brightness(1.7) blur(5px)' }], { duration: 380, delay: Math.min(turn++ * 34, 306), easing: 'cubic-bezier(.4,0,.7,.4)', fill: 'both' })
+        const stop = () => { melting.delete(x); melt.cancel(); x.removeAttribute('style'); x.classList.remove('gone') }
+        melting.set(x, stop)
+        melt.finished.then(() => { if (melting.has(x)) { x.remove(); stop() } }, () => {})
       }
     }
     for (const x of days.querySelectorAll('.clip, h2, .clip-game-name')) {
@@ -166,26 +174,46 @@ export default async function videos() {
     if (picked.size) {
       const more = picked.size - Number(count.dataset.n ?? 0)
       count.dataset.n = picked.size; count.textContent = `已選 ${picked.size} 支`
-      if (bar.hidden || leaving) { leaving?.cancel(); leaving = null; bar.hidden = false; play(bar, [{ opacity: 0, transform: 'translateY(28px) scale(.96)' }, { opacity: 1, transform: 'none' }], 520) }
+      if (bar.hidden || leaving) { leaving?.cancel(); leaving = null; bar.hidden = false; bar.classList.remove('going'); play(bar, [{ opacity: 0, transform: 'translateY(28px) scale(.96)' }, { opacity: 1, transform: 'none' }], 520) }
       else if (more) play(count, [{ opacity: .2, transform: `translateY(${more > 0 ? 9 : -9}px)` }, { opacity: 1, transform: 'none' }], 300)
     } else if (!bar.hidden && !leaving) {
       count.dataset.n = 0
+      bar.classList.add('going')   // 還原那一條就不用等它收完才下來
       const mine = leaving = play(bar, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(20px) scale(.97)' }], 220)
       const away = () => { if (leaving === mine) { leaving = null; bar.hidden = true } }
       mine ? mine.finished.then(away, () => {}) : away()
     }
   }
+  // ── 拖一個框，碰到的一次全部勾起來。本來就勾著的留著，新的照畫面上的順序接在後面；框縮回來，剛碰到的就放掉 ──
+  let before = []
+  const unframe = marquee(el, {
+    items: () => days.querySelectorAll('.clip'),
+    begin: () => { rest(); before = [...picked] },
+    touch: boxes => {
+      picked.clear()
+      for (const id of [...before.filter(id => data.clips.some(c => c.id === id)), ...boxes.map(b => b.dataset.id)]) picked.add(id)
+      mark()
+    },
+  })
   function drop(names) {
     settle(() => { data.clips = data.clips.filter(c => !names.includes(c.id)); draw() })
-    post('delete', { names }).then(refresh, refresh)   // 有刪不掉的會回來
+    post('delete', { names }).then(() => { refresh(); regret(names) }, async e => {   // 刪不掉的會回來，其他的照樣可以還原
+      await refresh()
+      problem.textContent = e.message; problem.hidden = false
+      regret(names.filter(n => !data.clips.some(c => c.id === n)))
+    })
   }
+  const regret = names => names.length && undo(names.length > 1 ? `已刪除 ${names.length} 支` : '已刪除', async () => { await post('restore', { names }); refresh() })
 
   draw()
   const forget = [hear('clips', refresh), onChange(patch => { if ('clips' in patch) draw() })]
-  const escape = e => { if (e.key === 'Escape' && picked.size) { e.preventDefault(); clear() } }
-  addEventListener('keydown', escape)
+  const keys = e => {
+    const does = picked.size && !e.repeat && !e.target.closest?.('input, dialog') && { Escape: clear, Delete: () => drop([...picked]) }[e.key]
+    if (does) { e.preventDefault(); does() }
+  }
+  addEventListener('keydown', keys)
   append(el, [pageHead('影片', h('button', { class: 'textlink', type: 'button', onClick: () => post('open', {}).catch(() => {}) }, '打開資料夾'),
-    h('button', { class: 'textlink', type: 'button', onClick: () => go('/settings', { focus: 'clips' }) }, '設定')), problem, days, bar])
+    h('button', { class: 'textlink', type: 'button', onClick: () => go('/settings', { focus: 'clips' }) }, '設定')), problem, need, days, bar])
   return {
     el, mount: () => alight(again, picOf), entered: async moved => {
       const doomed = condemned()
@@ -197,6 +225,6 @@ export default async function videos() {
       const pic = picOf(came), r = pic?.getBoundingClientRect()
       return r && r.bottom > 70 && r.top < innerHeight - 40 ? pic : null
     }),
-    dispose: () => { rest(); for (const stop of forget) stop(); removeEventListener('keydown', escape) },
+    dispose: () => { rest(); for (const stop of forget) stop(); need.dispose(); unframe(); removeEventListener('keydown', keys) },
   }
 }

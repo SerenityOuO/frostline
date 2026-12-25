@@ -1,12 +1,13 @@
 import { h } from '../core/dom.js'
 import { RATINGS } from '../core/features.js'
-import { api, lag, state, set, onChange, ZOOMS } from '../core/data.js'
+import { api, lag, state, set, settled, onChange, ZOOMS } from '../core/data.js'
 import { host, send, hear, openOutside } from '../core/host.js'
 import { segmented, section, toggle } from '../ui/controls.js'
-import { play } from '../core/motion.js'
+import { play, still } from '../core/motion.js'
 import { tooltip } from '../ui/tooltip.js'
 import { big, day } from '../core/format.js'
 import { updateRows } from '../ui/update.js'
+import { toolRow } from '../ui/tool.js'
 
 // 每一列只寫名稱，怎麼運作滑過名稱才出現。marks 是接在名稱後面的標籤
 const row = (name, why, control, key, ...marks) => {
@@ -26,6 +27,36 @@ const siteTable = list => h('table', { class: 'plain sites' },
   h('thead', null, h('tr', null, ['網站', '哪裡的玩家', '版本', '更新', '對局', '算進平均'].map(t => h('th', { scope: 'col' }, t)))),
   h('tbody', null, list.map(s => h('tr', null, h('td', null, out(s.name, SITE[s.id])), h('td', null, s.server), h('td', { class: 'num' }, s.version ?? '—'),
     h('td', { class: 'num' }, s.date ? day(s.date) : '—'), h('td', { class: 'num' }, s.matches ? `${big(s.matches)}場` : '—'), h('td', null, s.used ? '有' : LEFT[s.reason])))))
+
+// 平常會自己更新，按了現在就去看一次。有變的那幾格從下面翻上來；換了分段，算不算進去也跟著變
+function siteRows(first) {
+  let list = first, timer = 0
+  const box = h('div', { class: 'sites-box' }, siteTable(list), h('i', { class: 'sites-run', 'aria-hidden': 'true' })), spot = h('div', { class: 'fresh-now', role: 'status' })
+  const say = el => { spot.replaceChildren(el); play(spot, [{ opacity: 0 }, { opacity: 1 }], 240) }
+  const ready = () => { clearTimeout(timer); say(h('button', { class: 'btn quiet', type: 'button', onClick: renew }, '更新數據')) }
+  const show = next => {
+    const was = box.firstChild, now = siteTable(next), changed = JSON.stringify(next) !== JSON.stringify(list)
+    if (!changed) return false
+    list = next
+    was.replaceWith(now)
+    const old = [...was.querySelectorAll('td')]
+    ;[...now.querySelectorAll('td')].filter((td, i) => td.textContent !== old[i]?.textContent).forEach((td, i) => play(td, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], 560, i * 70))
+    return true
+  }
+  async function renew() {
+    say(h('span', null, '更新中'))
+    box.style.setProperty('--head', `${box.querySelector('thead').offsetHeight}px`)
+    box.classList.toggle('busy', !still())
+    const [got] = await Promise.all([api('sources/renew', { method: 'POST', body: '{}' }).catch(() => null), new Promise(r => setTimeout(r, still() ? 0 : 1100))])   // 線至少走完一趟
+    box.classList.remove('busy')
+    const changed = !!got && show(got.sources)
+    say(h('span', null, got?.paused ? '打完會自己更新' : !got?.asked ? '有網站連不上，晚點再試' : changed ? '更新好了' : '已經是最新的'))
+    timer = setTimeout(ready, 6000)
+  }
+  ready()
+  const forget = onChange(patch => { if ('bracket' in patch || 'version' in patch) settled().then(() => api('sources')).then(got => show(got.sources), () => {}) })
+  return { rows: [row('三個網站的數據', '平常會自己更新。台服那站規定一個版本只能抓幾次，所以四天看一次；急著要最新的就按這裡。', spot, 'renew'), box], dispose: () => { forget(); clearTimeout(timer) } }
+}
 
 // 直播開關和聲音清單。有哪些由主程式決定，和右鍵選單同一份。
 // 打開頁面時勾著的和遊戲排在上面，其他開著的程式收起來；之後勾來勾去都不搬家
@@ -66,7 +97,9 @@ function broadcast(first) {
 // 影片存在哪裡、錄誰的聲音。平常會勾的（遊戲、麥克風、Discord）固定在上面，其他開著的程式收起來
 function clipRows(films, first) {
   const problem = h('p', { class: 'problem', role: 'status' }), folder = h('span')
-  const show = ({ problem: why, folder: at }) => {
+  const tool = toolRow(films.tool, spot => row('ffmpeg', '錄影和剪片都靠它，是免費的影片工具。按了霜線會下載好，放在自己的資料夾裡。', spot, 'ffmpeg'))
+  const show = ({ problem: why, folder: at, tool: need }) => {
+    tool.show(need)
     problem.textContent = why ?? ''; problem.hidden = !why
     folder.textContent = at.split('\\').slice(-2).join('\\'); folder.title = at
   }
@@ -87,7 +120,7 @@ function clipRows(films, first) {
   const forget = [hear('clips', again), onChange(patch => { if ('clipFolders' in patch) again() })]
   addEventListener('focus', reopen)
   return {
-    problem, dispose: () => { for (const stop of forget) stop(); removeEventListener('focus', reopen) },
+    problem, tool, dispose: () => { for (const stop of forget) stop(); tool.dispose(); removeEventListener('focus', reopen) },
     rows: [row('影片存在哪裡', '換了地方，之前的影片還是看得到。', h('div', { class: 'set-place' }, folder, h('button', { class: 'btn quiet', type: 'button', onClick: () => send('clipFolder') }, '更改')), 'clipFolder'),
       row('錄誰的聲音', null, null, 'clipSounds'), usual, more],
   }
@@ -99,7 +132,7 @@ export default async function settings() {
   const behind = lag(live?.gameVersion)   // 遊戲改版了、統計還沒跟上（或反過來），平常是空的
   const flag = (key, name, why, ...marks) => row(name, why, controls[key] = toggle({ label: name, value: !!state[key], onChange: v => set({ [key]: v }) }), key, ...marks)
   const pick = (key, name, why, options) => row(name, why, controls[key] = segmented({ label: name, value: state[key] ?? options[0].value, options, onChange: v => set({ [key]: v }) }), key)
-  const stream = cast && broadcast(cast), clips = films && sounds && clipRows(films, sounds), updates = await updateRows(row)
+  const stream = cast && broadcast(cast), clips = films && sounds && clipRows(films, sounds), updates = await updateRows(row), kept = sites && siteRows(sites.sources)
   const el = h('div', { class: 'page settings' },
     h('h1', null, '設定'),
     h('div', { class: 'half' },   // 全螢幕時分成左右兩邊（wide.css），平常一路往下排
@@ -117,7 +150,8 @@ export default async function settings() {
           risk('mid', 'Riot 不喜歡工具在對局中替玩家下結論。服務條款也寫了，用未授權的第三方程式可能被處分。')),
         RATINGS && flag('overlayRatings', '開局顯示每個人的隱藏分', '載入畫面時出現，進場後自動收起。按 Alt+` 可以再叫出來。', h('kbd', null, 'Alt+`'), risk('mid', 'Riot 不准工具推算隱藏分，但沒有寫會罰玩家。'))),
       clips && section('clips', '自動剪片', null,
-        flag('clips', '打完自動剪出精彩片段', '打的時候在背景錄遊戲畫面，打完把擊殺剪成一段一段，放在左邊的「影片」。要裝 ffmpeg，而且只支援 NVIDIA 顯示卡。改了下一場開始算。'), clips.problem, clips.rows,
+        flag('clips', '打完自動剪出精彩片段', '打的時候在背景錄遊戲畫面，打完把擊殺剪成一段一段，放在左邊的「影片」。只支援 NVIDIA 顯示卡。改了下一場開始算。'), clips.problem, clips.tool,
+        pick('clipStreak', '幾連殺以上才剪', '「都要」是雙殺以上，加上特別精彩的單殺，例如殘血反殺。一瞬間把兩個人以上打到重傷的，選哪個都會剪。', [{ value: 1, label: '都要' }, { value: 2, label: '雙殺' }, { value: 3, label: '三殺' }, { value: 4, label: '四殺' }, { value: 5, label: '五殺' }]), clips.rows,
         pick('clipHeight', '解析度', '橫式影片的大小，不會比遊戲本身大。直式固定 1080×1920。', [{ value: 1080, label: '1080p' }, { value: 1440, label: '2K' }, { value: 2160, label: '4K' }]),
         pick('clipLimit', '最多留多少', '超過就從最舊的開始刪，收藏的不刪。', [{ value: 10, label: '10 GB' }, { value: 20, label: '20 GB' }, { value: 50, label: '50 GB' }, { value: 0, label: '不限' }]))),
     h('div', { class: 'half' },
@@ -140,7 +174,7 @@ export default async function settings() {
       section('data', '資料', null,
         row('看哪個版本的統計', null, segmented({ label: '版本', value: state.info.version, options: state.versions.map((v, i) => ({ value: v.version, label: v.version })), onChange: v => set({ version: v === state.versions[0].version ? 'latest' : v }) }), 'version', behind && h('span', { class: 'risk mid behind' }, behind)),
         pick('bracket', '看哪些分段的統計', '高分段只有國服兩站分得出來。', [{ value: 'all', label: '全分段' }, { value: 'high', label: '高分段' }]),
-        h('div', { id: 'set-sources' }, sites ? siteTable(sites.sources) : null,
+        kept?.rows[0], h('div', { id: 'set-sources' }, kept?.rows[1],
         h('details', { class: 'fold' }, h('summary', null, h('strong', null, '來源與聲明')), h('div', { class: 'sources' },
           h('p', null, `勝率和海克斯是這幾站的平均：國服兩站按場數合成一份，再和台服平均。出裝、技能、選取率和藍紅方只有 ARAMKit 有。${live?.gameVersion ? `你的英雄聯盟是 ${live.gameVersion} 版。` : ''}`),
           h('p', null, out('海克斯大亂鬥統計資料（github.com/czgreat/aramhex-data）', SITE.aramhex), '，CC BY-NC 4.0。　', out('Data: AramMeta', SITE.arammeta), '，只收台港澳伺服器。'),
@@ -157,7 +191,7 @@ export default async function settings() {
     play(at, [{ background: 'var(--raise)' }, { background: 'var(--raise)', offset: .6 }, { background: 'transparent' }], 1600)
   }
   const forget = onChange(patch => { for (const key in patch) controls[key]?.set(patch[key]) })
-  return { el, entered, dispose: () => { forget(); stream?.dispose(); clips?.dispose(); updates?.dispose() } }
+  return { el, entered, dispose: () => { forget(); stream?.dispose(); clips?.dispose(); updates?.dispose(); kept?.dispose() } }
 }
 // 清除不能復原：第一下只是改成確認，再按一次才真的清
 function wipe(button) {

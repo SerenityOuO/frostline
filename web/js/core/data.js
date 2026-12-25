@@ -72,6 +72,9 @@ export function set(patch) {
   apply(patch)
 }
 
+/** 剛改的設定存好了，再問才會是新的 */
+export const settled = () => saving
+
 export const stats = file => {
   const p = `ak/${state.info.dataPath}/stats/${state.bracket}/${file}.json`
   return once(p, () => api(p))

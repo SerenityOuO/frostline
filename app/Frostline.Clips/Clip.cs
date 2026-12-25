@@ -1,6 +1,6 @@
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Microsoft.VisualBasic.FileIO;
 
 namespace Frostline.Clips;
 
@@ -50,6 +50,8 @@ public sealed record Clip
 public static class Library
 {
     internal const string DataFolder = "資料", Unfinished = "式.未完成.mp4";
+    /// <summary>剛刪掉、還可以還原的先放這裡。裡面的樣子和片庫一樣，檔案總管看不到。</summary>
+    const string AsideFolder = "剛刪掉";
 
     /// <summary>新的在前面。影片已經不在的不列。</summary>
     public static List<Clip> All(IEnumerable<string> folders) =>
@@ -82,9 +84,90 @@ public static class Library
         foreach (var small in (string[])[clip.Record, clip.Poster, clip.Strip]) Files.Insist(() => File.Delete(small));
     }
 
+    // ── 使用者刪掉的：先收到旁邊，過一下才真的丟，這段時間可以還原 ──
+
+    static string Aside(string folder) => Path.Combine(folder, AsideFolder);
+
+    /// <summary>收到旁邊，清單上就沒有了。搬不動的話什麼都不變，丟例外。</summary>
+    public static void SetAside(Clip clip)
+    {
+        Move(clip, clip with { Folder = Aside(clip.Folder) });
+        Files.Try(() => File.SetAttributes(Aside(clip.Folder), FileAttributes.Directory | FileAttributes.Hidden));
+    }
+
+    /// <summary>放回清單。這段時間又剪好一段同名的，就換個名字，兩段都留著。</summary>
+    /// <returns>false＝已經丟掉了，還原不了</returns>
+    public static bool PutBack(IEnumerable<string> folders, string name)
+    {
+        if (Find(folders.Select(Aside), name) is not { } clip) return false;
+        var home = Path.GetDirectoryName(clip.Folder)!;
+        Move(clip, clip with { Folder = home, Name = NameFor(home, clip) });
+        return true;
+    }
+
+    /// <summary>收在旁邊的真的丟掉：影片進資源回收筒。先搬回原本的資料夾再丟，從回收筒還原時才會回到看得到的地方。</summary>
+    public static void Empty(IEnumerable<string> folders)
+    {
+        foreach (var folder in folders.Where(f => Directory.Exists(Aside(f))))
+            Files.Try(() =>
+            {
+                foreach (var film in Directory.GetFiles(Aside(folder), "*.mp4"))
+                {
+                    var place = Path.Combine(folder, Path.GetFileName(film));
+                    if (File.Exists(place)) place = film; // 又剪好一段同名的，不能蓋掉
+                    else Files.Insist(() => File.Move(film, place));
+                    Files.Insist(() => Recycle(place));
+                }
+                Files.Insist(() => Directory.Delete(Aside(folder), true));
+            });
+    }
+
+    /// <summary>資料最後才搬：搬到一半斷電，剩下的就當作刪掉了，不會變成打不開的影片。</summary>
+    static void Move(Clip from, Clip to)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(to.Record)!);
+        var moved = new Stack<(string From, string To)>();
+        try
+        {
+            foreach (var (a, b) in ((string, string)[])[(from.Wide, to.Wide), (from.Tall, to.Tall), (from.Poster, to.Poster), (from.Strip, to.Strip), (from.Record, to.Record)])
+            {
+                if (!File.Exists(a)) continue;
+                Files.Insist(() => File.Move(a, b, true));
+                moved.Push((a, b));
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            while (moved.TryPop(out var one)) Files.Try(() => File.Move(one.To, one.From, true));
+            throw;
+        }
+    }
+
     internal static void Remove(string file, bool recycle) { if (recycle) Recycle(file); else File.Delete(file); }
-    /// <summary>測試時換掉，不要真的丟進使用者的資源回收筒。</summary>
-    internal static Action<string> Recycle = file => FileSystem.DeleteFile(file, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+    /// <summary>丟進資源回收筒。出錯也不跳系統的視窗：刪掉之後過一會才真的丟，那時可能已經在打了。測試時換掉，不要丟進使用者的回收筒。</summary>
+    internal static Action<string> Recycle = file =>
+    {
+        const ushort undo = 0x40, noAsking = 0x10, noProgress = 0x4, noErrors = 0x400;
+        var ask = new ShellAsk { Action = 3, From = Path.GetFullPath(file) + '\0', Flags = undo | noAsking | noProgress | noErrors }; // 3＝刪除；檔名後面要多一個 0，表示只有這一個
+        var error = SHFileOperationW(ref ask);
+        if (error != 0 || ask.Aborted) throw new IOException($"丟不進資源回收筒（{error}）");
+    };
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct ShellAsk
+    {
+        public nint Window;
+        public uint Action;
+        public string From;
+        public string? To;
+        public ushort Flags;
+        [MarshalAs(UnmanagedType.Bool)] public bool Aborted;
+        public nint Names;
+        public string? Title;
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    static extern int SHFileOperationW(ref ShellAsk ask);
 
     /// <summary>超過上限就從最舊的開始刪，收藏的不刪。影片已經被使用者自己刪掉的，把留下的資料也收走。</summary>
     /// <param name="limit">位元組；0＝不限</param>

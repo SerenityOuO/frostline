@@ -12,7 +12,8 @@ public sealed class StopException(string message) : Exception(message);
 /// <param name="Height">橫式要多高：1080、1440 或 2160。直式固定 1080×1920</param>
 /// <param name="Limit">最多留幾 GB；0＝不限</param>
 /// <param name="On">false＝不要再錄了。已經錄到的等打完剪好，就結束</param>
-public sealed record Wishes(IReadOnlyList<string> Folders, IReadOnlyList<string> Sounds, bool Mic = false, int Height = 1080, int Limit = 0, bool On = true)
+/// <param name="Streak">幾連殺以上才剪；1＝雙殺以上，加上特別精彩的單殺</param>
+public sealed record Wishes(IReadOnlyList<string> Folders, IReadOnlyList<string> Sounds, bool Mic = false, int Height = 1080, int Limit = 0, bool On = true, int Streak = 1)
 {
     /// <summary>英雄聯盟遊戲本體的程式名。</summary>
     public const string Game = "League of Legends";

@@ -1,7 +1,7 @@
 /* 全螢幕：視窗放到最大時，查資料的頁面把東西並排，對局頁整個放大，坐遠一點瞄一眼就看得到。
    全部寫在這個界線裡，平常大小完全不受影響。 */
 @media (min-width: 1700px) {
-  :root { --nav-w: 172px; --t-xs: 13px; --t-s: 14.5px; --t-m: 16px; --t-l: 20px; --t-xl: 27px; --t-hero: 80px; --s6: 48px; --s7: 72px; --beside: 72px; }
+  :root { --nav-w: 172px; --t-nav: 18.5px; --t-xs: 13px; --t-s: 14.5px; --t-m: 16px; --t-l: 20px; --t-xl: 27px; --t-hero: 80px; --s6: 48px; --s7: 72px; --beside: 72px; }
   h1 { font-size: 42px; }
   .page { max-width: 1776px; }
   .btn { height: 36px; }
@@ -14,13 +14,12 @@
   .rt.pair .rt-guide { right: calc(50% + var(--beside) / 2); } .rt.pair .rt-guide + .rt-guide { display: grid; right: 0; left: calc(50% + var(--beside) / 2); }
   .rt-guide + .rt-guide .frostline { view-transition-name: none; } .rt.pair.lone > .rt-head + .rt-head, .rt.pair.lone .rt-guide + .rt-guide { display: none; }
   .rt.pair :is(.rt-head, .rt-row, .rt-guide) { grid-template-columns: var(--cols-half); } :is(.rt.pair, .champion, .thing) :is(.rt-head, .rt-row, .rt-guide) { column-gap: var(--s3); }
-  .rt .dev { overflow: clip; overflow-clip-margin: 7px; }   /* 圖比較窄，誤差線不要畫到旁邊的數字上 */
 
   .mini-lists { gap: var(--beside); }
 
   /* 英雄：出裝在左、海克斯在右，後面的也兩兩並排。海克斯和裝備：英雄在左、另一張表在右 */
   .champion, .thing { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; column-gap: var(--beside); align-items: start; }
-  :is(.champion, .thing) > :is(.hero, .detail, #combos, #stages, #slots) { grid-column: 1 / -1; } .thing > #champions:not(:has(~ #items, ~ #augments)) { grid-column: 1 / -1; }
+  :is(.champion, .thing) > :is(.hero, .detail, #combos, #stages, #slots, .page-foot) { grid-column: 1 / -1; } .thing > #champions:not(:has(~ #items, ~ #augments)) { grid-column: 1 / -1; }
   .splash { width: min(1320px, 78%); } .back { margin-bottom: 150px; }
   .path { gap: var(--s5); }
   .detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--beside); } .says { max-width: none; }

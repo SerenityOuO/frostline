@@ -265,7 +265,7 @@ public static partial class StatsTests
         Check.Equal((before.Item1 + 1, before.Item2 + 1), Asked(), "換過就不再問");
     }
 
-    [Test("台服總表換了格式，重拿的那一次對方剛好出錯：先用舊的，隔天再試，不等一週；三次都不行才改成每週")]
+    [Test("台服總表換了格式，重拿的那一次對方剛好出錯：先用舊的，隔天再試，不等四天；三次都不行才改成四天一次")]
     public static async Task TaiwanNewFormatFails()
     {
         using var box = new Box();
@@ -286,12 +286,12 @@ public static partial class StatsTests
         await Asked(23, 2, "同一天不再問");
         await Asked(25, 3, "隔天再試");
         await Asked(25, 4, "再隔天");
-        await Asked(25, 4, "三次都不行，改成每週");
+        await Asked(25, 4, "三次都不行，改成四天一次");
         box.Web.Special = _ => null;
-        await Asked(24 * 7 + 1, 5, "拿到了");
+        await Asked(24 * 4 + 1, 5, "拿到了");
         Check.Equal("", box.Web.Calls.Last(c => c.Path == ListUrl).ETag, "還沒拿到之前都是要整份");
-        await Asked(25, 5, "拿到了就每週");
-        await Asked(24 * 7 + 1, 6, "下一週");
+        await Asked(24 * 4 - 1, 5, "拿到了就四天一次");
+        await Asked(24 * 4 + 1, 6, "滿四天");
         Check.True(box.Web.Calls.Last(c => c.Path == ListUrl).ETag != "", "之後都帶著標籤問");
     }
 

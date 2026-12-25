@@ -2,7 +2,7 @@ import { h } from '../core/dom.js'
 import { avg, extra, res, whenNewer } from '../core/data.js'
 import { rankTable } from '../ui/ranktable.js'
 import { segmented, field, pageHead, rarityOptions, stageOptions } from '../ui/controls.js'
-import { augName, col, twCredit } from '../ui/things.js'
+import { augName, col, twFoot } from '../ui/things.js'
 import { has, siteCols, withKit } from '../ui/sites.js'
 
 export default async function augments() {
@@ -18,12 +18,12 @@ export default async function augments() {
   const draw = first => table.update(lists[stage].filter(r => info[r.id] && (!rarity || info[r.id].rarity === rarity) && (!query || info[r.id].name.includes(query))), { keepDomain: !first })
   draw(true)
   const el = h('div', { class: 'page' },
-    pageHead('海克斯', has(lists.all, 'arammeta') && twCredit()),
+    pageHead('海克斯'),
     h('div', { class: 'bar top' },
       segmented({ label: '稀有度', value: '', options: rarityOptions(), onChange: v => { rarity = v; draw() } }),
       segmented({ label: '第幾次選', value: 'all', options: stageOptions(), onChange: v => { stage = v; draw() } }),
       h('span', { class: 'grow' }), field({ label: '找海克斯', placeholder: '找海克斯', onInput: v => { query = v; draw() } })),
-    table)
+    table, has(lists.all, 'arammeta') && twFoot())
   whenNewer(el, mixed)
   return { el }
 }

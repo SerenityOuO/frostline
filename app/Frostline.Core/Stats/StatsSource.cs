@@ -19,8 +19,10 @@ public sealed partial class StatsSource : IStatsSource, IDisposable
     const string SingleAugments = "-single-augments.json";
     const int KeptChampions = 3;
     static readonly TimeSpan VersionsEvery = TimeSpan.FromHours(6), AramHexEvery = TimeSpan.FromDays(1);
-    // AramMeta 的條款只允許每版問幾次：跟上 ARAMKit 的版本後每週問一次；還沒跟上時每天問，白問三次就也改回每週
-    static readonly TimeSpan TaiwanEvery = TimeSpan.FromDays(7), TaiwanSoon = TimeSpan.FromDays(1);
+    // AramMeta 的條款只允許每版問幾次：跟上 ARAMKit 的版本後每 4 天問一次，一版三、四次；還沒跟上時每天問，白問三次就也改回 4 天
+    static readonly TimeSpan TaiwanEvery = TimeSpan.FromDays(4), TaiwanSoon = TimeSpan.FromDays(1);
+    /// <summary>使用者按「更新數據」時，這段時間內問過的就算剛問過。AramMeta 自己也說十分鐘內不會變。</summary>
+    static readonly TimeSpan JustAsked = TimeSpan.FromMinutes(10);
     const int TaiwanTries = 3;
     /// <summary>大檔抓到一半斷掉、或換不上去，連續幾次就今天不再抓。來源每次都要從頭給 9 MB。</summary>
     const int TaiwanCuts = 3;
@@ -51,6 +53,8 @@ public sealed partial class StatsSource : IStatsSource, IDisposable
     readonly ConcurrentDictionary<string, (string Path, object Data)> _resources = new();
     readonly List<(string Key, AdviceDetail Advice)> _recent = [];
     int _taiwanCuts;
+    long _pressed; // 使用者什麼時候按了「更新數據」。在那之前十分鐘內問過的還算問過，沒問成的不算
+    readonly ConcurrentDictionary<string, bool> _failed = new(); // 上次沒問到、或給的東西不能用的那幾站（記的是標記檔）
 
     public StatsSource(ISettingsStore settings, HttpMessageHandler? handler = null)
     {
@@ -173,7 +177,13 @@ public sealed partial class StatsSource : IStatsSource, IDisposable
     bool IsQuiet(string url) => _quietUntil.TryGetValue(url, out var until) && DateTime.UtcNow < until;
 
     // 標記檔的內容是 ETag，修改時間是上次問到的時間
-    bool AskedWithin(string stamp, TimeSpan time) => IsQuiet(stamp) || File.Exists(stamp) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(stamp)).Duration() < time;
+    bool AskedWithin(string stamp, TimeSpan time)
+    {
+        if (IsQuiet(stamp)) return true;
+        if (!File.Exists(stamp)) return false;
+        var asked = File.GetLastWriteTimeUtc(stamp);
+        return asked.Ticks >= Interlocked.Read(ref _pressed) - (_failed.ContainsKey(stamp) ? 0 : JustAsked.Ticks) && (DateTime.UtcNow - asked).Duration() < time;
+    }
 
     /// <summary>記下「問過了」。寫不進去（例如防毒軟體占住）就記在記憶體，不然每次都會重問。</summary>
     void Stamp(string stamp, string text, TimeSpan time)
@@ -216,7 +226,7 @@ public sealed partial class StatsSource : IStatsSource, IDisposable
         try
         {
             var (answer, etag) = await _downloader.SaveAsync(url, incoming, etag: old is not null && File.Exists(stamp) ? File.ReadAllText(stamp) : "");
-            if (answer == Answer.Missing) _quietUntil[url] = DateTime.UtcNow + MissingFor;
+            if (answer == Answer.Missing) (_failed[stamp], _quietUntil[url]) = (true, DateTime.UtcNow + MissingFor);
             if (answer is Answer.Missing or Answer.Paused) return old;
             if (answer == Answer.Saved)
             {
@@ -228,10 +238,12 @@ public sealed partial class StatsSource : IStatsSource, IDisposable
             }
             File.WriteAllText(stamp, etag);
             _quietUntil.TryRemove(Aramkit, out _);
+            _failed.TryRemove(stamp, out _);
             return Read(file);
         }
         catch (Exception e) when (old is not null && IsUnavailable(e))
         {
+            _failed[stamp] = true;
             Log.Warn($"拿不到最新的版本清單，先用上次的：{e.GetType().Name}");
             _quietUntil[url] = DateTime.UtcNow + OfflineFor;
             if (e is HttpRequestException { StatusCode: null }) AramkitDown();
@@ -331,6 +343,8 @@ public sealed partial class StatsSource : IStatsSource, IDisposable
         var tries = notes.Length == 3 && notes[2].Split(' ') is [var awaited, var count, ..] && awaited == newest && int.TryParse(count, out var number) ? number : 0;
         if (current && (tries >= TaiwanTries || !Behind(notes[0])) && AskedWithin(stamp, TaiwanEvery)) return File.GetLastWriteTimeUtc(stamp);
 
+        // 一天內又問的是使用者自己按的，不算白問一次，不然自動的會太早放棄
+        var pressed = current && (DateTime.UtcNow - File.GetLastWriteTimeUtc(stamp)).Duration() < TaiwanSoon;
         // 總表存壞了、或是舊格式，就不能帶 ETag，不然只會拿到 304，一直都是那一份
         string[] etags = notes.Length >= 2 && Mine() is not null && Directory.Exists(champions) ? [current ? notes[0] : "", notes[1]] : ["", ""];
         var (listed, cut) = (false, false);
@@ -355,9 +369,11 @@ public sealed partial class StatsSource : IStatsSource, IDisposable
                 Log.Info("台服統計換成新的一份");
             }
             (etags, _taiwanCuts) = ([list.ETag, stats.ETag], 0);
+            _failed.TryRemove(stamp, out _);
         }
         catch (Exception e)
         {
+            _failed[stamp] = true;
             Log.Warn($"台服統計這次更新不了，有舊的就先用舊的：{e.GetType().Name}");
             if (cut || e is HttpRequestException { StatusCode: null })
             {
@@ -370,7 +386,7 @@ public sealed partial class StatsSource : IStatsSource, IDisposable
         }
         finally { Delete(incoming); }
         // 走到這裡代表對方有回應，不管內容能不能用，今天都不再問
-        Stamp(stamp, string.Join(Environment.NewLine, [.. etags, $"{newest} {(Behind(etags[0]) ? tries + 1 : 0)} {TaiwanFiles.Format}"]), TaiwanSoon);
+        Stamp(stamp, string.Join(Environment.NewLine, [.. etags, $"{newest} {(Behind(etags[0]) ? tries + (pressed ? 0 : 1) : 0)} {TaiwanFiles.Format}"]), TaiwanSoon);
         return File.GetLastWriteTimeUtc(stamp);
 
         string? Mine() => Look("arammeta", "AramMeta", "台服", "tw", default).Info.Version;
@@ -409,7 +425,11 @@ public sealed partial class StatsSource : IStatsSource, IDisposable
         {
             if (await Once("hex/latest", AramHexIndexAsync) is not { } index) return File.GetLastWriteTimeUtc(summary);
             seq = $"{index.Seq}";
-            if (Read(summary) is { } old && HasSeq(old, index.Seq)) return File.GetLastWriteTimeUtc(summary);
+            if (Read(summary) is { } old && HasSeq(old, index.Seq))
+            {
+                _failed.TryRemove(tried, out _);
+                return File.GetLastWriteTimeUtc(summary);
+            }
             // 內容有問題的那一份，當天不再重抓
             if (AskedWithin(tried, AramHexEvery) && (IsQuiet(tried) || File.ReadAllText(tried) == seq)) return File.GetLastWriteTimeUtc(summary);
             if (!SafePath.IsMatch(index.Path)) throw new FormatException("AramHex 的路徑不正確");
@@ -424,10 +444,12 @@ public sealed partial class StatsSource : IStatsSource, IDisposable
             }
             AramHexFiles.Shrink(heroes, augments, index, ready);
             Swap.Folder(ready, folder);
+            _failed.TryRemove(tried, out _);
             Log.Info($"AramHex 換成新的一份：{index.Version} 版，資料到 {index.Date}");
         }
         catch (Exception e)
         {
+            _failed[tried] = true;
             Log.Warn($"AramHex 統計這次更新不了，有舊的就先用舊的：{e.GetType().Name}");
             if (e is HttpRequestException { StatusCode: null }) _quietUntil[AramHex] = DateTime.UtcNow + OfflineFor;
             else if (seq != "") Stamp(tried, seq, AramHexEvery);
@@ -476,9 +498,11 @@ public sealed partial class StatsSource : IStatsSource, IDisposable
                     Swap.File(incoming, file);
                 }
                 etag = fresh;
+                _failed.TryRemove(stamp, out _);
             }
             catch (Exception e) when (e is not HttpRequestException { StatusCode: null })
             {
+                _failed[stamp] = true;
                 Log.Warn($"AramHex 的目錄檔不能用，先用上次的：{e.GetType().Name}");
             }
             Stamp(stamp, etag, AramHexEvery);
@@ -578,6 +602,27 @@ public sealed partial class StatsSource : IStatsSource, IDisposable
             await StylesAsync(release);
             return await ItemsAsync(release);
         });
+    }
+
+    public async Task<bool> RenewAsync(CancellationToken ct = default)
+    {
+        _quietUntil.Clear(); // 剛剛連不上的也再試一次
+        Interlocked.Exchange(ref _pressed, DateTime.UtcNow.Ticks);
+        if (Suspended) return false; // 打完之後第一次自己更新就會去問，不用再按一次
+        var (online, bracket, all) = (_downloader.Online, _settings.Current.Bracket, true);
+        // 平常每一站最多等四秒，沒做完就先用舊的；現在有人在等結果，要等到真的做完。版本清單先問，台服要看它才知道跟上了沒
+        var versions = InCache("ak", VersionsPath) + ".etag";
+        if (!AskedWithin(versions, VersionsEvery)) await Finish("versions", RefreshVersionsAsync);
+        await Task.WhenAll(Finish("hex/" + bracket, () => RefreshAramHexAsync(bracket)), Finish("tw", RefreshTaiwanAsync));
+        await RefreshAsync(ct);
+        string[] stamps = [versions, InCache("hex", "latest.json") + ".etag", InCache("hex", bracket) + ".tried", Path.Combine(_root, "tw", "etags.txt")];
+        return all && !online.IsCancellationRequested && !stamps.Any(_failed.ContainsKey);
+
+        async Task Finish<T>(string key, Func<Task<T>> work)
+        {
+            try { await Once(key, work, ct); }
+            catch (Exception e) when (IsUnavailable(e)) { all = false; Log.Warn($"{key} 這次更新不了：{e.GetType().Name}"); }
+        }
     }
 
     // ───────────── 整理好的資料 ─────────────

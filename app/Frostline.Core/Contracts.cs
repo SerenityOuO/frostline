@@ -39,6 +39,7 @@ public sealed record Settings
     public IReadOnlyList<string> ClipSounds { get; init; } = DefaultClipSounds; // 剪片要錄哪些程式的聲音
     public bool ClipMic { get; init; } = false;           // 自己的麥克風要不要錄進去
     public int ClipHeight { get; init; } = 1080;          // 橫式多高：1080 | 1440 | 2160
+    public int ClipStreak { get; init; } = 1;             // 幾連殺以上才剪：1（雙殺以上，加上特別精彩的單殺）| 2 | 3 | 4 | 5
     public int ClipLimit { get; init; } = 20;             // 影片最多留幾 GB，超過就從最舊的刪，收藏的不刪；0＝不限
     public string? InstallDirectory { get; init; }        // 英雄聯盟安裝目錄，第一次找到後記住
     public double[]? OverlayPosition { get; init; }       // 隱藏分浮窗左上角，占遊戲視窗的比例
@@ -156,6 +157,9 @@ public interface IStatsSource
     Task<IReadOnlyList<SourceInfo>> GetSourcesAsync(CancellationToken ct = default);
     /// <summary>沒有人開畫面也把總表更新好。每一站照自己的間隔問，時間還沒到就只讀存好的檔案，不連線。</summary>
     Task RefreshAsync(CancellationToken ct = default) => Task.CompletedTask;
+    /// <summary>使用者按了「更新數據」：不管間隔，每一站現在就去看有沒有新的，做完才回來。十分鐘內問過的不再問。</summary>
+    /// <returns>每一站都問到了。有一站連不上，或正在選角、對局是假</returns>
+    Task<bool> RenewAsync(CancellationToken ct = default) => Task.FromResult(true);
     /// <summary>還有一站沒抓完，現在給的數字可能少一站或是上一份的。</summary>
     bool Updating => false;
     long CacheBytes { get; }

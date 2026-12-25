@@ -2,7 +2,7 @@
 import { hint } from './edge.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { WIDTHS, read, view, errors, js, until, wait, open, click, type, push, percent, fits } from './edge.mjs'
+import { WIDTHS, read, view, errors, js, until, wait, watch, open, click, type, push, percent, fits } from './edge.mjs'
 
 const ids = selector => js(`[...document.querySelectorAll(${JSON.stringify(selector)})].map(e => Number(e.getAttribute('href').split('/').pop()))`)
 const text = selector => js(`document.querySelector(${JSON.stringify(selector)})?.innerText.replace(/\\s+/g, ' ').trim() ?? null`)
@@ -20,7 +20,15 @@ test('總覽：平均、國服、台服各照自己的數字排榜；看得到�
   for (const [view, want] of [['台服', top(r => r.sites.arammeta?.winRate, r => r.sites.arammeta?.games ?? 0)], ['國服', top(r => china(r), r => r.samples)]]) {
     await click(`[aria-label="哪裡的數字"] label:nth-of-type(${['平均', '國服', '台服'].indexOf(view) + 1})`)
     await until(`[...document.querySelectorAll('.mini-list:first-child .mini')].map(e => e.getAttribute('href').split('/').pop()).join() === '${want.join()}'`, `換成${view}`)
-    assert.equal(await text('.page-head .credit'), 'Data: AramMeta', `${view}：提示框裡有台服的數字，出處要點得到`)
+    assert.equal(await text('.page-foot .credit'), 'Data: AramMeta', `${view}：提示框裡有台服的數字，出處要點得到`)
+  }
+})
+
+test('有台服數字的每一頁，出處都在最下面；標題和數字旁邊沒有，不會像是可以切的東西', async () => {
+  for (const [path, to] of [['#/', ''], ['#/champions', ''], ['#/augments', ''], ['#/champions/157', 'champion/157'], ['#/augments/1134', '']]) {
+    await open(path, '.page-foot')
+    const [count, last, href] = await js(`(e => [e.length, e[0]?.closest('.page').lastElementChild.contains(e[0]) && !e[0].closest('.page-head, .fact, section'), e[0]?.href ?? ''])(document.querySelectorAll('.page .credit'))`)
+    assert.deepEqual([count, last, href], [1, true, `https://arammeta.com/${to}?ref=frostline`], path)
   }
 })
 
@@ -86,6 +94,54 @@ test('設定頁：每一站的版本、有沒有算進平均、沒算的原因�
   assert.match(await text('.sources'), /你的英雄聯盟是 16\.24 版/)
   assert.match(await text('.sources'), /CC BY-NC 4\.0/)
   assert.ok(await js(`[...document.querySelectorAll('.sources a')].some(a => a.textContent === 'Data: AramMeta' && a.href.includes('?ref=frostline'))`))
+})
+
+test('更新數據：按了就去看一次，有變的那幾格換成新的；沒有新的、連不上、正在打，說的都不一樣；過一下按鈕回來', async () => {
+  const { sources: old } = await read('ui/sources.json'), fresh = old.map((s, i) => i === 2 ? { ...s, version: '16.24', matches: 31000, used: true, reason: null } : s)
+  const list = sources => ({ bracket: 'all', updating: false, sources }), taiwan = () => js(`(c => [c[2].innerText, c[5].innerText])(document.querySelectorAll('.sites tbody tr:last-child td'))`)
+  const STATUS = `document.querySelector('#set-renew [role="status"]')`
+  try {
+    for (const [answer, want, after] of [
+      [{ ...list(fresh), asked: true, paused: false }, '更新好了', ['16.24', '有']],
+      [{ ...list(old), asked: true, paused: false }, '已經是最新的', ['16.23', '版本不同，沒算']],
+      [{ ...list(old), asked: false, paused: false }, '有網站連不上，晚點再試', ['16.23', '版本不同，沒算']],
+      [{ ...list(old), asked: false, paused: true }, '打完會自己更新', ['16.23', '版本不同，沒算']],
+      [null, '有網站連不上，晚點再試', ['16.23', '版本不同，沒算']]]) {
+      view.give = { sources: list(old), 'sources/renew': answer }
+      await open('#/settings', '#set-renew .btn')
+      await watch()
+      assert.deepEqual(await taiwan(), ['16.23', '版本不同，沒算'])
+      await click('#set-renew .btn')
+      await until(`${STATUS}.innerText === '${want}'`, want)
+      assert.deepEqual([await js('asked'), await taiwan()], [[['sources/renew', {}]], after], want)
+    }
+    await wait(3000)
+    await until(`!!${STATUS}.querySelector('.btn')`, '按鈕回來')
+
+    view.give = { sources: list(old), 'sources/renew': { ...list(fresh), asked: true, paused: false } }
+    await open('#/settings', '#set-renew .btn', { motion: 'on' })
+    await click('#set-renew .btn')
+    await until(`document.querySelector('.sites-box').matches('.busy') && document.getAnimations().some(a => a.animationName === 'sites-run')`, '白線掃過去')
+    await until(`${STATUS}.innerText === '更新好了' && !document.querySelector('.sites-box').matches('.busy') && !document.getAnimations().some(a => a.playState === 'running')`, '停下來')
+
+    view.give = { sources: list(old) }
+    await open('#/settings', '#set-renew .btn')
+    view.give = { sources: list(fresh) }
+    await click('#set-bracket label:last-of-type')
+    await until(`document.querySelector('.sites tbody tr:last-child td:nth-child(3)').innerText === '16.24'`, '換了分段，表格也換成那一份')
+  } finally { view.give = {} }
+})
+
+test('搜尋「更新數據」：直接到那一列，返回是原本那一頁', async () => {
+  await open('#/champions', '.rt-row')
+  await click('.find')
+  await until(`!!document.querySelector('.finder[open]')`, '打開搜尋')
+  await type('#q', '更新數據')
+  await until(`document.querySelector('.find-row span')?.textContent === '更新數據'`, '找得到')
+  await click('.find-row')
+  await until(`(() => { const r = document.querySelector('#set-renew')?.getBoundingClientRect(); return r && r.top >= 0 && r.top < innerHeight })()`, '跳到那一列')
+  await js(`history.back()`)
+  await until(`!!document.querySelector('.rt-row')`, '回到原本那一頁')
 })
 
 test('設定頁：有風險的功能標在名稱旁邊，滑過去才說原因；每一列平常只有名稱', async () => {

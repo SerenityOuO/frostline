@@ -5,7 +5,7 @@ import { pct, delta, int, clock } from '../core/format.js'
 import { play } from '../core/motion.js'
 import { rankTable } from '../ui/ranktable.js'
 import { segmented, field, section, champTier, rarityOptions, stageOptions, slotOptions } from '../ui/controls.js'
-import { augName, itemName, itemIcon, col, reliable, combos, skillOrder, spellPair, twCredit } from '../ui/things.js'
+import { augName, itemName, itemIcon, col, reliable, combos, skillOrder, spellPair, twFoot } from '../ui/things.js'
 import { profiles, route, styles } from '../ui/build.js'
 import { fact } from '../ui/detail.js'
 import { china, guessed, siteCols, withKit } from '../ui/sites.js'
@@ -49,7 +49,7 @@ export default async function champion({ id }) {
     h('div', { class: 'facts' },
       h('div', { class: 'fact main' }, h('span', null, '勝率'), h('b', { class: 'num' }, pct(base)), place?.tier ? champTier(place.tier) : null),
       (aramkit || aramhex) && (aramkit ? aramhex || arammeta : arammeta) ? fact('國服', pct(china(mixed))) : null,
-      arammeta ? fact('台服', pct(arammeta.winRate), twCredit(`champion/${id}`)) : null,
+      arammeta ? fact('台服', pct(arammeta.winRate)) : null,
       full ? [fact('選取率', pct(s.pickRate)), fact('藍方', pct(s.blueWinRate)), fact('紅方', pct(s.redWinRate)), fact('平均時長', clock(s.gameDuration))] : null),
     mods.length || tweaks.length ? h('div', { class: 'balance' },
       mods.length ? h('p', null, h('span', { class: 'mod' }, '這個模式的調整'), mods.map(m => h('span', { class: 'mod' }, MOD[m.key] || m.key, ' ', h('b', { class: 'num' }, modText(m))))) : null,
@@ -144,12 +144,13 @@ export default async function champion({ id }) {
 
   const el = h('div', { class: 'page champion' }, hero,
     full ? section('build', '這樣出', null, quick, path, ways, buildBar, buildTable) : section('build', '這樣出', null, h('p', { class: 'note' }, '出裝和技能的資料現在拿不到，晚點再打開看看。')),
-    section('augments', '這樣拿海克斯', arammeta ? twCredit(`champion/${id}`) : null, augBar, augTable),
+    section('augments', '這樣拿海克斯', null, augBar, augTable),
     d.augmentCombinations.length ? section('combos', '湊在一起更強', null, combos(d.augmentCombinations.slice(0, 10), augments, kit)) : null,
     ...(full ? [section('items', '單件裝備', null, itemBar, itemTable),
     section('perf', '和全部英雄的平均比', null, blend, perf),
     section('skills', '其他點法', null, short('技能先後', r => order(r.order), d.skills)),
-    section('spells', '其他召喚師技能', null, short('召喚師技能', r => pair(r.spells), d.summoners))] : []))
+    section('spells', '其他召喚師技能', null, short('召喚師技能', r => pair(r.spells), d.summoners))] : []),
+    arammeta && twFoot(`champion/${id}`))
   drawBuild(false); drawAug(); drawItems()
   whenNewer(el, mixed, all)
   return { el, title: me.name }

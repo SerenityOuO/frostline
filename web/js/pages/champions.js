@@ -2,7 +2,7 @@ import { h } from '../core/dom.js'
 import { avg, extra, res, whenNewer } from '../core/data.js'
 import { rankTable } from '../ui/ranktable.js'
 import { segmented, field, pageHead, roleOptions } from '../ui/controls.js'
-import { champName, col, twCredit } from '../ui/things.js'
+import { champName, col, twFoot } from '../ui/things.js'
 import { has, siteCols, withKit } from '../ui/sites.js'
 
 export default async function champions() {
@@ -20,11 +20,11 @@ export default async function champions() {
   }
   draw(true)
   const el = h('div', { class: 'page' },
-    pageHead('英雄', has(rows, 'arammeta') && twCredit()),
+    pageHead('英雄'),
     h('div', { class: 'bar top' },
       segmented({ label: '職業', value: '', options: roleOptions(roles), onChange: v => { role = v; draw() } }),
       h('span', { class: 'grow' }), field({ label: '找英雄', placeholder: '找英雄', onInput: v => { query = v; draw() } })),
-    table)
+    table, has(rows, 'arammeta') && twFoot())
   whenNewer(el, mixed)
   return { el }
 }

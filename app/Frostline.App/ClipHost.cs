@@ -20,6 +20,7 @@ static class ClipHost
         using var input = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
         using var stop = new CancellationTokenSource();
         if (Read(input) is not { } wishes) return 0;
+        var nudge = new AutoResetEvent(false); // 霜線又說話了。不收掉：下面那條執行緒會用到最後一刻
         new Thread(Follow) { IsBackground = true }.Start();
 
         var (address, window) = args.SkipWhile(a => a != "--game").Skip(1).ToArray() is [var a, var w, ..] ? (new Uri(a), w) : (LiveGame.Official, null);
@@ -42,7 +43,7 @@ static class ClipHost
                 Say($"停下來了：{e.GetType().Name}");
                 Say("."); // 例如沒有 ffmpeg，一直剪不了：不能因此永遠擋住霜線更新
                 voice.Problem(e is StopException ? e.Message : "自動剪片出了狀況，等一下會自己再試。");
-                stop.Token.WaitHandle.WaitOne(30_000); // 例如剛裝好 ffmpeg，不用重開霜線就會好
+                WaitHandle.WaitAny([stop.Token.WaitHandle, nudge], 30_000); // 例如剛裝好 ffmpeg，霜線會說一聲，馬上再試
             }
         }
         single.ReleaseMutex();
@@ -57,7 +58,7 @@ static class ClipHost
 
         void Follow()
         {
-            while (Read(input) is { } next) wishes = next;
+            while (Read(input) is { } next) { wishes = next; nudge.Set(); }
             stop.Cancel();
             Thread.Sleep(15_000);
             Environment.FailFast("剪片行程關不掉");

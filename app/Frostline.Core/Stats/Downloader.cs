@@ -31,6 +31,9 @@ sealed class Downloader : IDisposable
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("Frostline/0.1");
     }
 
+    /// <summary>一暫停就取消。先拿著它，之後才知道中間有沒有停過。</summary>
+    public CancellationToken Online => _online.Token;
+
     /// <summary>設為真會立刻中斷下載中的東西，之後一律不連線。</summary>
     public bool Suspended
     {

@@ -58,11 +58,12 @@ export const col = {
   gain: (of, text = '賺多少') => ({ key: 'gain', label: text, value: r => r.winRate - of(r), format: v => delta(v), class: 'strong', width: '76px' }),
 }
 
-// AramMeta 的條款：每個出現它數字的地方，都要有點得到的來源標示
+// AramMeta 的條款：有它數字的每一頁，都要有點得到的來源標示。放在頁面最下面：放在標題旁邊會像是可以切的東西
 export const twCredit = path => {
   const url = `https://arammeta.com/${path || ''}?ref=frostline`
   return h('a', { class: 'credit', href: url, target: '_blank', rel: 'noopener', onClick: e => openOutside(e, url) }, 'Data: AramMeta')
 }
+export const twFoot = path => h('footer', { class: 'page-foot' }, twCredit(path))
 
 // 來源的排名會把少數人用、剛好贏很多的排在前面。
 // 推薦一律用「至少一成的人這樣選，其中勝率最高」；都不到一成就挑最多人用的。

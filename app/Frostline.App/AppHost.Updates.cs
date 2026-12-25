@@ -19,7 +19,7 @@ sealed partial class AppHost
     long lastSeen;
     bool leaving, cardWanted, rehearsing;
 
-    string? Busy => broadcast.Running ? "live" : InMatch(live.Current.Phase) ? "game" : clips.Joining is not null ? "join" : clips.Working ? "clips" : null;
+    string? Busy => broadcast.Running ? "live" : InMatch(live.Current.Phase) ? "game" : clips.Joining is not null ? "join" : clips.Working || clips.Installing ? "clips" : null;
     static bool InMatch(GamePhase phase) => phase is GamePhase.Ready or GamePhase.Select or GamePhase.Loading or GamePhase.Game;
 
     void WireUpdates()
@@ -43,6 +43,7 @@ sealed partial class AppHost
     /// <summary>對局階段、直播、設定變了。</summary>
     void FollowUpdates()
     {
+        clips.Online = !InMatch(live.Current.Phase);
         if (updates.Updater is not { } updater) return;
         updater.Paused = InMatch(live.Current.Phase);
         if (updates.Busy == Busy) return;

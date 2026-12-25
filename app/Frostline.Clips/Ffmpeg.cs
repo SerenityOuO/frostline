@@ -8,24 +8,38 @@ namespace Frostline.Clips;
 
 sealed record MediaInfo(double Length, int Width, int Height, bool HasSound);
 
-/// <summary>ffmpeg 要使用者自己裝，不跟著程式附。</summary>
+/// <summary>ffmpeg 不跟著程式附：裝過的用原本那個，沒有的按一下由霜線下載（<see cref="FfmpegSetup"/>）。</summary>
 sealed record Ffmpeg(string Encoder, string Prober, string Codec)
 {
+    const string Missing = "還缺 ffmpeg（免費的影片工具）。到「設定」的「自動剪片」按下載就好。";
+    const string Old = "這台的 ffmpeg 太舊或功能不全，不能錄遊戲視窗。到「設定」的「自動剪片」按下載，換一個能用的。";
+    const string NoCard = "這台電腦不能用 NVIDIA 顯示卡錄影。目前只支援 NVIDIA；如果你用的就是 NVIDIA，請更新顯示卡驅動程式。";
+
+    /// <summary>按下載就能解決的問題。</summary>
+    public static bool Fixable(string? problem) => problem is Missing or Old;
+    /// <summary>有沒有 NVIDIA 錄影晶片的驅動程式。沒有的話，裝了 ffmpeg 也不能用。</summary>
+    public static bool HasCard => File.Exists(Path.Combine(Environment.SystemDirectory, "nvEncodeAPI64.dll"));
+    public static bool Exists => Locate("ffmpeg.exe") is not null && Locate("ffprobe.exe") is not null;
+
+    /// <summary>電腦裡可能裝過的地方。程式開著的時候才裝好的話，自己手上的 PATH 還是舊的，所以連登錄裡最新的一起找。測試時會換掉。</summary>
+    internal static Func<IEnumerable<string>> Places = () => string.Join(Path.PathSeparator, Enum.GetValues<EnvironmentVariableTarget>().Select(t => Environment.GetEnvironmentVariable("PATH", t)))
+        .Split(Path.PathSeparator, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Prepend(AppContext.BaseDirectory);
+
+    /// <summary>霜線自己下載的先用：會去下載，就是因為原本的沒有或不能用。</summary>
+    static string? Locate(string name) => (FfmpegSetup.Done ? [FfmpegSetup.Folder] : (string[])[]).Concat(Places()).Distinct()
+        .Select(f => Path.Combine(Environment.ExpandEnvironmentVariables(f.Trim('"')), name)).FirstOrDefault(File.Exists);
+
     /// <summary>找到 ffmpeg，並真的試編一小段，確認這台的顯示卡能用。</summary>
     public static async Task<Ffmpeg> FindAsync(CancellationToken ct)
     {
-        // 程式開著的時候才裝好 ffmpeg 的話，自己手上的 PATH 還是舊的，所以連登錄裡最新的一起找
-        var paths = Enum.GetValues<EnvironmentVariableTarget>().Select(t => Environment.GetEnvironmentVariable("PATH", t));
-        var folders = string.Join(Path.PathSeparator, paths).Split(Path.PathSeparator, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Prepend(AppContext.BaseDirectory).Distinct().ToList();
-        string? Locate(string name) => folders.Select(f => Path.Combine(Environment.ExpandEnvironmentVariables(f.Trim('"')), name)).FirstOrDefault(File.Exists);
-        if (Locate("ffmpeg.exe") is not { } encoder || Locate("ffprobe.exe") is not { } prober)
-            throw new StopException("找不到 ffmpeg（免費的影片工具）。在終端機執行 winget install Gyan.FFmpeg，裝好後把這個開關關掉再打開。");
+        if (!HasCard) throw new StopException(NoCard);
+        if (Locate("ffmpeg.exe") is not { } encoder || Locate("ffprobe.exe") is not { } prober) throw new StopException(Missing);
         var (_, filters, _) = await RunAsync(encoder, ["-hide_banner", "-filters"], ct);
         var known = Encoding.UTF8.GetString(filters);
-        if (!known.Contains(" gfxcapture ") || !known.Contains(" scale_cuda ")) throw new StopException("這個 ffmpeg 太舊或功能不全，不能錄遊戲視窗。在終端機執行 winget install Gyan.FFmpeg，裝 8.1 以上的完整版。");
+        if (!known.Contains(" gfxcapture ") || !known.Contains(" scale_cuda ")) throw new StopException(Old); // 要 8.1 以上的完整版
         foreach (var codec in (string[])["hevc_nvenc", "h264_nvenc"])
             if ((await RunAsync(encoder, ["-v", "error", "-f", "lavfi", "-i", "color=black:s=1280x720:r=60:d=0.1", "-c:v", codec, "-f", "null", "-"], ct)).Code == 0) return new(encoder, prober, codec);
-        throw new StopException("這台電腦不能用 NVIDIA 顯示卡錄影。目前只支援 NVIDIA；如果你用的就是 NVIDIA，請更新顯示卡驅動程式。");
+        throw new StopException(NoCard);
     }
 
     public async Task<MediaInfo?> ProbeAsync(string file, CancellationToken ct)

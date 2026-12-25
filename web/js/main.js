@@ -87,7 +87,7 @@ function navigation() {
     const on = nav.querySelector('a[aria-current]')
     if (!on) return
     if (instant) mark.style.transition = 'none'
-    mark.style.transform = `translateY(${on.getBoundingClientRect().top - nav.getBoundingClientRect().top + on.offsetHeight / 2 - 9}px)`
+    mark.style.transform = `translateY(${on.getBoundingClientRect().top - nav.getBoundingClientRect().top + on.offsetHeight / 2 - mark.offsetHeight / 2}px)`
     if (instant) requestAnimationFrame(() => { mark.style.transition = '' })
   }
   new ResizeObserver(() => point(true)).observe(nav)   // 視窗變大變小，選單的間距和最底下「設定」的位置都會變

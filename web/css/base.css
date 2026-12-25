@@ -51,10 +51,10 @@ kbd { font: 400 11px/1 var(--font-num); padding: 4px 6px; border-radius: 4px; ba
 .nav { position: relative; display: flex; flex-direction: column; padding: 26px 0 var(--s5) var(--s5); }
 .nav-group { display: flex; flex-direction: column; margin-bottom: var(--s5); }
 .nav-group.last { margin-top: auto; margin-bottom: 0; }
-.nav a { padding: 5px 0; font-size: var(--t-m); color: var(--ink-3); transition: color var(--d1); }
+.nav a { padding: 5px 0; font-size: var(--t-nav); color: var(--ink-3); transition: color var(--d1); }
 .nav a:hover { color: var(--ink); }
 .nav a[aria-current] { color: var(--ink); font-weight: 500; }
-.nav-mark { position: absolute; left: 0; top: 0; width: 2px; height: 18px; background: var(--line); transition: transform var(--d2) var(--ease); }
+.nav-mark { position: absolute; left: 0; top: 0; width: 2px; height: 20px; background: var(--line); transition: transform var(--d2) var(--ease); }
 
 .outlet { overflow: hidden auto; scrollbar-gutter: stable; outline: none; scrollbar-width: thin; scrollbar-color: var(--hair) transparent; }
 .page { max-width: 1180px; margin: 0 auto; padding: var(--s5) var(--s6) var(--s7); }

@@ -519,17 +519,17 @@ public static partial class StatsTests
         }
     }
 
-    [Test("台服每週問一次並帶 ETag；換新資料時不會留下舊英雄")]
+    [Test("台服四天問一次並帶 ETag；換新資料時不會留下舊英雄")]
     public static async Task TaiwanDaily()
     {
         using var box = new Box();
         AddTaiwan(box.Web);
         await box.Open().GetTaiwanAsync("summary");
-        box.MakeOld("tw/etags.txt", 24 * 7 - 1);
+        box.MakeOld("tw/etags.txt", 24 * 4 - 1);
         await box.Open().GetTaiwanAsync("champion/157");
-        Check.Equal(2, box.Web.Calls.Count, "一週內");
+        Check.Equal(2, box.Web.Calls.Count, "四天內");
 
-        box.MakeOld("tw/etags.txt", 24 * 7 + 1);
+        box.MakeOld("tw/etags.txt", 24 * 4 + 1);
         SameJson(WantYasuo, await box.Open().GetTaiwanAsync("champion/157"), "304 之後");
         Check.Equal(4, box.Web.Calls.Count);
         Check.True(box.Web.Calls.Skip(2).All(c => c.ETag == "\"a\""), "應該帶 ETag");

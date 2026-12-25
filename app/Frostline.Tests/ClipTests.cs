@@ -34,18 +34,18 @@ public static class ClipTests
     {
         var file = Path.Combine(NewFolder(), "settings.json");
         var store = new SettingsStore(file);
-        Check.True(store.Current is { Clips: false, ClipMic: false, ClipHeight: 1080, ClipLimit: 20, ClipFolders: [], ClipSounds: ["League of Legends"] });
+        Check.True(store.Current is { Clips: false, ClipMic: false, ClipHeight: 1080, ClipLimit: 20, ClipStreak: 1, ClipFolders: [], ClipSounds: ["League of Legends"] });
         var changed = 0;
         store.Changed += (_, _) => changed++;
-        foreach (var bad in new[] { """{"clips":"on"}""", """{"clipHeight":720}""", """{"clipHeight":"1440"}""", """{"clipHeight":1440.5}""", """{"clipLimit":-1}""", """{"clipLimit":30}""", """{"clipFolders":["影片"]}""", """{"clipFolders":"D:\\影片"}""", """{"clipSounds":[""]}""", """{"clipSounds":["League of Legends"]}""", """{"clipFolders":[]}""" })
+        foreach (var bad in new[] { """{"clips":"on"}""", """{"clipHeight":720}""", """{"clipStreak":0}""", """{"clipStreak":6}""", """{"clipStreak":"3"}""", """{"clipStreak":1}""", """{"clipHeight":"1440"}""", """{"clipHeight":1440.5}""", """{"clipLimit":-1}""", """{"clipLimit":30}""", """{"clipFolders":["影片"]}""", """{"clipFolders":"D:\\影片"}""", """{"clipSounds":[""]}""", """{"clipSounds":["League of Legends"]}""", """{"clipFolders":[]}""" })
             store.Patch(Parse(bad));
         Check.Equal(0, changed, "不對的內容和一樣的內容都不應該通知");
-        store.Patch(Parse("""{"clips":true,"clipMic":true,"clipHeight":2160,"clipLimit":0,"clipFolders":["D:\\影片","E:\\舊的"],"clipSounds":["Discord"]}"""));
+        store.Patch(Parse("""{"clips":true,"clipMic":true,"clipHeight":2160,"clipLimit":0,"clipStreak":3,"clipFolders":["D:\\影片","E:\\舊的"],"clipSounds":["Discord"]}"""));
         Check.Equal(1, changed);
-        Check.True(new SettingsStore(file).Current is { Clips: true, ClipMic: true, ClipHeight: 2160, ClipLimit: 0, ClipFolders: [@"D:\影片", @"E:\舊的"], ClipSounds: ["Discord"] });
+        Check.True(new SettingsStore(file).Current is { Clips: true, ClipMic: true, ClipHeight: 2160, ClipLimit: 0, ClipStreak: 3, ClipFolders: [@"D:\影片", @"E:\舊的"], ClipSounds: ["Discord"] });
     }
 
-    [Test("影片介面：清單、收藏、刪除、影片一段一段給；不對的要求都擋掉")]
+    [Test("影片介面：清單、收藏、刪除和還原、影片一段一段給；不對的要求都擋掉；關掉霜線才真的丟")]
     public static void Route()
     {
         var (folder, binned) = (NewFolder(), new List<string>());
@@ -53,7 +53,7 @@ public static class ClipTests
         Library.Recycle = file => { binned.Add(Path.GetFileName(file)); File.Delete(file); };
         try
         {
-            using var clips = new Clipping(store);
+            var clips = new Clipping(store);
             var bridge = new ApiBridge(Fixtures.Root, store, null!, null!, new(null!, null!, null!, null!, Clips: clips));
             ApiReply Ask(string path, string method = "GET", string body = "", string? range = null) =>
                 bridge.HandleAsync(method, new Uri("https://frostline.local/api/" + path), Encoding.UTF8.GetBytes(body), range).GetAwaiter().GetResult();
@@ -88,10 +88,30 @@ public static class ClipTests
             Check.Equal(200, Ask("clips/star", "POST", JsonSerializer.Serialize(new { name = old.Name, on = true })).Status);
             Check.True(Library.Find([folder], old.Name)!.Star && List().GetProperty("clips")[1].GetProperty("star").GetBoolean(), "收藏要記住");
             Check.Equal(404, Ask("clips/trim", "POST", """{"name":"沒有這支","from":0,"to":5}""").Status);
-            Check.Equal(200, Ask("clips/delete", "POST", JsonSerializer.Serialize(new { names = new[] { old.Name, "沒有這支", "..\\x" } })).Status);
-            Check.Equal(1, List().GetProperty("clips").GetArrayLength());
-            Check.Equal(2, binned.Count, "影片進資源回收筒");
+            int Post(string what, params string[] names) => Ask("clips/" + what, "POST", JsonSerializer.Serialize(new { names })).Status;
+            int Left() => List().GetProperty("clips").GetArrayLength();
+            Check.Equal(200, Post("delete", old.Name, "沒有這支", "..\\x"));
+            Check.Equal((1, 0), (Left(), binned.Count), "清單上沒有了，但還沒進資源回收筒");
+            var told = 0;
+            clips.Changed += () => told++;
+            Check.Equal((200, 2, 1), (Post("restore", old.Name), Left(), told), "還原，並且說一聲，換到別頁按的也看得到");
+            Check.True(Library.Find([folder], old.Name)!.Star, "收藏也還在");
+            Check.Equal(200, Post("restore", old.Name), "已經在的再還原一次也沒事");
+            foreach (var bad in new[] { "沒有這支", "..\\x" }) Check.Equal(404, Post("restore", bad), bad);
+            foreach (var bad in new[] { "", "{}", """{"names":"一"}""" }) Check.Equal(400, Ask("clips/restore", "POST", bad).Status, bad);
+            foreach (var only in new[] { "clips/restore", "clips/tool" }) Check.Equal(405, Ask(only).Status, only);
             Check.Equal(405, Ask("clips", "DELETE").Status);
+
+            using (File.Open(last.Tall, FileMode.Open, FileAccess.Read, FileShare.Read)) Check.Equal((500, 1), (Post("delete", last.Name, old.Name), Left()), "一支正被別的程式用著：它留下來，另一支照刪");
+            Check.Equal(last.Name, List().GetProperty("clips")[0].GetProperty("id").GetString()!);
+            clips.Dispose();
+            Check.Equal($"{Path.GetFileName(old.Tall)} {Path.GetFileName(old.Wide)}", string.Join(' ', binned.Order()), "關掉霜線時才進資源回收筒");
+
+            Library.SetAside(last); // 當作刪掉之後還沒丟，電腦就關機了
+            using var next = new Clipping(store);
+            Check.Equal(2, binned.Count);
+            next.Start();
+            Check.Equal(4, binned.Count, "下次打開時丟掉");
         }
         finally { Library.Recycle = recycle; }
     }

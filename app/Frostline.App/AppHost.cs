@@ -70,6 +70,7 @@ sealed partial class AppHost
         clips.Changed += () => ui.BeginInvoke(() => window?.Web?.Post("clips", new { }));
         clips.Joined += step => ui.BeginInvoke(() => { window?.Web?.Post("join", step); FollowUpdates(); });
         clips.Turned += () => ui.BeginInvoke(FollowUpdates);
+        clips.Fetching += () => ui.BeginInvoke(() => { window?.Web?.Post("tool", new { clips.Tool }); FollowUpdates(); });
         clips.Songs.Arrived += file => ui.BeginInvoke(() => _ = AddSongAsync(file, chosen: false));
         clips.Failed += why => ui.BeginInvoke(() => { untold = why; TellClips(); });
         live.Changed += state => ui.BeginInvoke(() => OnLive(state));
@@ -149,7 +150,7 @@ sealed partial class AppHost
     void TellClips()
     {
         if (quitting || inGame || untold is null) return;
-        tray.Hint("自動剪片", untold);
+        if (!(Clips.Ffmpeg.Fixable(untold) && window is { IsVisible: true, WindowState: not WindowState.Minimized })) tray.Hint("自動剪片", untold); // 視窗開著的話，畫面上已經有下載的按鈕
         untold = null;
     }
 

@@ -121,7 +121,7 @@ internal sealed partial class ItemSets(LcuHttp lcu, TimeSpan lookAgain)
     /// <param name="taken">別人用掉的編號。使用者改過我們放的那份之後，它還留著原本的編號</param>
     static JsonObject Create(ChampionAdvice advice, BuildAdvice build, string suffix, HashSet<string?> taken)
     {
-        var skills = build.SkillOrder.Length > 0 ? $"（技能 {build.SkillOrder}）" : "";
+        var skills = build.SkillOrder.Split('>') is [var main, var next, ..] ? $"（主 {main} 副 {next}）" : "";
         var blocks = new JsonArray();
         void Block(string title, IEnumerable<int> items)
         {

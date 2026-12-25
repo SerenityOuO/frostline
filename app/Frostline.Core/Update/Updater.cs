@@ -1,6 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
-using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace Frostline.Update;
@@ -17,10 +15,8 @@ public sealed record UpdateView(string State, string Version, string? From = nul
 public sealed class Updater : IDisposable
 {
     const string Repository = "SerenityOuO/frostline";
-    const int Switches = 3;       // 一次下載最多換幾條連線
-    const long Enough = 1 << 20;  // 每秒不到這麼多就算太慢
     const long Room = 500L << 20; // 安裝檔約 80 MB，解開約 200 MB，再留一點
-    static readonly TimeSpan Stall = TimeSpan.FromSeconds(30), Rest = TimeSpan.FromHours(12), Fresh = TimeSpan.FromDays(3);
+    static readonly TimeSpan Rest = TimeSpan.FromHours(12), Fresh = TimeSpan.FromDays(3);
 
     /// <summary>要跨過重開記住的事。舊版寫、新版讀，所以欄位只能加，不能改意思。</summary>
     sealed record Saved
@@ -74,8 +70,7 @@ public sealed class Updater : IDisposable
         if (from is not null && !(from.Host == "127.0.0.1" && from.Scheme == "http")) throw new ArgumentException("測試用的發行頁只能在 127.0.0.1");
         (this.current, this.folder, this.unproven) = (current, folder, unproven);
         (api, files) = from is null ? ($"https://api.github.com/repos/{Repository}/releases/latest", $"https://github.com/{Repository}/releases/download/") : (new Uri(from, "latest").AbsoluteUri, from.AbsoluteUri);
-        http = new(handler ?? new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(10), UseCookies = false, PooledConnectionIdleTimeout = TimeSpan.FromSeconds(30) }) { Timeout = Timeout.InfiniteTimeSpan, MaxResponseContentBufferSize = 4 << 20 };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("Frostline"); // GitHub 規定要有名稱
+        http = Fetch.Client(handler);
         Load();
     }
 
@@ -158,7 +153,7 @@ public sealed class Updater : IDisposable
             (trouble, checking) = (null, asked);
             if (asked) Changed?.Invoke();
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct, gone.Token);
-            limit.CancelAfter(Stall);
+            limit.CancelAfter(Fetch.Stall);
             using var request = new HttpRequestMessage(HttpMethod.Get, api);
             request.Headers.Accept.ParseAdd("application/vnd.github+json");
             if (saved is { ETag: { } tag, Release: not null }) request.Headers.TryAddWithoutValidation("If-None-Match", tag);
@@ -217,7 +212,7 @@ public sealed class Updater : IDisposable
             var ct = online.Token;
             if (Next is not { } release || Downloaded || confirmed != release.Version) return true;
             if (!asked && Metered()) { Log.Info("現在是計量付費的網路，先不下載新版"); return true; }
-            if (!HasRoom()) { Log.Warn("磁碟空間不夠，沒有下載新版"); if (asked) trouble = "磁碟剩不到 500 MB，先空出一點再更新"; return true; }
+            if (!Fetch.HasRoom(folder, Room)) { Log.Warn("磁碟空間不夠，沒有下載新版"); if (asked) trouble = "磁碟剩不到 500 MB，先空出一點再更新"; return true; }
             (progress, trouble) = (0, null);
             Changed?.Invoke();
             using var both = CancellationTokenSource.CreateLinkedTokenSource(ct, gone.Token);
@@ -244,114 +239,18 @@ public sealed class Updater : IDisposable
         finally { progress = null; working.Release(); Changed?.Invoke(); }
     }
 
-    static InvalidDataException Unusable(string why)
-    {
-        Log.Warn($"下載的新版不能用：{why}");
-        return new(why);
-    }
-
-    /// <summary>下載到 .part，核對過才改成正式的檔名。回傳檢查碼。</summary>
+    /// <summary>下載、核對。回傳檢查碼。</summary>
     async Task<string> LoadAsync(Release release, CancellationToken ct)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        limit.CancelAfter(Stall);
+        limit.CancelAfter(Fetch.Stall);
         string list;
         try { list = await http.GetStringAsync(release.Sums, limit.Token); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new HttpRequestException("等太久沒有回應"); }
-        var want = Release.Sum(list, Release.SetupName) ?? throw Unusable("沒有附檢查碼");
-        if (release.Digest is { } digest && digest != want) throw Unusable("兩份檢查碼不一樣");
-
-        Directory.CreateDirectory(folder);
-        var part = Setup(release) + ".part";
-        for (var attempt = 0; ; attempt++)
-        {
-            await DownloadAsync(release, part, ct);
-            if (await HashAsync(part, ct) == want) break;
-            await FreeAsync(() => { File.Delete(part); return true; }, ct); // 接續的那一半可能是壞的，從頭再抓一次
-            if (attempt > 0) throw Unusable("檢查碼對不上");
-        }
-        Swap.File(part, Setup(release));
+        var want = Release.Sum(list, Release.SetupName) ?? throw Fetch.Unusable("沒有附檢查碼");
+        if (release.Digest is { } digest && digest != want) throw Fetch.Unusable("兩份檢查碼不一樣");
+        await new Fetch(http) { Watch = Watch }.SaveAsync(release.Setup, release.Size, want, Setup(release), part => progress = part, () => Changed?.Invoke(), ct);
         return want;
-    }
-
-    /// <summary>GitHub 偶爾會有一條連線中途變得很慢，另開一條就正常。太慢就換一條接著下載；換了幾次都一樣，就是網路本來就慢，不再換。</summary>
-    async Task DownloadAsync(Release release, string part, CancellationToken ct)
-    {
-        for (var left = Switches; !await PullAsync(release, part, left > 0, ct); left--) Log.Info("下載新版的連線太慢，換一條接著下載");
-    }
-
-    /// <summary>用一條連線下載，從已經有的地方接著。太慢、該換一條時回假。</summary>
-    async Task<bool> PullAsync(Release release, string part, bool picky, CancellationToken ct)
-    {
-        var have = File.Exists(part) ? new FileInfo(part).Length : 0;
-        if (have == release.Size) return true;
-        if (have > release.Size) have = 0;
-        var begun = false; // 開始有資料了
-        using var stall = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        try
-        {
-            stall.CancelAfter(Stall);
-            using var request = new HttpRequestMessage(HttpMethod.Get, release.Setup);
-            if (have > 0) request.Headers.Range = new RangeHeaderValue(have, null);
-            using var reply = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stall.Token);
-            reply.EnsureSuccessStatusCode();
-            if (reply.StatusCode != HttpStatusCode.PartialContent || reply.Content.Headers.ContentRange?.From != have) have = 0;
-            await using var from = await reply.Content.ReadAsStreamAsync(stall.Token);
-            await using var to = await FreeAsync(() => new FileStream(part, have > 0 ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.Read), stall.Token);
-            begun = true;
-            picky &= have > 0 || reply.Headers.AcceptRanges.Contains("bytes"); // 不能接續的話，換一條就要從頭來
-            var patience = picky ? Watch : Stall;
-            var buffer = new byte[128 << 10];
-            var (told, since, mark) = (Environment.TickCount64, Environment.TickCount64, have);
-            stall.CancelAfter(patience);
-            for (int read; (read = await from.ReadAsync(buffer, stall.Token)) > 0;)
-            {
-                if ((have += read) > release.Size) throw Unusable("檔案比說好的大");
-                await to.WriteAsync(buffer.AsMemory(0, read), ct);
-                stall.CancelAfter(patience);
-                progress = (double)have / release.Size;
-                var now = Environment.TickCount64;
-                if (picky && now - since >= Watch.TotalMilliseconds)
-                {
-                    var got = have - mark;
-                    if (got * 1000 < Enough * (now - since) && release.Size - have > got) return false; // 再一下就好了的話不換
-                    (since, mark) = (now, have);
-                }
-                if (now - told < 200) continue;
-                told = now;
-                Changed?.Invoke();
-            }
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
-            if (picky && begun) return false;
-            throw new HttpRequestException("等太久沒有資料");
-        }
-        if (have < release.Size) throw new HttpRequestException("下載到一半斷了");
-        return true;
-    }
-
-    /// <summary>防毒會打開剛寫好的檔案來掃，約 50 毫秒，這時會說被別人占著，等一下再試就好。換連線時剛關好就要再打開，特別容易碰到。</summary>
-    static async Task<T> FreeAsync<T>(Func<T> what, CancellationToken ct)
-    {
-        for (var left = 50; ; left--)
-        {
-            try { return what(); }
-            catch (Exception e) when (left > 0 && (e.HResult & 0xFFFF) is 5 or 32 or 33) { }
-            await Task.Delay(100, ct);
-        }
-    }
-
-    static async Task<string> HashAsync(string file, CancellationToken ct = default)
-    {
-        await using var stream = await FreeAsync(() => new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, FileOptions.SequentialScan), ct);
-        return Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, ct));
-    }
-
-    bool HasRoom()
-    {
-        try { return new DriveInfo(Path.GetPathRoot(Path.GetFullPath(folder))!).AvailableFreeSpace > Room; }
-        catch (Exception e) when (e is IOException or ArgumentException or UnauthorizedAccessException) { return true; } // 看不出來就試試看
     }
 
     // ── 要換檔了 ──
@@ -361,7 +260,7 @@ public sealed class Updater : IDisposable
     {
         if (!Ready && !(await AskAsync(true) && await FetchAsync(true)) || !Ready) return null;
         var (release, sha) = (saved.Release!, saved.Sha);
-        try { if (await HashAsync(Setup(release)) == sha) return Setup(release); }
+        try { if (await Fetch.HashAsync(Setup(release)) == sha) return Setup(release); }
         catch (IOException) { }
         Log.Warn("下載好的新版內容變了，重新下載");
         lock (gate) { saved = saved with { Sha = null }; Clean(); Save(); }

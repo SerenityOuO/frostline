@@ -1,6 +1,6 @@
 namespace Frostline.Clips;
 
-/// <summary>一段精彩的：從第一殺到最後一殺，最高幾連殺，幾分，為什麼精彩。Burst＝一瞬間打掉對面一大截血；有它的話，可以一殺都沒有。</summary>
+/// <summary>一段精彩的：從第一殺到最後一殺，最高幾連殺，幾分，為什麼精彩。Burst＝一瞬間打掉對面好幾個人的血；有它的話，可以一殺都沒有。</summary>
 sealed record Moment(IReadOnlyList<Kill> Kills, int Streak, int Score, string Why, Burst? Burst = null)
 {
     public double Start => Math.Min(Kills.Count > 0 ? Kills[0].Time : double.MaxValue, Burst?.From ?? double.MaxValue);
@@ -27,12 +27,11 @@ static class Highlights
     const double SameFight = 12, LongestFight = 40;
     /// <summary>不是連殺的話，要有這個分數才留。</summary>
     const int Enough = 3;
-    /// <summary>一殺都沒有的話，一瞬間要打掉這麼多條血才自己剪一段。</summary>
-    const double WholeBar = 1;
     /// <summary>開打前留 8 秒看鋪陳，打完留 3 秒。</summary>
     const double Before = 8, After = 3;
 
-    public static List<Moment> Find(Match match)
+    /// <param name="least">幾連殺以上才留；1＝雙殺以上，加上特別精彩的單殺。一瞬間打了一群人的不看這個，一律留</param>
+    public static List<Moment> Find(Match match, int least = 1)
     {
         var fights = new List<List<Kill>>();
         foreach (var kill in match.Kills.OrderBy(k => k.Time))
@@ -40,7 +39,10 @@ static class Highlights
             else fights.Add([kill]);
         // 一瞬間打掉很多血：離哪一波擊殺近就算那一波的，都不近就自己一段
         var bursts = (match.Bursts ?? []).ToLookup(b => fights.Find(f => b.From >= f[0].Time - SameFight && b.From <= f[^1].Time + SameFight && Math.Max(b.To, f[^1].Time) - Math.Min(b.From, f[0].Time) <= LongestFight));
-        return [.. fights.Select(f => Judge(f, match, bursts[f].MaxBy(b => b.Taken))).Concat(bursts[null].Where(b => b.Taken >= WholeBar).Select(b => Judge([], match, b))).Where(m => m.Streak >= 2 || m.Burst is not null || m.Score >= Enough).OrderBy(m => m.Start)];
+        return [.. fights.Select(f => Judge(f, match, bursts[f].MaxBy(b => b.Taken))).Concat(bursts[null].Select(b => Judge([], match, b)))
+            .Where(m => m.Burst is not null || m.Streak >= Math.Max(2, least) || least < 2 && m.Score >= Enough)
+            .Select(m => m.Streak < least ? m with { Streak = Math.Min(m.Streak, 1) } : m) // 不到使用者要的連殺數，是因為一瞬間打了一群人才留的，畫面上就寫「爆發」
+            .OrderBy(m => m.Start)];
     }
 
     static bool Joins(List<Kill> fight, Kill kill)
@@ -72,7 +74,7 @@ static class Highlights
         var score = streak switch { 0 => 0, 1 => 1, 2 => 3, 3 => 6, 4 => 10, _ => 15 } + kills.Count - streak;
         void Add(bool yes, int points, string reason) { if (yes) { score += points; why.Add(reason); } }
 
-        if (burst is not null) Add(true, burst.Taken >= 2 ? 5 : 3, $"一瞬間打掉 {burst.Taken:0.0} 條血");
+        if (burst is not null) Add(true, burst.Taken >= 2 ? 5 : 3, $"一瞬間打掉 {burst.Foes} 個人 {burst.Taken:0.0} 條血");
         var alone = kills.Count(k => k.Alone);
         Add(kills.Count == 1 && alone == 1, 1, "單挑");
         Add(alone >= 2, 2, "一打" + alone switch { <= 2 => "二", 3 => "三", 4 => "四", _ => "五" });

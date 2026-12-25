@@ -112,6 +112,7 @@ public sealed partial class SettingsStore : ISettingsStore
         "clipSounds" => s with { ClipSounds = Names(value) is { } names && !names.SequenceEqual(s.ClipSounds) ? names : s.ClipSounds },
         "clipMic" => s with { ClipMic = Flag(value) ?? s.ClipMic },
         "clipHeight" => s with { ClipHeight = OneOf(value, 1080, 1440, 2160) ?? s.ClipHeight },
+        "clipStreak" => s with { ClipStreak = OneOf(value, 1, 2, 3, 4, 5) ?? s.ClipStreak },
         "clipLimit" => s with { ClipLimit = OneOf(value, 0, 10, 20, 50) ?? s.ClipLimit },
         "installDirectory" when value.ValueKind == JsonValueKind.Null => s with { InstallDirectory = null },
         "installDirectory" => s with { InstallDirectory = Text(value) is { } path && Path.IsPathFullyQualified(path) ? path : s.InstallDirectory },

@@ -29,7 +29,7 @@ export default async function video({ id }) {
   const head = h('header', { class: 'film-head' },
     h('button', { class: 'btn quiet back', type: 'button', onClick: back }, backLabel()),
     h('div', { class: 'film-name' }, portrait, h('h1', null, name), streak(clip)),
-    h('div', { class: 'film-acts' }, starButton(clip), act('打開資料夾', () => post('open', { name: id, tall }).catch(() => {})), act('刪除', () => { film.pause(); doom(id); back() })))
+    h('div', { class: 'film-acts' }, starButton(clip), act('打開資料夾', () => post('open', { name: id, tall }).catch(() => {})), act('刪除', () => remove())))
 
   // ── 畫面。後面那片光是同一支影片縮得很小再暈開，跟著一起動 ──
   // 清單那一格正在播的話，直接把那支拿過來用（換頁的那一刻才拿，見 mount）
@@ -321,8 +321,20 @@ export default async function video({ id }) {
     if (!still()) await new Promise(done => { film.addEventListener('loadeddata', done, { once: true }); film.addEventListener('error', done, { once: true }); setTimeout(done, 300) })
   }
 
+  // 回清單、縮回自己那一格，再從那裡化掉；下面會出現還原。全螢幕的話先縮回來
+  let leaving = false
+  async function remove() {
+    if (leaving || reel.classList.contains('saving')) return
+    leaving = true
+    film.pause()
+    if (filled) await full(false)
+    doom(id); back()
+  }
+
   const keys = e => {
-    if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.target.closest?.('input, dialog')) return
+    if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.target.closest?.('dialog')) return
+    if (e.key === 'Delete' && !e.repeat) { e.preventDefault(); return void remove() }   // 剛拉過音量，焦點還在上面也要有用
+    if (e.target.closest?.('input')) return
     const does = { ' ': e.target.closest?.('button, a') ? null : tap, ArrowLeft: () => seek(Math.max(from, now - 1)), ArrowRight: () => seek(Math.min(to, now + 1)), f: () => full(), Escape: filled ? () => full(false) : null, m: () => mute.click() }[e.key]
     if (!does) return
     e.preventDefault(); stir(); does()

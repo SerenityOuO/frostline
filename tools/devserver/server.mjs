@@ -76,7 +76,7 @@ async function taiwan(path) {
 }
 
 // 和 Contracts.cs 的 Settings 一樣
-let settings = { bracket: 'all', theme: 'system', version: 'latest', motion: 'on', font: 'sans', zoom: 100, autoAccept: false, overlaySelect: true, fitMine: true, fitMates: true, foeDamage: true, writeBuilds: true, overlayAugments: true, augmentStyle: 'number', tierNames: 'words', overlayRatings: true, idleFill: false, startWithWindows: false, sleepInGame: true, clips: false, clipFolders: [], clipSounds: ['League of Legends'], clipMic: false, clipHeight: 1080, clipLimit: 20, installDirectory: null, overlayPosition: null }
+let settings = { bracket: 'all', theme: 'system', version: 'latest', motion: 'on', font: 'sans', zoom: 100, autoAccept: false, overlaySelect: true, fitMine: true, fitMates: true, foeDamage: true, writeBuilds: true, overlayAugments: true, augmentStyle: 'number', tierNames: 'words', overlayRatings: true, idleFill: false, startWithWindows: false, sleepInGame: true, clips: false, clipStreak: 1, clipFolders: [], clipSounds: ['League of Legends'], clipMic: false, clipHeight: 1080, clipLimit: 20, installDirectory: null, overlayPosition: null }
 
 // 影片和聲音要能只拿一段，不然拖不動
 function part(req, res, type, body) {
@@ -130,7 +130,8 @@ const server = http.createServer(async (req, res) => {
     if (clip === 'poster' || clip === 'strip') return send(res, 200, TYPES['.svg'], `<svg xmlns="http://www.w3.org/2000/svg" width="${clip === 'strip' ? 2688 : 640}" height="${clip === 'strip' ? 136 : 360}"><rect width="100%" height="100%" fill="#34506f"/></svg>`)
     if (clip) return part(req, res, TYPES['.mp4'], await readFile(join(SITE, 'tests', 'fixtures', 'ui', `clip_${clip}.mp4`)))
     if (path.startsWith('/api/songs/')) return part(req, res, TYPES['.wav'], song())
-    if (/^\/api\/clips\/(star|delete|open|join|unjoin)$/.test(path)) return json(res, 200, {})
+    if (/^\/api\/clips\/(star|delete|restore|open|join|unjoin|tool)$/.test(path)) return json(res, 200, {})
+    if (path === '/api/sources/renew') return json(res, 200, { ...JSON.parse(await readFile(join(SITE, 'tests', 'fixtures', 'ui', 'sources.json'))), asked: true, paused: false })
     if (path.startsWith('/api/')) {
       // 對局與隱藏分在開發時用假資料，檔案放 tests/fixtures/ui/
       const file = join(SITE, 'tests', 'fixtures', 'ui', path.slice(5).replace(/[^\w-]/g, '_') + '.json')

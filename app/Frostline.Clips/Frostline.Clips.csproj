@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- 自動剪片：打的時候錄遊戲視窗，打完把精彩的地方一段一段剪出來。不加任何第三方套件；ffmpeg 由使用者自己裝。 -->
+  <!-- 自動剪片：打的時候錄遊戲視窗，打完把精彩的地方一段一段剪出來。不加任何第三方套件；ffmpeg 不附在裡面，沒有的人由霜線下載。 -->
   <PropertyGroup>
     <RootNamespace>Frostline.Clips</RootNamespace>
   </PropertyGroup>

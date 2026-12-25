@@ -5,7 +5,7 @@ import { pct, delta } from '../core/format.js'
 import { swarm } from '../ui/swarm.js'
 import { segmented, champTier, pageHead, roleOptions } from '../ui/controls.js'
 import { tooltip } from '../ui/tooltip.js'
-import { twCredit } from '../ui/things.js'
+import { twFoot } from '../ui/things.js'
 import { china, has, taiwan, withKit } from '../ui/sites.js'
 
 // 同一張圖的三種看法。台服場數少很多，各看各的場數夠不夠
@@ -56,12 +56,13 @@ export default async function home() {
   const quiet = rows.filter(r => r.pickRate < .04 && r.winRate > .5).sort((a, b) => b.winRate - a.winRate).slice(0, 5)
 
   const el = h('div', { class: 'page home' },
-    pageHead('誰站在線的右邊', local && twCredit(), h('div', { class: 'home-tools' }, where, role)),
+    pageHead('誰站在線的右邊', h('div', { class: 'home-tools' }, where, role)),
     chart,
     h('div', { class: 'mini-lists' },
       list('最強英雄', '/champions', strong),
       list('最強海克斯', '/augments', strongAugs),
-      kit && list('少人玩但很強', '/oddities', quiet.map(r => row(`/champions/${r.id}`, champions[r.id].icon, champions[r.id].name, r.winRate)))))
+      kit && list('少人玩但很強', '/oddities', quiet.map(r => row(`/champions/${r.id}`, champions[r.id].icon, champions[r.id].name, r.winRate)))),
+    local && twFoot())
   whenNewer(el, mixed, mixedAugs)
   return { el, title: '總覽', dispose: () => chart.dispose() }
 }

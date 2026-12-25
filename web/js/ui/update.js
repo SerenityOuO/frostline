@@ -17,7 +17,7 @@ const tell = next => { now = next; called ||= !!next.show; for (const fn of list
 const refresh = () => api('update').then(tell, () => null)
 
 /** 版本線。to(0～1)：點走到哪 */
-function track(was, will) {
+export function track(was, will) {
   const el = h('div', { class: 'track' }, h('span', { class: 'num was' }, was), h('span', { class: 'num will' }, will),
     h('div', { class: 'rail' }, h('i', { class: 'way' }), h('i', { class: 'stem' }), h('i', { class: 'base' }), h('i', { class: 'pt' }, h('b'))))
   el.to = v => { el.style.setProperty('--v', v); return el }

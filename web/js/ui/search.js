@@ -17,9 +17,9 @@ const FEATURES = [
   ...(RATINGS ? [['開局顯示每個人的隱藏分', '/settings', '浮窗 mmr', 'overlayRatings'], ['閒時補資料', '/settings', '補戰績', 'idleFill'], ['清掉存下來的對戰紀錄', '/settings', '刪除 重來', 'wipe']] : []),
   ['自動轉換 ID', '/settings', '複製 剪貼簿 名稱', 'convertId'], ['名稱和 # 分成兩行', '/settings', '複製 換行', 'idTwoLines'],
   ['直播模式', '/settings', 'dc discord 720p 分享畫面', 'live'], ['直播帶哪些聲音', '/settings', 'dc discord 音效', 'sounds'],
-  ['打完自動剪出精彩片段', '/settings', '自動剪片 影片 錄影 擊殺 highlight', 'clips'], ['影片存在哪裡', '/settings', '剪片 資料夾 位置 硬碟', 'clipFolder'], ['影片錄誰的聲音', '/settings', '剪片 麥克風 discord dc 音效', 'clipSounds'], ['影片解析度', '/settings', '剪片 畫質 1080p 2k 4k 橫式', 'clipHeight'], ['影片最多留多少', '/settings', '剪片 空間 容量 gb 刪除 舊的', 'clipLimit'],
+  ['打完自動剪出精彩片段', '/settings', '自動剪片 影片 錄影 擊殺 highlight ffmpeg', 'clips'], ['幾連殺以上才剪', '/settings', '剪片 影片 雙殺 三殺 四殺 五殺 門檻 爆發', 'clipStreak'], ['影片存在哪裡', '/settings', '剪片 資料夾 位置 硬碟', 'clipFolder'], ['影片錄誰的聲音', '/settings', '剪片 麥克風 discord dc 音效', 'clipSounds'], ['影片解析度', '/settings', '剪片 畫質 1080p 2k 4k 橫式', 'clipHeight'], ['影片最多留多少', '/settings', '剪片 空間 容量 gb 刪除 舊的', 'clipLimit'],
   ['顏色', '/settings', '主題 深色 淺色', 'theme'], ['字體', '/settings', '字型 黑體 圓體 俐落 剛硬 圓潤 新細明體', 'font'], ['大小', '/settings', '放大 縮小 字太小 縮放 ctrl', 'zoom'], ['動畫', '/settings', '動態', 'motion'], ['開機自動啟動', '/settings', '開機時啟動', 'startWithWindows'],
-  ['遊戲時收起視窗', '/settings', '記憶體 省 主視窗 休息', 'sleepInGame'], ['自動更新', '/settings', '新版 升級 下載', 'updates'], ['檢查更新', '/settings', '新版 版本 升級', 'version-now'], ['看哪個版本的統計', '/settings', '版本', 'version'], ['看哪些分段的統計', '/settings', '高分段 全分段', 'bracket'], ['資料來源', '/settings', 'aramkit aramhex arammeta', 'sources'],
+  ['遊戲時收起視窗', '/settings', '記憶體 省 主視窗 休息', 'sleepInGame'], ['自動更新', '/settings', '新版 升級 下載', 'updates'], ['檢查更新', '/settings', '新版 版本 升級', 'version-now'], ['看哪個版本的統計', '/settings', '版本', 'version'], ['看哪些分段的統計', '/settings', '高分段 全分段', 'bracket'], ['更新數據', '/settings', '最新 太舊 重新整理 刷新 勝率 統計 資料', 'renew'], ['資料來源', '/settings', 'aramkit aramhex arammeta', 'sources'],
 ]
 let index
 const norm = s => String(s ?? '').toLowerCase().replace(/[\s·．.:：'’\-]/g, '')

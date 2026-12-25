@@ -41,6 +41,10 @@
 .clip.on { box-shadow: inset 0 0 0 2.5px var(--line); background: var(--sink); }
 .clip.on .clip-pic { inset: 7px; border-radius: 5px; }
 
+/* 拖一個框，碰到的一次全部勾起來。框著的時候滑鼠只管框，底下的影片不會跟著播起來 */
+.marquee { position: absolute; z-index: 5; left: 0; top: 0; border-radius: 6px; background: color-mix(in srgb, var(--line) 9%, transparent); box-shadow: inset 0 0 0 1.5px var(--line), 0 0 22px color-mix(in srgb, var(--line) 16%, transparent); pointer-events: none; }
+.framing .day { pointer-events: none; }
+
 /* 勾的順序就是接的順序 */
 .clip-tick b { position: relative; font: 700 15px/1 var(--font-body); color: #10141A; scale: 0; transition: scale var(--d2) var(--ease); } .clip-tick[aria-checked="true"] b { scale: 1; } .clip-tick[aria-checked="true"]::before { inset: 4px; }
 
@@ -56,6 +60,11 @@
 
 /* 勾起來之後從下面浮上來的一條 */
 .clip-picked { position: sticky; bottom: var(--s5); z-index: 6; display: flex; align-items: center; gap: var(--s4); width: min(430px, 100%); margin: var(--s5) auto 0; padding: var(--s3) var(--s3) var(--s3) var(--s5); border-radius: 14px; background: var(--raise); box-shadow: var(--shadow); }
+.undo { position: fixed; left: calc(50% + var(--nav-w) / 2); bottom: var(--s5); z-index: 40; translate: -50% 0; display: flex; align-items: center; justify-content: space-between; gap: var(--s4); width: min(320px, 100vw - 32px); padding: var(--s3) var(--s3) var(--s3) var(--s5); border-radius: 14px; overflow: hidden; view-transition-name: undo; transition: translate var(--d2) var(--ease); }
+.undo .btn { margin: 0; } .undo > i { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--line); transform-origin: 0 50%; }
+:root:has(.clip-picked:not([hidden], .going)) .undo { translate: -50% -72px; } @media (max-width: 899px) { .undo { left: 50%; } }
+:root:has(.film.full) .undo { left: 50%; translate: -50% -190px; }   /* 不要壓到播放列 */
+.need { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); margin-top: var(--s4); padding: var(--s3) var(--s4); border-radius: 12px; background: var(--raise); font-size: var(--t-s); color: var(--ink-2); } .need[hidden] { display: none; }
 .clip-picked[hidden] { display: none; } .clip-picked .btn { margin: 0; } .btn.quiet.drop { color: var(--loss); }
 
 .no-clips { display: grid; justify-items: start; gap: var(--s4); padding-top: 14vh; } .no-clips p { font-size: var(--t-l); color: var(--ink-2); }
@@ -122,6 +131,8 @@
 
 /* 全螢幕：播放列疊在畫面下面，手停下來就收起來。拉黑的那片蓋住視窗放大時的跳動 */
 .curtain { position: fixed; inset: 0; z-index: 41; background: #000; opacity: 0; pointer-events: none; }
+/* 主畫面自己是一層，全螢幕時整層要蓋過標題列和選單 */
+.outlet:has(.film.full, .curtain) { z-index: 10; }
 .film.full { position: fixed; inset: 0; z-index: 40; -webkit-app-region: no-drag; app-region: no-drag; --ground: #0B0E13; --ink: #fff; --ink-2: rgb(255 255 255 / .82); --ink-3: rgb(255 255 255 / .62); --hair: rgb(255 255 255 / .28); --line: #fff; --sink: #1C222B; color: #fff; background: #000; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 var(--s6) var(--s6); }
 .film.full .screen { position: absolute; inset: 0; width: auto; max-height: none; aspect-ratio: auto; border-radius: 0; }
 .film.full::after { content: ""; position: absolute; inset: auto 0 0; height: 300px; background: linear-gradient(transparent, rgb(8 11 16 / .78)); pointer-events: none; transition: opacity var(--d2); }

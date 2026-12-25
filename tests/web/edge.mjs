@@ -104,13 +104,13 @@ export const size = (width, height = 900) => cdp('Emulation.setDeviceMetricsOver
 /** 系統有沒有開「減少動畫」 */
 export const calm = on => cdp('Emulation.setEmulatedMedia', { features: on ? [{ name: 'prefers-reduced-motion', value: 'reduce' }] : [] })
 export async function open(path, ready, change = {}) {
-  settings = { bracket: 'all', theme: 'dark', version: 'latest', motion: 'off', tierNames: 'words', overlaySelect: true, fitMine: true, fitMates: true, foeDamage: true, clips: false, clipFolders: [], clipSounds: ['League of Legends'], clipMic: false, clipHeight: 1080, clipLimit: 20, ...change }
+  settings = { bracket: 'all', theme: 'dark', version: 'latest', motion: 'off', tierNames: 'words', overlaySelect: true, fitMine: true, fitMates: true, foeDamage: true, clips: false, clipStreak: 1, clipFolders: [], clipSounds: ['League of Legends'], clipMic: false, clipHeight: 1080, clipLimit: 20, ...change }
   saved.length = 0
   await cdp('Page.navigate', { url: 'about:blank' })   // 只換 # 後面的話，頁面不會重新載入
   await cdp('Page.navigate', { url: base + (view.ratings ? path.replace('#', '?ratings#') : path) })
   await until(`!!document.querySelector(${JSON.stringify(ready)})`, `${path} 的 ${ready}`)
 }
-export async function click(selector) {
+export async function click(selector, more = {}) {
   // 剛換好頁的那幾格，資料還在進來、位置還會動：連著三格都停在同一個地方才點，不然會點到旁邊
   const p = await js(`(async () => {
     for (let i = 0, still = 0, last = null; ; i++) {
@@ -123,18 +123,24 @@ export async function click(selector) {
       await new Promise(requestAnimationFrame)
     } })()`)
   assert.ok(p, `畫面上沒有 ${selector}`)
-  for (const type of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, ...p, button: 'left', clickCount: 1 })
+  for (const type of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, ...p, button: 'left', clickCount: 1, ...more })
 }
 /** 某個東西裡面的一點（左上角是 0,0，右下角是 1,1） */
 export const spot = (selector, x = .5, y = .5) => js(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: r.x + r.width * ${x}, y: r.y + r.height * ${y} } })()`)
 /** 在那裡轉滾輪，正的是往下 */
 export const wheel = (at, deltaY) => cdp('Input.dispatchMouseEvent', { type: 'mouseWheel', ...at, deltaX: 0, deltaY })
 /** 按住、拖過去、放開 */
-export async function drag(from, to) {
+export async function drag(from, to) { await hold(from, to); await drop(to) }
+/** 甩一下：一口氣送出去，中間不等畫面 */
+export const flick = (from, to) => Promise.all([['mousePressed', from], ['mouseMoved', { x: from.x + 9, y: from.y }], ['mouseMoved', to], ['mouseReleased', to]].map(([type, at]) => cdp('Input.dispatchMouseEvent', { type, ...at, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: type === 'mouseMoved' ? 0 : 1 })))
+/** 按住拖過去，先不放 */
+export async function hold(from, to) {
   await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', ...from, button: 'left', buttons: 1, clickCount: 1 })
-  for (const t of [.3, .7, 1]) { await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t, button: 'left', buttons: 1 }); await wait(30) }
-  await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', ...to, button: 'left', clickCount: 1 })
+  for (const t of [.3, .7, 1]) await pull({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t })
 }
+/** 按著的時候再移到別的地方 */
+export async function pull(to) { await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', ...to, button: 'left', buttons: 1 }); await wait(30) }
+export const drop = at => cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', ...at, button: 'left', clickCount: 1 })
 /** 真的把滑鼠移過去，樣式裡的 :hover 才會生效；不給就移到角落 */
 export async function point(selector) {
   const p = selector ? await js(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`) : { x: 1, y: 1 }
@@ -220,13 +226,16 @@ before(async () => {
   base = `http://127.0.0.1:${server.address().port}/`
   profile = await mkdtemp(join(tmpdir(), 'frostline-web-'))
   // Edge 會自己在背景抓元件更新，所以除了本機一律連不出去
-  edge = spawn(EDGE, ['--headless=new', '--mute-audio', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--disable-background-networking', '--disable-component-update', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
+  edge = spawn(EDGE, ['--headless=new', '--mute-audio', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--disable-sync', '--disable-background-networking', '--disable-component-update', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
   const url = await new Promise((ok, bad) => {
     let log = ''
     edge.stderr.on('data', d => { log += d; const m = log.match(/ws:\/\/\S+/); if (m) ok(m[0]) })
     setTimeout(() => bad(new Error('Edge 沒有啟動')), 15000).unref()
   })
-  const target = (await (await fetch(`http://127.0.0.1:${new URL(url).port}/json`)).json()).find(t => t.type === 'page')
+  // Edge 有時會自己先跳一頁「同步瀏覽資料」的說明，連到那一頁就會一直等下去，所以要認明是我們開的
+  let target = null
+  for (let i = 0; !target && i < 100; i++) { if (i) await wait(100); target = (await (await fetch(`http://127.0.0.1:${new URL(url).port}/json`)).json()).find(t => t.type === 'page' && t.url === 'about:blank') }
+  assert.ok(target, 'Edge 沒有打開空白頁')
   ws = new WebSocket(target.webSocketDebuggerUrl)
   await new Promise(r => (ws.onopen = r))
   ws.onmessage = e => {

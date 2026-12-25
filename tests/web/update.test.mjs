@@ -163,7 +163,7 @@ test('換好重開：第一眼接著換檔的畫面，有內容了才說開好�
 })
 
 test('設定：預設全自動、改了會存；那一列照狀況變，選角和對局中不能按', async () => {
-  const SPOT = `document.querySelector('.fresh-now').innerText.trim()`
+  const SPOT = `document.querySelector('#update .fresh-now').innerText.trim()`
   now(NONE)
   await visit('#/settings')
   await until(`document.querySelector('#update')`, '更新那一區')
@@ -175,7 +175,7 @@ test('設定：預設全自動、改了會存；那一列照狀況變，選角�
   assert.deepEqual(saved, [{ updates: 'ask' }])
 
   view.give['update/check'] = say(NONE)
-  await click('.fresh-now button')
+  await click('#update .fresh-now button')
   await until(`${SPOT} === '已經是最新版'`, '問過了')
   assert.deepEqual(await js('asked'), [['update/check', {}]])
   for (const [more, want, stuck] of [
@@ -186,14 +186,14 @@ test('設定：預設全自動、改了會存；那一列照狀況變，選角�
     now(more)
     await tell('update', {})
     await until(`${SPOT} === ${JSON.stringify(want)}`, `${JSON.stringify(more)} 要寫「${want}」`)
-    assert.equal(await js(`document.querySelector('.fresh-now button')?.disabled ?? null`), stuck ?? null, want)
+    assert.equal(await js(`document.querySelector('#update .fresh-now button')?.disabled ?? null`), stuck ?? null, want)
   }
   now({ state: 'downloading', progress: .25 })
   await tell('update', {})
-  await until(`document.querySelector('.fresh-now .track')?.style.getPropertyValue('--v') === '0.25'`, '下載進度')
+  await until(`document.querySelector('#update .fresh-now .track')?.style.getPropertyValue('--v') === '0.25'`, '下載進度')
   now({ state: 'downloading', progress: .75 })
   await tell('update', {})
-  await until(`document.querySelector('.fresh-now .track').style.getPropertyValue('--v') === '0.75'`, '進度往前走')
+  await until(`document.querySelector('#update .fresh-now .track').style.getPropertyValue('--v') === '0.75'`, '進度往前走')
 
   now({ ...NONE, state: 'dev' })
   await visit('#/settings')

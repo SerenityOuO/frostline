@@ -96,7 +96,7 @@ sealed class Runner(Func<Wishes> wishes, Voice voice, Uri game, Func<(nint Windo
                     if (GraphicsCard.Busy is { } percent) busy.Add(percent);
                     await live.UpdateAsync(match, ct);
                     if (time - live.Answered > 10 && find()?.Process != target.Process) break; // 打完關掉了、沒打完就離開，或斷線重連
-                    moments = Highlights.Find(match);
+                    moments = Highlights.Find(match); // 這裡不管要幾連殺：先都留著，剪的時候才照設定挑
                 }
                 if (time - collected > Recorder.SegmentLength) { recorder.Collect(match, Needed); collected = time; } // 兩秒才多一個小檔
                 if (time - saved > 5)
@@ -130,7 +130,7 @@ sealed class Runner(Func<Wishes> wishes, Voice voice, Uri game, Func<(nint Windo
             sounds.Dispose();
             match.Save(folder);
         }
-        voice.Note($"錄完了：擊殺 {match.Kills.Count}、精彩的 {moments.Count} 段，每秒抓到 {recorder.RealFramesPerSecond:0} 張{(busy.Count == 0 ? "" : $"，顯示卡平均 {busy.Average():0}%、最忙 {busy.Max()}%")}{(recorder.Yields ? "" : "，顯示卡沒有讓遊戲先用")}{(error == "" ? "" : $"，錄影工具說：{error}")}");
+        voice.Note($"錄完了：擊殺 {match.Kills.Count}、精彩的 {Highlights.Find(match, wishes().Streak).Count} 段，每秒抓到 {recorder.RealFramesPerSecond:0} 張{(busy.Count == 0 ? "" : $"，顯示卡平均 {busy.Average():0}%、最忙 {busy.Max()}%")}{(recorder.Yields ? "" : "，顯示卡沒有讓遊戲先用")}{(error == "" ? "" : $"，錄影工具說：{error}")}");
         if (!wishes().On) return null;
         if (match.Segments.Count == 0) return "這場沒有錄到畫面。遊戲要用「無邊框」或「視窗」模式。";
         return sounds.Problem is { } silent ? $"這場錄不到{silent}。" : null;
@@ -184,16 +184,16 @@ sealed class Runner(Func<Wishes> wishes, Voice voice, Uri game, Func<(nint Windo
         var (match, now) = (Match.Load(folder), wishes());
         var cutter = new Cutter(ffmpeg, folder, match, now with { Folders = [output] });
         bool Playing() => find() is { } open && open.Process != finished;
-        if (match.Bursts is null)
+        if (match.Bursts is null || match.Bursts.Any(b => b.Foes == 0)) // 舊版看的不知道打到幾個人，重看
         {
             var began = Clock.Now;
             try { match.Bursts = await Bursts.FindAsync(ffmpeg, folder, match, Playing, ct); }
             catch (StopException e) { match.Bursts = []; voice.Note($"找爆發出錯：{e.Message}"); } // 其他的照樣剪
             if (match.Bursts is null) return false;
             match.Save(folder);
-            voice.Note($"整場看過一遍：一瞬間打掉很多血 {match.Bursts.Count} 次，花了 {Clock.Now - began:0} 秒");
+            voice.Note($"整場看過一遍：一瞬間打了一群人 {match.Bursts.Count} 次，花了 {Clock.Now - began:0} 秒");
         }
-        var all = Highlights.Find(match);
+        var all = Highlights.Find(match, now.Streak);
         var moments = all.Where(cutter.Has).ToList(); // 程式中途才開的話，前面的擊殺沒有畫面
         foreach (var moment in moments)
         {

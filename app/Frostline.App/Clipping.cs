@@ -14,11 +14,16 @@ public sealed record ClipSound(string Name, string Label);
 /// <param name="Failed">沒做成的原因；自己按取消的是空的</param>
 public sealed record JoinStep(double? Part = null, string? Done = null, string? Failed = null);
 
-/// <summary>自動剪片：照設定讓它在背景錄和剪，還有影片頁要用的清單、收藏、縮短、刪除、接成一支。</summary>
+/// <summary>自動剪片：照設定讓它在背景錄和剪，還有影片頁要用的清單、收藏、縮短、刪除、接成一支，和幫沒有 ffmpeg 的人裝好。</summary>
 public sealed class Clipping : IDisposable
 {
+    /// <summary>刪掉之後多久才真的丟進資源回收筒，這段時間可以還原。畫面上的「還原」不能比它久。</summary>
+    static readonly TimeSpan Regret = TimeSpan.FromMinutes(1);
+
     readonly ISettingsStore settings;
     readonly ClipRecorder recorder;
+    readonly FfmpegSetup setup;
+    readonly Timer bin;
     Task<Ffmpeg>? tool;
 
     /// <summary>影片有變，或問題有變。可能從任何執行緒來。</summary>
@@ -34,9 +39,14 @@ public sealed class Clipping : IDisposable
     public event Action? Turned;
 
     /// <param name="more">開發用：另外轉交給剪片行程的參數，見 <see cref="ClipHost"/></param>
-    public Clipping(ISettingsStore settings, string more = "")
+    public Clipping(ISettingsStore settings, string more = "") : this(settings, more, new()) { }
+
+    internal Clipping(ISettingsStore settings, string more, FfmpegSetup setup)
     {
-        this.settings = settings;
+        (this.settings, this.setup) = (settings, setup);
+        bin = new(_ => { if (playing) bin!.Change(Regret, Timeout.InfiniteTimeSpan); else Library.Empty(Folders); }); // 對局中什麼都不做，打完再丟
+        setup.Changed += () => Fetching?.Invoke();
+        setup.Ready += () => _ = UseToolAsync();
         Songs = new(() => Folders);
         recorder = new($"--clips {more}");
         recorder.Changed += () => Changed?.Invoke();
@@ -54,6 +64,7 @@ public sealed class Clipping : IDisposable
     public void Start()
     {
         settings.Changed += OnSettings;
+        Library.Empty(Folders); // 上次刪掉的，還沒丟就結束了
         Check();
     }
 
@@ -61,13 +72,37 @@ public sealed class Clipping : IDisposable
     public void Check()
     {
         var s = settings.Current;
-        recorder.Follow(new(Folders, s.ClipSounds, s.ClipMic, s.ClipHeight, s.ClipLimit, s.Clips));
+        recorder.Follow(new(Folders, s.ClipSounds, s.ClipMic, s.ClipHeight, s.ClipLimit, s.Clips, s.ClipStreak));
     }
 
     void OnSettings(Settings old, Settings now)
     {
-        if (now with { Clips = old.Clips, ClipFolders = old.ClipFolders, ClipSounds = old.ClipSounds, ClipMic = old.ClipMic, ClipHeight = old.ClipHeight, ClipLimit = old.ClipLimit } == now) return;
+        if (now with { Clips = old.Clips, ClipFolders = old.ClipFolders, ClipSounds = old.ClipSounds, ClipMic = old.ClipMic, ClipHeight = old.ClipHeight, ClipLimit = old.ClipLimit, ClipStreak = old.ClipStreak } == now) return;
         if (!now.Clips) Problem = null;
+        Check();
+        Changed?.Invoke();
+    }
+
+    // ── ffmpeg ──
+
+    /// <summary>裝到哪裡了，有變就說。從背景執行緒來。</summary>
+    public event Action? Fetching;
+    /// <summary>還缺 ffmpeg（或太舊）的話，要下載多大、裝到哪裡；已經有能用的是 null。沒有 NVIDIA 顯示卡的裝了也不能用，就不提。</summary>
+    public FfmpegView? Tool => Installing || Ffmpeg.Fixable(Problem) || Ffmpeg.HasCard && !Ffmpeg.Exists ? setup.View : null;
+    public bool Installing => setup.Part is not null;
+    /// <summary>按下載就能解決的，畫面上是一顆按鈕，不用另外說一次。</summary>
+    public string? Trouble => Ffmpeg.Fixable(Problem) ? null : Problem;
+    /// <summary>現在可以下載。選角和對局中不行，正在下載的會停下來，打完接著來。</summary>
+    public bool Online { set => setup.Paused = !value; }
+
+    public void Install() => setup.Start();
+
+    /// <summary>裝好了：試一次能不能用，再叫剪片行程馬上重試，不用等它自己想起來。</summary>
+    async Task UseToolAsync()
+    {
+        try { tool = null; await ToolAsync(); Problem = null; }
+        catch (StopException e) { Problem = e.Message; }
+        catch (Exception e) { Log.Warn("剛裝好的 ffmpeg 跑不起來", e); Problem = "ffmpeg 裝好了但打不開，可能是防毒軟體擋住了。"; }
         Check();
         Changed?.Invoke();
     }
@@ -86,11 +121,23 @@ public sealed class Clipping : IDisposable
         if (Find(name) is { } clip) Library.Save(clip with { Star = on });
     }
 
-    /// <summary>影片進資源回收筒，後悔還拿得回來。</summary>
+    /// <summary>先收到旁邊，一分鐘內可以還原；之後影片進資源回收筒，後悔還拿得回來。</summary>
     public void Delete(IEnumerable<string> names)
     {
+        bin.Change(Regret, Timeout.InfiniteTimeSpan);
+        Exception? stuck = null;
         foreach (var name in names)
-            if (Find(name) is { } clip) Library.Delete(clip, recycle: true);
+            try { if (Find(name) is { } clip) Library.SetAside(clip); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { stuck = e; } // 正被別的程式用著的留下來，其他的照刪
+        if (stuck is not null) throw new IOException("有影片正被用著", stuck);
+    }
+
+    /// <returns>false＝有一支已經丟進資源回收筒了</returns>
+    public bool Restore(IEnumerable<string> names)
+    {
+        var back = names.Where(n => Find(n) is null).Select(n => Library.PutBack(Folders, n)).ToList();
+        Changed?.Invoke(); // 按還原的時候，畫面可能已經換到別頁了
+        return back.All(ok => ok);
     }
 
     /// <summary>縮短橫式和直式。原本的進資源回收筒。</summary>
@@ -218,6 +265,9 @@ public sealed class Clipping : IDisposable
         settings.Changed -= OnSettings;
         StopJoining();
         Songs.Dispose();
+        setup.Dispose();
         recorder.Dispose();
+        bin.Dispose();
+        Library.Empty(Folders);
     }
 }

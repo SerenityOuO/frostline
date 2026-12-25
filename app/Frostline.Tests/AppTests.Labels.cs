@@ -185,8 +185,11 @@ public static partial class AppTests
         string First(string? key)
         {
             c.Update(cards with { Build = cards.Build! with { Key = key } });
-            Overlays().Single().UpdateLayout();
-            return Said(Labels(Overlays().Single())[2]).Split(' ', 3)[2];
+            var window = Overlays().Single();
+            window.UpdateLayout();
+            // 第三張最晚浮現，還沒輪到它的時候一個字都沒有
+            for (var clock = Stopwatch.StartNew(); clock.ElapsedMilliseconds < 2000 && !Labels(window).All(Whole);) Pump(TimeSpan.FromMilliseconds(5));
+            return Said(Labels(window)[2]).Split(' ', 3)[2];
         }
         Check.Equal("[暴擊] 46.1 (AP) (39.0)", First("ap"));
         Check.Equal("[暴擊] 46.1 [特效] 45.5", First("crit"));

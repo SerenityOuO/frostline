@@ -459,7 +459,7 @@ public static partial class StatsTests
         box.MakeOld("ak/data/versions.json.etag", 7);
         box.MakeOld("hex/latest.json.etag", 25);
         await box.Open().RefreshAsync();
-        Check.Equal(asked + 2, box.Web.Calls.Count, "兩站各問一次，都沒有新的就不抓；台服還不到一週");
+        Check.Equal(asked + 2, box.Web.Calls.Count, "兩站各問一次，都沒有新的就不抓；台服還不到四天");
 
         const string fresh = "data/16.24-20261223-0123456789ab";
         box.Web.Bodies[Versions] = (Encoding.UTF8.GetString(Fixtures.Bytes("aramkit/versions.json")).Replace(Data, fresh).Replace("2026-12-20", "2026-12-23"), "\"v2\"");
@@ -473,6 +473,62 @@ public static partial class StatsTests
         Check.True((await source.GetChampionRanksAsync()).Count > 100 && (await source.GetAugmentAveragesAsync())[0].Count > 100
             && (await source.GetAugmentsAsync()).Count > 100 && (await source.GetChampionNamesAsync()).Count > 100, "斷線了也看得到新的");
         Check.Equal(asked + 5, box.Web.Calls.Count);
+    }
+
+    [Test("按了更新數據：三站馬上各問一次，有新的等換好才回來；十分鐘內再按不重問；對局中不問")]
+    public static async Task RenewNow()
+    {
+        using var box = new Box();
+        AddThree(box);
+        var source = box.Open();
+        await source.RefreshAsync();
+        var asked = box.Web.Calls.Count;
+        void HalfHourAgo() { foreach (var stamp in (string[])["ak/data/versions.json.etag", "hex/latest.json.etag", "tw/etags.txt"]) box.MakeOld(stamp, .5); }
+        async Task Press(int more, string why, bool all = true)
+        {
+            Check.Equal(all, await source.RenewAsync(), why);
+            Check.Equal(asked += more, box.Web.Calls.Count, why);
+        }
+        HalfHourAgo();
+        await source.RefreshAsync();
+        Check.Equal(asked, box.Web.Calls.Count, "自己更新的還沒到時間");
+        await Press(4, "都沒有新的：台服兩個檔、另外兩站各一個");
+        await Press(0, "馬上又按一次");
+
+        HalfHourAgo();
+        AddTaiwan(box.Web, TierList.Replace("284700", "300000"), AugmentStats, "\"b\"");
+        box.Web.Delay = TimeSpan.FromSeconds(4.4); // 平常等四秒就先用舊的
+        box.Web.Slow = path => path == StatsUrl;
+        await Press(4, "台服有新的，抓很久也等它");
+        box.Web.Delay = TimeSpan.Zero;
+        Check.Equal(300_000, (await source.GetChampionAveragesAsync())[157].Sites.Arammeta?.Games, "回來的時候已經換好了");
+
+        HalfHourAgo();
+        source.Suspended = true;
+        await Press(0, "對局中", false);
+        source.Suspended = false;
+        await source.RefreshAsync();
+        Check.Equal(asked + 4, box.Web.Calls.Count, "對局中按的，打完就補上，不用再按一次");
+    }
+
+    [Test("按了更新數據卻連不上：說沒問到，舊的照樣用；網路好了再按就真的去問，不用等五分鐘")]
+    public static async Task RenewOffline()
+    {
+        using var box = new Box();
+        AddThree(box);
+        var source = box.Open();
+        await source.RefreshAsync();
+        foreach (var stamp in (string[])["ak/data/versions.json.etag", "hex/latest.json.etag", "tw/etags.txt"]) box.MakeOld(stamp, 1);
+        box.Web.Offline = true;
+        Check.True(!await source.RenewAsync(), "三站都連不上");
+        Check.True((await source.GetSourcesAsync()).All(s => s.Used), "舊的還在");
+        box.Web.Offline = false;
+        box.Web.Special = path => path.StartsWith("hex:") ? new(System.Net.HttpStatusCode.InternalServerError) : null;
+        Check.True(!await source.RenewAsync(), "只有一站有問題也要說");
+        box.Web.Special = _ => null;
+        var asked = box.Web.Calls.Count;
+        Check.True(await source.RenewAsync());
+        Check.Equal(1, box.Web.Calls.Count - asked, "剛剛問到的兩站不重問，只補問那一站");
     }
 
     [Test("AramHex：雜湊不符、格式變了就不換檔，當天不重抓；沒有舊的就少這一站；斷線不算問過")]
@@ -973,31 +1029,37 @@ public static partial class StatsTests
         Check.True(await empty.Open().GetAugmentAveragesAsync() is { Count: 5 } none && none.All(l => l.Count == 0), "什麼都沒有也不丟例外");
     }
 
-    [Test("台服還沒跟上新版本時隔天再問，白問三次就改回每週；又有更新的版本時重新算")]
+    [Test("台服還沒跟上新版本時隔天再問，白問三次就改回四天一次；自己按的不算；又有更新的版本時重新算")]
     public static async Task TaiwanBehind()
     {
         using var box = new Box();
         AddTaiwan(box.Web, TierList.Replace("16.24", "16.23"));
+        var before = 0; // 自己按的那幾次
         async Task Asked(double hours, int times, string why)
         {
             if (hours > 0) box.MakeOld("tw/etags.txt", hours);
             await box.Open().GetChampionRanksAsync();
-            Check.Equal(times, box.Web.Count(ListUrl), why);
+            Check.Equal(times + before, box.Web.Count(ListUrl), why);
         }
         await Asked(0, 1, "第一次");
         await Asked(23, 1, "同一天");
-        await Asked(25, 2, "隔天");
+        for (; before < 3; before++)
+        {
+            box.MakeOld("tw/etags.txt", 2);
+            await box.Open().RenewAsync();
+        }
+        await Asked(25, 2, "隔天：自己按了三次，還是照常問");
         await Asked(25, 3, "再隔天");
         await Asked(25, 3, "白問三次了");
-        await Asked(24 * 7 + 1, 4, "改成每週");
-        await Asked(25, 4, "還是每週");
+        await Asked(24 * 4 + 1, 4, "改成四天一次");
+        await Asked(24 * 4 - 1, 4, "還沒到四天");
 
         box.Web.Bodies[Versions] = (Changed(Encoding.UTF8.GetString(Fixtures.Bytes("aramkit/versions.json")), n => n["versions"]![0]!["version"] = "16.25"), "\"n\"");
         box.MakeOld("ak/data/versions.json.etag", 7);
         await Asked(25, 5, "ARAMKit 又有新版本，重新算");
         AddTaiwan(box.Web, TierList.Replace("16.24", "16.25"), etag: "\"b\"");
         await Asked(25, 6, "跟上的那一次");
-        await Asked(25, 6, "跟上了就每週");
+        await Asked(24 * 4 - 1, 6, "跟上了就四天一次");
 
         File.WriteAllText(Path.Combine(box.Cache, "tw", "etags.txt"), "\"b\"\r\n\"b\"\r\n");
         await Asked(1, 7, "以前存的只有兩行，總表是舊格式，剛問過也要重拿");
@@ -1071,6 +1133,9 @@ public static partial class StatsTests
         Check.Equal("1 2 3 4", string.Join(' ', augments.GetProperty("stages").EnumerateObject().Select(p => p.Name)));
 
         var sources = await Ask("sources");
+        var renewed = await bridge.HandleAsync("POST", new("https://frostline.local/api/sources/renew"), "{}"u8.ToArray());
+        using (var told = JsonDocument.Parse(renewed.Body)) Check.True(renewed.Status == 200 && told.RootElement.GetProperty("asked").GetBoolean() && !told.RootElement.GetProperty("paused").GetBoolean() && told.RootElement.GetProperty("sources").GetArrayLength() == 3, "更新數據");
+        await Ask("sources/renew", 405);
         Check.Equal(("all", 3), (sources.GetProperty("bracket").GetString(), sources.GetProperty("sources").GetArrayLength()));
         var taiwan = sources.GetProperty("sources")[2];
         Check.Equal("id name server version date matches used reason", string.Join(' ', taiwan.EnumerateObject().Select(p => p.Name)));

@@ -2,8 +2,8 @@ using static Frostline.Clips.Ffmpeg;
 
 namespace Frostline.Clips;
 
-/// <summary>你一瞬間打掉對面一大截血。Taken＝總共打掉幾條，1 條是一位滿血的英雄。</summary>
-sealed record Burst(double From, double To, double Taken);
+/// <summary>你一瞬間打掉對面好幾個人的血。Taken＝總共打掉幾條，1 條是一位滿血的英雄；Foes＝重傷了幾個人，舊版記的沒有，是 0。</summary>
+sealed record Burst(double From, double To, double Taken, int Foes = 0);
 
 /// <summary>
 /// 看畫面上對面英雄的血條，和你打出來的傷害數字。遊戲的資料介面不會說對面剩多少血，只有畫面看得到；
@@ -122,12 +122,16 @@ static class HealthBars
     public static int Near(Bar bar, List<(int X, int Y)> digits) => digits.Count(d => d.X >= bar.X - 90 && d.X < bar.X + Wide + 90 && d.Y >= bar.Y - 10 && d.Y < bar.Y + 250);
 }
 
-/// <summary>打完之後把整場看一遍，找「一瞬間打掉對面一大截血」的地方。對局中完全不看，不跟遊戲搶顯示卡。</summary>
+/// <summary>打完之後把整場看一遍，找「一瞬間把對面好幾個人打到重傷」的地方。對局中完全不看，不跟遊戲搶顯示卡。</summary>
 static class Bursts
 {
-    /// <summary>多短算一瞬間；總共打掉幾條血才算。拿 36 段真的對局影片試過，超過 0.8 條的有 3 段。</summary>
-    const double Moment = 1.5, Enough = .8;
-    /// <summary>先每秒看一張，總共掉了這麼多才細看；最多細看幾個地方。</summary>
+    /// <summary>多短算一瞬間。</summary>
+    const double Moment = 1.5;
+    /// <summary>要打到幾個人、每個人至少掉多少。人越多，每個人可以少一點；只打一個人的不算（使用者 2026-12-25 定的）。</summary>
+    static readonly (int Foes, double Each)[] Rules = [(2, .6), (3, .5), (4, .4)];
+    /// <summary>血條一格是百分之一，看的時候會差一兩格。</summary>
+    const double Blur = .02;
+    /// <summary>先每秒看一張，總共掉了這麼多才細看；最多細看幾個地方。粗看常漏掉一半，所以比真的要的少很多。</summary>
     const double Worth = .6;
     const int Closer = 16, Rate = 10;
     /// <summary>旁邊至少要有這麼多點，才算有傷害數字。</summary>
@@ -136,10 +140,10 @@ static class Bursts
     /// <summary>某一刻的畫面：看到哪幾條血，傷害數字在哪裡。</summary>
     internal sealed record Look(double Time, List<HealthBars.Bar> Bars, List<(int X, int Y)> Digits);
 
-    /// <summary>某一條血在某一刻掉了多少。</summary>
-    internal sealed record Drop(double Time, double Much, HealthBars.Bar Bar);
+    /// <summary>某一條血在某一刻掉了多少。Who＝第幾條線，一條線就是一個人。</summary>
+    internal sealed record Drop(double Time, double Much, HealthBars.Bar Bar, int Who);
 
-    sealed class Line { public HealthBars.Bar Bar; public double Time; public int Seen; }
+    sealed class Line { public HealthBars.Bar Bar; public double Time; public int Seen, Who; }
 
     /// <param name="stop">又開打了沒。是的話先停下來，回 null，下次重看</param>
     public static async Task<List<Burst>?> FindAsync(Ffmpeg ffmpeg, string folder, Match match, Func<bool> stop, CancellationToken ct)
@@ -172,8 +176,13 @@ static class Bursts
         return found;
     }
 
-    /// <summary>細看過的這幾秒裡，你最多在一瞬間打掉多少。不夠多就是 null。</summary>
-    internal static Burst? Judge(IReadOnlyList<Look> looks, IEnumerable<double> falls, double enough = Enough)
+    /// <summary>重傷了幾個人；不夠格是 0。</summary>
+    /// <param name="taken">每個人各掉多少，多的在前面</param>
+    internal static int Crowd(IReadOnlyList<double> taken) =>
+        Rules.Where(r => taken.Count >= r.Foes && taken[r.Foes - 1] >= r.Each - Blur).Select(r => taken.Count(t => t >= r.Each - Blur)).DefaultIfEmpty().Max();
+
+    /// <summary>細看過的這幾秒裡，你一瞬間打得最痛的那一次。不夠格就是 null。</summary>
+    internal static Burst? Judge(IReadOnlyList<Look> looks, IEnumerable<double> falls)
     {
         // 數字比血條晚一點點跳出來，之後往上飄，所以前後幾張一起看
         var mine = Follow(looks, falls, 1.0 / Rate).Where(d => looks.Any(l => l.Time > d.Time - .15 && l.Time < d.Time + .45 && HealthBars.Near(d.Bar, l.Digits) >= Written)).OrderBy(d => d.Time).ToList();
@@ -181,7 +190,8 @@ static class Bursts
         foreach (var first in mine)
         {
             var together = mine.Where(d => d.Time >= first.Time && d.Time <= first.Time + Moment).ToList();
-            if (together.Sum(d => d.Much) is var much && much >= enough && much > (best?.Taken ?? 0)) best = new(Math.Round(first.Time, 2), Math.Round(together[^1].Time, 2), Math.Round(much, 2));
+            var taken = together.GroupBy(d => d.Who).Select(g => g.Sum(d => d.Much)).OrderDescending().ToList();
+            if (Crowd(taken) is > 0 and var foes && taken.Sum() is var much && much > (best?.Taken ?? 0)) best = new(Math.Round(first.Time, 2), Math.Round(together[^1].Time, 2), Math.Round(much, 2), foes);
         }
         return best;
     }
@@ -191,7 +201,7 @@ static class Bursts
     /// <param name="step">隔幾秒一張</param>
     internal static List<Drop> Follow(IReadOnlyList<Look> looks, IEnumerable<double> falls, double step)
     {
-        var (live, gone, drops) = (new List<Line>(), new List<Line>(), new List<Drop>());
+        var (live, gone, drops, people) = (new List<Line>(), new List<Line>(), new List<Drop>(), 0);
         var patience = step < .5 ? .8 : 2.5; // 每秒只看一張時，人會走遠、血條也常剛好被特效蓋住，所以寬鬆一點；看錯的，細看時會挑掉
         foreach (var look in looks)
         {
@@ -202,10 +212,10 @@ static class Bursts
                 if (far > 90 + (step < .5 ? 260 : 600) * (look.Time - line.Time) || lines.Contains(line) || bars.Contains(bar)) continue;
                 lines.Add(line);
                 bars.Add(bar);
-                if (line.Bar.Left - bar.Left >= .02) drops.Add(new(look.Time, line.Bar.Left - bar.Left, bar));
+                if (line.Bar.Left - bar.Left >= .02) drops.Add(new(look.Time, line.Bar.Left - bar.Left, bar, line.Who));
                 (line.Bar, line.Time, line.Seen) = (bar, look.Time, line.Seen + 1);
             }
-            live.AddRange(look.Bars.Where(b => !bars.Contains(b)).Select(b => new Line { Bar = b, Time = look.Time, Seen = 1 }));
+            live.AddRange(look.Bars.Where(b => !bars.Contains(b)).Select(b => new Line { Bar = b, Time = look.Time, Seen = 1, Who = ++people }));
             gone.AddRange(live.Where(l => look.Time - l.Time > patience));
             live.RemoveAll(l => look.Time - l.Time > patience);
         }
@@ -214,7 +224,7 @@ static class Bursts
             if (gone.Where(l => l.Time > fall - step - .5 && l.Time < fall + .35).OrderBy(l => Math.Round(Math.Abs(l.Time - fall) / .15)).ThenBy(l => l.Bar.Left).FirstOrDefault() is { } fallen)
             {
                 gone.Remove(fallen);
-                if (fallen.Bar.Left > 0) drops.Add(new(fallen.Time, fallen.Bar.Left, fallen.Bar));
+                if (fallen.Bar.Left > 0) drops.Add(new(fallen.Time, fallen.Bar.Left, fallen.Bar, fallen.Who));
             }
         return [.. drops.OrderBy(d => d.Time)];
     }

@@ -1,7 +1,7 @@
 // 影片頁：清單、收藏、刪除、播放、縮短；設定頁的「自動剪片」和搜尋裡的項目。影片是合成的，不是遊戲畫面
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { view, saved, errors, js, until, open, click, type, press, wait, size, tell, sent, watch, point, spot, drag, fits, calm } from './edge.mjs'
+import { view, saved, errors, js, until, open, click, type, press, wait, size, tell, sent, watch, point, spot, drag, flick, hold, pull, drop, fits, calm } from './edge.mjs'
 
 const at = (ago, hour) => { const d = new Date(); d.setDate(d.getDate() - ago); d.setHours(hour, 5, 0, 0); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 19) }
 const kill = (at, champion) => ({ at, champion })
@@ -16,6 +16,8 @@ const card = c => `.clip[data-id="${c.id}"]`
 const NAMES = `[...document.querySelectorAll('.clip')].map(e => e.querySelector('.clip-text').textContent)`
 const FILM = `document.querySelector('.screen-film')`
 let look = {}   // 平常把動畫關掉測比較快；動效那幾項才打開
+/** 開著動畫測的，測完關回去 */
+const moving = (name, run) => test(name, async () => { look = { motion: 'on' }; try { await run() } finally { look = {} } })
 const show = async (...clips) => { view.give.clips = list(...clips); await open('#/videos', clips.length ? '.clip' : '.no-clips', look); await watch() }
 const watchFilm = async (c, more = {}) => { view.give.clips = { ...list(c), ...more }; await open(path(c), '.screen-film', look); await until(`${FILM}.readyState >= 2 && document.querySelector('.reel-film i')`, '影片載入'); await watch() }
 const near = (got, want, by, why) => assert.ok(Math.abs(got - want) <= by, `${why}：應該接近 ${want}，結果是 ${got}`)
@@ -129,8 +131,7 @@ test('爆發：一瞬間打掉很多血的，沒有擊殺也有自己的一段�
   } finally { look = {} }
 })
 
-test('滑鼠停在封面上就直接播，移開就收掉；點下去同一支接著用，倒回最前面再播；看完縮回原本那一格', async () => {
-  look = { motion: 'on' }
+moving('滑鼠停在封面上就直接播，移開就收掉；點下去同一支接著用，倒回最前面再播；看完縮回原本那一格', async () => {
   await show(FOUR, TWO)
   const small = `document.querySelector('${card(TWO)} .clip-film')`
   await point(card(TWO))
@@ -149,7 +150,7 @@ test('滑鼠停在封面上就直接播，移開就收掉；點下去同一支�
   await until(`!('back' in document.documentElement.dataset) && ![...document.querySelectorAll('.clip-pic')].some(e => e.style.viewTransitionName)`, '縮回去之後有收乾淨')
 })
 
-test('勾起來刪：原地化掉，還在的滑過去補上，最後沒有留下東西；新剪好的由白線帶出來', async () => {
+moving('勾起來刪：原地化掉，還在的滑過去補上，最後沒有留下東西；新剪好的由白線帶出來', async () => {
   await show(FOUR, TWO, FIVE)
   await point(card(FOUR))
   await click(`${card(FOUR)} .clip-tick`)
@@ -163,10 +164,10 @@ test('勾起來刪：原地化掉，還在的滑過去補上，最後沒有留�
   await tell('clips')
   await until(`document.querySelectorAll('.clip').length === 3`, '新的進來')
   assert.ok(await js(`document.querySelector('${card(NEW)}').getAnimations({ subtree: true }).some(a => a.effect.pseudoElement === '::before')`), '白線帶出來')
-  await until(`!document.getAnimations().some(a => a.playState === 'running')`, '停下來')
+  await until(`!document.getAnimations().some(a => a.playState === 'running' && !a.effect.target.closest('.undo'))`, '停下來')
 })
 
-test('在播放頁按刪除：先縮回自己那一格，縮回去了才真的刪，從那一格化掉', async () => {
+moving('在播放頁按刪除：先縮回自己那一格，縮回去了才真的刪，從那一格化掉', async () => {
   await show(FOUR, TWO)
   await click(`${card(TWO)} .clip-open`)
   await until(`${FILM} && !${FILM}.paused && !document.querySelector('.reel-sweep').children.length`, '打開')
@@ -180,7 +181,7 @@ test('在播放頁按刪除：先縮回自己那一格，縮回去了才真的�
   assert.deepEqual(await js(`[asked[0], ${NAMES}]`), [['clips/delete', { names: [TWO.id] }], ['雷茲四殺']])
 })
 
-test('橫式、直式一直切也不會留下東西；播到擊殺時頭像亮起來，倒回去就暗掉', async () => {
+moving('橫式、直式一直切也不會留下東西；播到擊殺時頭像亮起來，倒回去就暗掉', async () => {
   await watchFilm(TWO)
   const pick = n => click(`.film-bar .seg label:nth-of-type(${n})`)
   for (const n of [2, 1, 2, 1, 2]) { await pick(n); await wait(90) }
@@ -197,19 +198,22 @@ test('橫式、直式一直切也不會留下東西；播到擊殺時頭像亮�
   await until(`${FILM}.paused && !document.getAnimations().some(a => a.playState === 'running')`, '停著的時候完全不動')
 })
 
-test('全螢幕：叫視窗放大，影片鋪滿；手停下來播放列就收起來；按鈕、Esc、換頁都會縮回去', async () => {
+moving('全螢幕：叫視窗放大，影片鋪滿；手停下來播放列就收起來；按鈕、Esc、換頁都會縮回去', async () => {
   await watchFilm(FOUR)
   const BUTTON = '.film-bar > .plain-icon:last-child'
   const small = () => until(`!document.querySelector('.film').matches('.full') && !document.querySelector('.curtain')`, '縮回來')
   const told = async () => (await sent()).filter(m => m.type === 'full').map(m => m.data)
   const fills = `(r => r.x === 0 && r.y === 0 && r.width === innerWidth && r.height === innerHeight)(document.querySelector('.screen').getBoundingClientRect())`
+  const tops = () => js(`['#nav a', '#nav a:last-of-type', '#titlebar a, #titlebar button', '#titlebar button:last-of-type'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2).closest('.film') })`)
   await click(BUTTON)
   await until(`document.querySelector('.film').matches('.full') && !document.querySelector('.curtain') && !document.getAnimations().some(a => a.playState === 'running') && ${fills}`, '鋪滿')
   assert.deepEqual(await told(), [true])
+  assert.deepEqual(await tops(), [true, true, true, true], '選單和標題列不可以疊在影片上')
   if (await js(`${FILM}.paused`)) await press(' ', 32)
   await until(`document.querySelector('.film').matches('.calm')`, '收起來')
   await point('.screen'); await until(`!document.querySelector('.film').matches('.calm')`, '動一下滑鼠又出現')
   await click(BUTTON); await small()
+  assert.deepEqual(await tops(), [false, false, false, false], '縮回來選單就在了')
   assert.deepEqual(await told(), [true, false])
   await press('f', 70)
   await until(`document.querySelector('.film').matches('.full') && !document.querySelector('.curtain')`, '按 F')
@@ -221,7 +225,7 @@ test('全螢幕：叫視窗放大，影片鋪滿；手停下來播放列就收�
   assert.deepEqual(await told(), [true, false, true, false, true, false])
 })
 
-test('系統關掉動畫：不自己播，也沒有任何東西在動，功能照常', async () => {
+moving('系統關掉動畫：不自己播，也沒有任何東西在動，功能照常', async () => {
   await calm(true)
   try {
     await show(FOUR, TWO)
@@ -234,7 +238,7 @@ test('系統關掉動畫：不自己播，也沒有任何東西在動，功能�
     view.give['clips/delete'] = {}; view.give.clips = list(FOUR)
     await click('.film-acts .textlink:last-child')
     await until(`location.hash === '#/videos' && document.querySelectorAll('.clip').length === 1`, '刪掉，回到清單')
-  } finally { await calm(false); look = {} }
+  } finally { await calm(false) }
 })
 
 test('播到最後會停；再按一次從頭開始', async () => {
@@ -313,6 +317,229 @@ test('只有直式、影片不見了、播不出來', async () => {
   } finally { view.pictures = true }
 })
 
+const restored = `!document.querySelector('.undo')`
+test('按 Del 刪掉勾起來的，下面出現還原：按了就回來，Ctrl+Z 也行，換到別頁還在', async () => {
+  await show(FOUR, TWO, FIVE)
+  view.give['clips/delete'] = view.give['clips/restore'] = {}
+  await press('Delete', 46)
+  assert.deepEqual(await js('asked'), [], '沒有勾就什麼都不做')
+  await click(`${card(TWO)} .clip-tick`)
+  view.give.clips = list(FOUR, FIVE)
+  await press('Delete', 46)
+  await until(`document.querySelector('.undo strong')?.textContent === '已刪除'`, '出現還原')
+  assert.deepEqual(await js(NAMES), ['雷茲四殺', '飛斯五殺'])
+  view.give.clips = list(FOUR, TWO, FIVE)
+  await click('.undo .btn')
+  await until(`${restored} && document.querySelectorAll('.clip').length === 3`, '回來了')
+  assert.deepEqual(await js('asked'), [['clips/delete', { names: [TWO.id] }], ['clips/restore', { names: [TWO.id] }]])
+
+  for (const c of [FIVE, TWO]) await click(`${card(c)} .clip-tick`)
+  view.give.clips = list(FOUR)
+  await press('Delete', 46)
+  await until(`document.querySelector('.undo strong')?.textContent === '已刪除 2 支'`, '一起刪')
+  await js(`location.hash = '#/champions'`)
+  await until(`!!document.querySelector('.rt-row')`, '換到別頁')
+  assert.equal(await js(restored), false, '還在')
+  await press('z', 90, { modifiers: 2 })
+  await until(restored, '收起來')
+  assert.deepEqual(await js('asked.at(-1)'), ['clips/restore', { names: [FIVE.id, TWO.id] }])
+})
+
+const PICKED = `[...document.querySelectorAll('.clip.on')].sort((a, b) => a.querySelector('.clip-tick b').textContent - b.querySelector('.clip-tick b').textContent).map(e => e.dataset.id)`, FRAME = `document.querySelector('.marquee')`
+test('拖一個框：碰到的一次全部勾起來，從影片上開始拖也行；框縮回來就放掉，本來勾著的留著；放開之後可以一起刪、一起還原', async () => {
+  await show(FOUR, TWO, FIVE, NEW)
+  await click(`${card(NEW)} .clip-tick`)
+  await js(`document.querySelector('#outlet').scrollTop = 0`)
+  const [four, two] = [await spot(card(FOUR), .5, .5), await spot(card(TWO), .5, .5)], low = { x: two.x, y: (await spot(card(FIVE), .5, .3)).y }
+  await hold(four, two)
+  await until(`${PICKED}.join() === ${JSON.stringify([NEW.id, FOUR.id, TWO.id].join())}`, '碰到兩支')
+  const sides = [Math.min(four.x, two.x), Math.min(four.y, two.y), Math.max(four.x, two.x), Math.max(four.y, two.y)]
+  await until(`(r => [r.left, r.top, r.right, r.bottom].every((v, i) => Math.abs(v - ${JSON.stringify(sides)}[i]) <= 1))(${FRAME}.getBoundingClientRect())`, '框的四邊就在起點和滑鼠那裡')
+  assert.equal(await js(`document.querySelectorAll('.clip-film').length`), 0, '框著的時候影片不會播')
+  await pull(low)
+  await until(`${PICKED}.length === 4`, '再往下拉')
+  await pull({ x: four.x + 10, y: four.y + 10 })
+  await until(`${PICKED}.join() === ${JSON.stringify([NEW.id, FOUR.id].join())}`, '縮回來')
+  await pull(low); await drop(low)
+  await until(`!${FRAME}`, '放開框就不見')
+  assert.deepEqual(await js(`[${PICKED}, location.hash, document.querySelector('.clip-picked strong').textContent]`), [[NEW.id, FOUR.id, TWO.id, FIVE.id], '#/videos', '已選 4 支'])
+
+  view.give['clips/delete'] = view.give['clips/restore'] = {}; view.give.clips = list()
+  await press('Delete', 46)
+  await until(`document.querySelector('.undo strong')?.textContent === '已刪除 4 支' && !!document.querySelector('.no-clips')`, '一起刪')
+  view.give.clips = list(FOUR, TWO, FIVE, NEW)
+  await click('.undo .btn')
+  await until(`${restored} && document.querySelectorAll('.clip').length === 4`, '一起還原')
+  assert.deepEqual(await js('asked'), [['clips/delete', { names: [NEW.id, FOUR.id, TWO.id, FIVE.id] }], ['clips/restore', { names: [NEW.id, FOUR.id, TWO.id, FIVE.id] }]])
+})
+
+test('拖框：拖到一半按 Esc 就當作沒拖過；只移一點點還是點一下；按鈕和捲軸上不能拖；拖到最下面會自己捲', async () => {
+  await show(FOUR, TWO, FIVE)
+  const [four, two] = [await spot(card(FOUR), .5, .5), await spot(card(TWO), .5, .5)]
+  await hold(four, two)
+  await until(`${PICKED}.length === 2`, '碰到兩支')
+  await press('Escape', 27)
+  assert.deepEqual(await js(`[!!${FRAME}, ${PICKED}, location.hash]`), [false, [], '#/videos'], '沒有離開這一頁')
+  await pull(four); await drop(four); await wait(60)
+  assert.deepEqual(await js(`[${PICKED}, location.hash]`), [[], '#/videos'], '回到同一支上面才放開，也不算點到')
+  await flick(four, two)
+  await until(`${PICKED}.length === 2 && !${FRAME}`, '甩很快也算')
+  await press('Escape', 27)
+  await click(`${card(TWO)} .clip-tick`)
+  assert.deepEqual(await js(PICKED), [TWO.id], '接下來的點擊照常有用')
+  await press('Escape', 27)
+
+  await point(card(FOUR))
+  const star = await spot(`${card(FOUR)} .star`), edge = await js(`(o => ({ x: o.clientWidth + (o.offsetWidth - o.clientWidth) / 2, y: 300 }))(document.querySelector('#outlet'))`)
+  for (const from of [star, ...(edge.x > await js(`document.querySelector('#outlet').clientWidth`) ? [edge] : [])]) {
+    await hold(from, two)
+    assert.equal(await js(`!!${FRAME}`), false, '這裡不能拖')
+    await drop({ x: 5, y: 890 })
+  }
+
+  await show(...Array.from({ length: 14 }, (_, i) => ({ ...TWO, id: `第${i}支`, at: at(i, 19) })))
+  await js(`document.querySelector('#outlet').scrollTop = 0`)
+  const first = await spot('.clip', .5, .5), low = { x: first.x + 60, y: await js('innerHeight - 4') }
+  await hold(first, low)
+  await until(`${PICKED}.length === 14`, '一路捲到底')
+  await until(`(o => o.scrollTop > 200 && o.scrollTop + o.clientHeight > o.scrollHeight - 2)(document.querySelector('#outlet'))`, '捲到底')
+  await drop(low)
+  assert.equal(await js(`document.querySelector('.clip-picked strong').textContent`), '已選 14 支')
+  // 滑鼠還停在下緣：放開就真的停了，往上捲回去不會又自己捲下來，背後也沒有東西一格一格在跑
+  const after = await js(`(async () => {
+    const out = document.querySelector('#outlet'), real = window.requestAnimationFrame
+    let frames = 0
+    window.requestAnimationFrame = f => (frames++, real(f))
+    out.scrollTop = 40
+    await new Promise(r => setTimeout(r, 400))
+    window.requestAnimationFrame = real
+    return [Math.round(out.scrollTop), frames, ${PICKED}.length]
+  })()`)
+  assert.deepEqual(after, [40, 0, 14], '捲到哪裡、又畫了幾格、勾著幾支')
+  await press('Escape', 27)
+  await until(`${PICKED}.length === 0`, '按 Esc 全部放掉')
+
+  await show(FOUR, TWO)
+  const at4 = await spot(card(FOUR), .5, .5)
+  await drag(at4, { x: at4.x + 3, y: at4.y + 2 })
+  await until(`!!document.querySelector('.film')`, '只移一點點，還是打開')
+  await show(FOUR, TWO)
+  await click(`${card(FOUR)} .clip-open`, { modifiers: 2 })
+  assert.deepEqual(await js(`[${PICKED}, location.hash]`), [[FOUR.id], '#/videos'], '按著 Ctrl 點是勾選')
+})
+
+test('還原不了會說原因，不會一直掛在那裡；有一支刪不掉，刪掉的那支照樣可以還原', async () => {
+  await show(FOUR, TWO)
+  view.give['clips/delete'] = {}; view.give['clips/restore'] = null; view.give.clips = list(FOUR)
+  await click(`${card(TWO)} .clip-tick`)
+  await press('Delete', 46)
+  await until(`!!document.querySelector('.undo .btn')`, '出現還原')
+  await click('.undo .btn')
+  await until(`!document.querySelector('.undo .btn') && document.querySelector('.undo strong').textContent !== '已刪除'`, '說原因')
+  await until(restored, '自己收起來')
+
+  await show(FOUR, TWO)
+  view.give['clips/delete'] = null; view.give['clips/restore'] = {}; view.give.clips = list(TWO)
+  for (const c of [FOUR, TWO]) await click(`${card(c)} .clip-tick`)
+  await press('Delete', 46)
+  await until(`!document.querySelector('.videos .problem').hidden && !!document.querySelector('.undo')`, '說有一支刪不掉')
+  assert.deepEqual([await js(NAMES), await js(`document.querySelector('.undo strong').textContent`)], [['雷茲雙殺'], '已刪除'])
+  await click('.undo .btn')
+  await until(restored, '收起來')
+  assert.deepEqual(await js('asked.at(-1)'), ['clips/restore', { names: [FOUR.id] }])
+})
+
+test('刪了馬上又回來（還原按得很快，或其實刪不掉）：正在化掉的那一格留下來，不會跟著不見', async () => {
+  look = { motion: 'on' }
+  try {
+    await show(FOUR, TWO)
+    view.give['clips/delete'] = {}   // 清單還是兩支
+    await click(`${card(TWO)} .clip-tick`)
+    await point()   // 停在上面的話影片會自己播，就不會有都動完的時候
+    await press('Delete', 46)
+    await until(`document.querySelectorAll('.game-clips .clip').length === 2`, '又回來了')
+    await wait(700)
+    await until(`!document.querySelector('.videos').getAnimations({ subtree: true }).some(a => a.playState === 'running')`, '都動完')
+    assert.deepEqual(await js(`[${NAMES}, document.querySelectorAll('.gone').length, [...document.querySelectorAll('.clip')].map(e => [e.getAttribute('style'), getComputedStyle(e).opacity].join())]`), [['雷茲四殺', '雷茲雙殺'], 0, [',1', ',1']])
+  } finally { look = {} }
+})
+
+test('看影片時按 Del 就刪掉這一支，回清單、可以還原；全螢幕、剛拉過音量也一樣；在搜尋框裡按的不算', async () => {
+  for (const before of ['', 'full', 'volume']) {
+    await show(FOUR, TWO)
+    view.give['clips/delete'] = view.give['clips/restore'] = {}
+    await click(`${card(TWO)} .clip-open`)
+    await until(`${FILM}?.readyState >= 2`, '打開')
+    if (before === 'full') { await press('f', 70); await until(`document.querySelector('.film').matches('.full') && !document.querySelector('.curtain')`, '全螢幕') }
+    if (before === 'volume') await js(`document.querySelector('.volume').focus()`)
+    view.give.clips = list(FOUR)
+    await press('Delete', 46)
+    await until(`location.hash === '#/videos' && document.querySelectorAll('.clip').length === 1 && !!document.querySelector('.undo') && !document.querySelector('.film')`, `刪掉（${before || '平常'}）`)
+    assert.deepEqual(await js('asked'), [['clips/delete', { names: [TWO.id] }]])
+    view.give.clips = list(FOUR, TWO)
+    await press('z', 90, { modifiers: 2 })
+    await until(`${restored} && document.querySelectorAll('.clip').length === 2`, '還原')
+  }
+  await click(`${card(TWO)} .clip-tick`)
+  await click('.find')
+  await until(`!!document.querySelector('.finder[open]')`, '打開搜尋')
+  await type('#q', '雷茲')
+  await press('Delete', 46); await press('z', 90, { modifiers: 2 }); await wait(100)
+  assert.equal((await js('asked')).length, 2, '在打字，沒有刪也沒有還原')
+})
+
+test('還原那一條：底下的線走完就收起來，滑鼠停在上面時線不走', async () => {
+  look = { motion: 'on' }
+  try {
+    await show(FOUR, TWO)
+    view.give['clips/delete'] = {}; view.give.clips = list(FOUR)
+    await click(`${card(TWO)} .clip-tick`)
+    await press('Delete', 46)
+    await until(`document.querySelector('.undo') && document.querySelector('.clip-picked').hidden && !document.querySelector('.undo').getAnimations().length`, '出現')
+    const line = `document.querySelector('.undo > i').getAnimations()[0]`
+    await point('.undo strong')
+    assert.equal(await js(`${line}.playState`), 'paused')
+    const at = await js(`${line}.currentTime`)
+    await wait(300)
+    assert.equal(await js(`${line}.currentTime`), at, '停住了')
+    await point()
+    assert.equal(await js(`${line}.playState`), 'running')
+    await wait(4500)
+    await until(restored, '走完就收起來')
+  } finally { look = {} }
+})
+
+test('沒有 ffmpeg：設定頁和影片頁有一顆下載，按了看得到進度，裝好自己收起來；裝過的人看不到', async () => {
+  const need = { size: 95, part: null, problem: null, waits: false }, seen = s => js(`document.querySelector('${s}')?.checkVisibility() ?? false`), says = () => js(`document.querySelector('#set-ffmpeg [role="status"]').innerText.replace(/\\s+/g, ' ').trim()`)
+  view.give.clips = list(FOUR)
+  await open('#/settings', '#clips')
+  assert.equal(await seen('#set-ffmpeg'), false, '裝過的看不到')
+  view.give.clips = { ...list(FOUR), tool: need }
+  view.give['clips/tool'] = {}
+  await open('#/settings', '#set-ffmpeg .btn')
+  await watch()
+  assert.equal(await says(), '下載 95 MB')
+  await click('#set-ffmpeg .btn')
+  assert.deepEqual([await js('asked'), await says()], [[['clips/tool', {}]], '0%'])
+  await tell('tool', { tool: { ...need, part: .428 } })
+  assert.equal(await says(), '42%')
+  await tell('tool', { tool: { ...need, waits: true } })
+  assert.deepEqual([await says(), await seen('#set-ffmpeg .btn')], ['打完會自己接著下載', false])
+  await tell('tool', { tool: { ...need, problem: '下載到一半斷了，再按一次會接著下載。' } })
+  assert.equal(await says(), '下載到一半斷了，再按一次會接著下載。 再試一次')
+  await tell('tool', { tool: null })
+  assert.equal(await says(), '裝好了')
+  await until(`!document.querySelector('#set-ffmpeg').checkVisibility()`, '收起來')
+
+  await open('#/videos', '.clip')
+  assert.equal(await seen('.need'), false, '沒有打開自動剪片的人不用看到')
+  await open('#/videos', '.clip', { clips: true })
+  assert.equal(await seen('.need .btn'), true)
+  view.give.clips = { ...list(FOUR), tool: null }
+  await tell('tool', { tool: null }); await tell('clips')
+  await until(`!document.querySelector('.need').checkVisibility()`, '裝好就收起來')
+})
+
 test('刪掉正在看的：回到清單；打開資料夾會說是哪一支', async () => {
   await show(FOUR, TWO)
   await click(`${card(TWO)} .clip-open`)
@@ -325,11 +552,11 @@ test('刪掉正在看的：回到清單；打開資料夾會說是哪一支', as
   assert.deepEqual(await js('asked'), [['clips/open', { name: TWO.id, tall: false }], ['clips/delete', { names: [TWO.id] }]])
 })
 
-test('設定：存在哪裡、錄誰的聲音、解析度、最多留多少', async () => {
+test('設定：幾連殺以上才剪、存在哪裡、錄誰的聲音、解析度、最多留多少', async () => {
   view.give.clips = { ...list(), problem: '硬碟快滿了' }
   await open('#/settings', '#clips')
   const ROWS = `[...document.querySelectorAll('#clips .sounds label')].map(e => (e.querySelector('input').checked ? '✓' : '') + e.textContent)`
-  assert.deepEqual(await js(`[...document.querySelectorAll('#clips .set-row strong')].map(e => e.textContent)`), ['打完自動剪出精彩片段', '影片存在哪裡', '錄誰的聲音', '解析度', '最多留多少'])
+  assert.deepEqual(await js(`[...document.querySelectorAll('#clips .set-row:not([hidden]) strong')].map(e => e.textContent)`), ['打完自動剪出精彩片段', '幾連殺以上才剪', '影片存在哪裡', '錄誰的聲音', '解析度', '最多留多少'])
   assert.deepEqual(await js(ROWS), ['✓LOL 遊戲', '麥克風', 'Discord', '影片 - Google Chrome', 'Spotify'])
   assert.deepEqual(await js(`[document.querySelector('#set-clips input').checked, document.querySelector('.set-place span').textContent, document.querySelector('.set-place span').title, document.querySelector('#clips .problem').innerText]`), [false, '影片\\霜線剪片', 'D:\\影片\\霜線剪片', '硬碟快滿了'])
   await click('#set-clips input')
@@ -337,10 +564,12 @@ test('設定：存在哪裡、錄誰的聲音、解析度、最多留多少', as
   await click('#clips .sounds label:nth-child(3) input')
   await click('#clips .sounds label:nth-child(2) input')
   await click('#clips .sounds label:nth-child(1) input')
+  assert.deepEqual(await js(`[...document.querySelectorAll('#set-clipStreak label')].map(e => e.textContent + (e.previousElementSibling.checked ? '✓' : ''))`), ['都要✓', '雙殺', '三殺', '四殺', '五殺'])
+  await click('#set-clipStreak label:nth-of-type(3)')
   await click('#set-clipHeight label:last-of-type')
   await click('#set-clipLimit label:last-of-type')
   await wait(100)
-  assert.deepEqual(saved, [{ clips: true }, { clipSounds: ['League of Legends', 'Discord'] }, { clipMic: true }, { clipSounds: ['Discord'] }, { clipHeight: 2160 }, { clipLimit: 0 }])
+  assert.deepEqual(saved, [{ clips: true }, { clipSounds: ['League of Legends', 'Discord'] }, { clipMic: true }, { clipSounds: ['Discord'] }, { clipStreak: 3 }, { clipHeight: 2160 }, { clipLimit: 0 }])
   await click('#set-clipFolder .btn')
   assert.equal((await sent()).at(-1).type, 'clipFolder')
   view.give.clips = { ...list(), folder: 'E:\\放這裡' }
@@ -351,7 +580,7 @@ test('設定：存在哪裡、錄誰的聲音、解析度、最多留多少', as
 
 test('搜尋：影片頁和每個設定都直接到，返回是原本那一頁，不是搜尋', async () => {
   view.give.clips = list(FOUR)
-  for (const [words, name, ready] of [['剪片', '影片', '.clip'], ['精彩片段', '打完自動剪出精彩片段', '#set-clips'], ['存在哪', '影片存在哪裡', '#set-clipFolder'], ['錄誰', '影片錄誰的聲音', '#set-clipSounds'], ['1080', '影片解析度', '#set-clipHeight'], ['最多留', '影片最多留多少', '#set-clipLimit']]) {
+  for (const [words, name, ready] of [['剪片', '影片', '.clip'], ['精彩片段', '打完自動剪出精彩片段', '#set-clips'], ['ffmpeg', '打完自動剪出精彩片段', '#set-clips'], ['三殺', '幾連殺以上才剪', '#set-clipStreak'], ['存在哪', '影片存在哪裡', '#set-clipFolder'], ['錄誰', '影片錄誰的聲音', '#set-clipSounds'], ['1080', '影片解析度', '#set-clipHeight'], ['最多留', '影片最多留多少', '#set-clipLimit']]) {
     await size(1240, 420)
     await open('#/champions', '.rt-row')
     await click('.find')

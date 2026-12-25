@@ -60,7 +60,7 @@ public sealed partial class ApiBridge(string webRoot, ISettingsStore settings, I
 
     async Task<ApiReply> Api(string method, string path, Uri uri, byte[] body, string? range)
     {
-        var wanted = path switch { "settings" when method == "PUT" => "PUT", "rating/wipe" or "broadcast/live" or "broadcast/sound" or "update/check" or "update/apply" or "update/seen" or "games/remove" or "games/restore" or "clips/star" or "clips/delete" or "clips/trim" or "clips/open" or "clips/join" or "clips/unjoin" => "POST", _ => "GET" };
+        var wanted = path switch { "settings" when method == "PUT" => "PUT", "rating/wipe" or "sources/renew" or "broadcast/live" or "broadcast/sound" or "update/check" or "update/apply" or "update/seen" or "games/remove" or "games/restore" or "clips/star" or "clips/delete" or "clips/restore" or "clips/tool" or "clips/trim" or "clips/open" or "clips/join" or "clips/unjoin" => "POST", _ => "GET" };
         if (method != wanted) return Problem(405, "這個路徑不支援這種要求");
         var (area, rest) = path.IndexOf('/') is var cut and > 0 ? (path[..cut], path[(cut + 1)..]) : (path, "");
         switch (area)
@@ -73,8 +73,9 @@ public sealed partial class ApiBridge(string webRoot, ISettingsStore settings, I
                 return int.TryParse(rest, out var champion) && champion > 0 ? Asset(await stats.GetSplashAsync(champion)) : Problem(400, "編號不正確");
             case "avg":
                 return await AverageAsync(rest);
-            case "sources" when rest == "":
-                return Ok(new { bracket = settings.Current.Bracket, sources = await stats.GetSourcesAsync(), stats.Updating });
+            case "sources" when rest is "" or "renew":
+                var asked = rest == "" || await stats.RenewAsync();
+                return Ok(new { bracket = settings.Current.Bracket, sources = await stats.GetSourcesAsync(), stats.Updating, asked, paused = stats.Suspended });
             case "settings" when rest == "":
                 return method == "GET" ? Ok(settings.Current) : Patch(body);
             case "live" when rest == "":
@@ -172,10 +173,10 @@ public sealed partial class ApiBridge(string webRoot, ISettingsStore settings, I
     /// <param name="Names">要刪的、或要照順序接起來的那幾段</param>
     sealed record ClipAsk(string? Name = null, IReadOnlyList<string>? Names = null, bool On = false, bool Tall = false, double From = 0, double To = 0, IReadOnlyList<string>? Cuts = null, string? Song = null);
 
-    /// <summary>剪好的影片：清單、影片內容、收藏、縮短、刪除、接成一支。</summary>
+    /// <summary>剪好的影片：清單、影片內容、收藏、縮短、刪除和還原、接成一支、裝 ffmpeg。</summary>
     static async Task<ApiReply> Film(Clipping clips, string rest, byte[] body, string? range)
     {
-        if (rest == "") return Ok(new { clips.Problem, clips.Folder, clips.Joining, clips = clips.List().Select(Shown) });
+        if (rest == "") return Ok(new { problem = clips.Trouble, clips.Folder, clips.Joining, clips.Tool, clips = clips.List().Select(Shown) });
         if (rest == "sounds") { var (usual, others) = clips.Sounds(); return Ok(new { usual, others }); }
         if (rest.LastIndexOf('/') is > 0 and var cut)
         {
@@ -195,11 +196,13 @@ public sealed partial class ApiBridge(string webRoot, ISettingsStore settings, I
             {
                 case "star" when ask?.Name is { } name: clips.Star(name, ask.On); return Ok(new { });
                 case "delete" when ask?.Names is { } names: clips.Delete(names); return Ok(new { });
+                case "restore" when ask?.Names is { } names: return clips.Restore(names) ? Ok(new { }) : Problem(404, "已經在資源回收筒裡了");
+                case "tool": clips.Install(); return Ok(new { });
                 case "open" when ask is not null: clips.Show(ask.Name, ask.Tall); return Ok(new { });
                 case "trim" when ask?.Name is { } name: return await clips.TrimAsync(name, ask.From, ask.To) is { } shorter ? Ok(Shown(shorter)) : Problem(404, "這支影片已經不在了");
                 case "join" when ask is { Names: { } names, Cuts: { } cuts }: clips.Join(names, cuts, ask.Song, ask.From); return Ok(new { });
                 case "unjoin": clips.StopJoining(); return Ok(new { });
-                case "star" or "delete" or "open" or "trim" or "join": return Problem(400, "要求的格式不正確");
+                case "star" or "delete" or "restore" or "open" or "trim" or "join": return Problem(400, "要求的格式不正確");
                 default: return Problem(404, "沒有這個介面");
             }
         }

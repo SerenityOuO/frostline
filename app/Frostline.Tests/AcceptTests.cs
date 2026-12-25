@@ -11,7 +11,8 @@ namespace Frostline.Tests;
 /// </summary>
 public static unsafe class AcceptTests
 {
-    const string Kind = "FrostlineTestClient", Page = "Chrome_RenderWidgetHostHWND", Title = "霜線測試";
+    const string Kind = "FrostlineTestClient", Page = "Chrome_RenderWidgetHostHWND";
+    static readonly string Title = $"霜線測試 {Environment.ProcessId}"; // 分成幾份同時跑時，才不會看到別份開的視窗
 
     // ───────────── 比對 ─────────────
 

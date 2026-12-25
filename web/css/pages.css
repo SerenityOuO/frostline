@@ -1,4 +1,5 @@
 /* 總覽 */
+.page-foot { display: flex; justify-content: flex-end; margin-top: var(--s6); }
 .page-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2) var(--s5); flex-wrap: wrap; } .page-head h1 { margin-right: auto; }
 .lede { color: var(--ink-2); margin-top: var(--s2); }
 .mini-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: var(--s6); }
@@ -120,6 +121,9 @@ a.pick:hover { background: var(--raise); } .pick.best { box-shadow: inset 0 0 0 
 .risk { display: inline-block; margin-left: var(--s3); padding: 0 7px; border-radius: 4px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 48%, transparent); font: 500 var(--t-xs)/1.7 var(--font-body); color: var(--c); vertical-align: 1px; } .risk.high { --c: var(--red-side); } .risk.mid { --c: var(--gold); }
 .set-row[hidden], .sounds[hidden] { display: none; } .sounds { padding: 0 0 var(--s3) var(--s4); } .others { padding-left: var(--s4); font-size: var(--t-s); color: var(--ink-3); } .others > summary:hover { color: var(--ink-2); } .others[open] > summary { margin-bottom: var(--s2); } .others + .set-row { margin-top: var(--s4); } .others .sounds { padding-left: 0; } .sounds label { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s6); align-items: center; padding: 6px 0; font-size: var(--t-s); color: var(--ink-2); cursor: pointer; } .sounds label > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sources { font-size: var(--t-s); color: var(--ink-2); max-width: 68ch; } .sources p + p { margin-top: var(--s2); } .sources .credit { font-size: inherit; } .sources p .credit { white-space: normal; }
+.sites-box { position: relative; } .sites-run { position: absolute; left: 0; right: 0; top: calc(var(--head, 30px) - 1.5px); height: 1.5px; overflow: hidden; opacity: 0; transition: opacity var(--d2); }
+.busy > .sites-run { opacity: 1; } .busy > .sites-run::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, var(--line)); animation: sites-run 1.1s cubic-bezier(.45, 0, .2, 1) infinite; }
+@keyframes sites-run { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 .sites { margin-bottom: var(--s5); } table.sites td { width: auto; white-space: nowrap; }
 @media (max-width: 600px) { .sites :is(th, td):is(:nth-child(4), :nth-child(5)) { display: none; } table.sites td:last-child { white-space: normal; } }
 

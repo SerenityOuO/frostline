@@ -260,23 +260,31 @@ await Try("找血條：對面的一條都不漏，剩多少差不到 2%；小兵
     True(HealthBars.Digits(Painted.Screen(1, [], (900, 500)), Painted.Width).Count(d => d.X is >= 900 and < 960 && d.Y is >= 500 and < 524) > 300, "傷害數字");
     return null;
 });
-await Try("爆發：一瞬間掉很多血、旁邊有你的傷害數字才算；慢慢掉、隊友打的、走出畫面的都不算", async () =>
+await Try("爆發：一瞬間把兩個人以上打到重傷、旁邊有你的傷害數字才算；只打一個人、慢慢掉、隊友打的、走出畫面的都不算", async () =>
 {
     // 十分之一秒一張，共三秒；第 10 張開始掉血
-    IEnumerable<((int, int, double)[], (int, int)[])> Fight(int over, double less, bool mine = true, bool leave = false, double left = .9) => Enumerable.Range(0, 30).Select(i =>
+    IEnumerable<((int, int, double)[], (int, int)[])> Fight(int over, double less, bool mine = true, bool leave = false, double left = .9, int foes = 3) => Enumerable.Range(0, 30).Select(i =>
     {
         var now = left - less * Math.Clamp((i - 9) / (double)over, 0, 1);
-        (int, int, double)[] foes = [(500 + i * 4, 300, now), (900 - i * 3, 420, now), (1300, 500 + i * 2, now)];
-        return (leave && i > 12 ? [] : foes, i is > 9 and < 24 && mine ? ((int, int)[])[(500 + i * 4, 350), (900 - i * 3, 480), (1310, 560 + i * 2)] : []);
+        (int, int, double)[] bars = [(500 + i * 4, 300, now), (900 - i * 3, 420, now), (1300, 500 + i * 2, now), (300, 700, now)];
+        (int, int)[] hits = [(500 + i * 4, 350), (900 - i * 3, 480), (1310, 560 + i * 2), (310, 760)];
+        return (leave && i > 12 ? [] : bars[..foes], i is > 9 and < 24 && mine ? hits[..foes] : []);
     });
     Burst? See(IEnumerable<((int, int, double)[], (int, int)[])> scenes, params double[] falls) => Bursts.Judge(Painted.Look(3, 100, scenes), falls);
     var burst = See(Fight(5, .5));
-    True(burst is { Taken: > 1.4 and < 1.6, From: > 100.9 and < 101.1, To: > 101.2 and < 101.6 }, $"三個人各掉一半：{burst}");
+    True(burst is { Taken: > 1.4 and < 1.6, From: > 100.9 and < 101.1, To: > 101.2 and < 101.6, Foes: 3 }, $"三個人各掉一半：{burst}");
+    True(See(Fight(5, .6, foes: 2)) is { Taken: > 1.1 and < 1.3, Foes: 2 }, "兩個人各六成");
+    True(See(Fight(5, .4, foes: 4)) is { Taken: > 1.5 and < 1.7, Foes: 4 }, "四個人各四成");
+    Same(null, See(Fight(3, .85, foes: 1), 101.35), "只打死一個人");
+    Same(null, See(Fight(5, .5, foes: 2)), "兩個人各一半");
+    Same(null, See(Fight(5, .4)), "三個人各四成");
+    foreach (var (want, taken) in ((int, double[])[])[(0, []), (0, [1]), (2, [.6, .59]), (0, [.95, .55]), (3, [.5, .5, .5]), (2, [.9, .7, .3]), (0, [.55, .55, .45]), (4, [.4, .4, .4, .4]), (4, [.9, .7, .45, .4]), (5, [.9, .5, .4, .4, .4])])
+        Same(want, Bursts.Crowd(taken), $"各掉 {string.Join('、', taken)}");
     Same(null, See(Fight(5, .5, mine: false)), "沒有你的數字，是隊友打的");
     Same(null, See(Fight(5, .2)), "掉得不夠多");
     Same(null, See(Fight(60, .9)), "慢慢掉的");
     Same(null, See(Fight(5, .1, leave: true)), "走出畫面，不是被打掉的");
-    True(See(Fight(3, .3, leave: true), 101.35, 101.35, 101.4) is { Taken: > 2.5 }, "三個人都倒下，剩下的血也算你打掉的");
+    True(See(Fight(3, .3, leave: true), 101.35, 101.35, 101.4) is { Taken: > 2.5, Foes: 3 }, "三個人都倒下，剩下的血也算你打掉的");
     return null;
 });
 await Try("爆發：從真的錄影小檔找得到，時間對得上；又開打了就先停", async () =>
@@ -294,7 +302,7 @@ await Try("爆發：從真的錄影小檔找得到，時間對得上；又開打
     var match = new Match { Segments = [.. Enumerable.Range(0, 6).Select(i => new Segment($"畫面1_{i:00000}.mkv", 200 + i * 2, 202 + i * 2))] };
     Same(null, await Bursts.FindAsync(tool, folder, match, () => true, default), "又開打了");
     var found = await Bursts.FindAsync(tool, folder, match, () => false, default);
-    True(found is [{ Taken: > 1.6 and < 2, From: > 205.8 and < 206.2 }], $"找到 {string.Join('、', found ?? [])}");
+    True(found is [{ Taken: > 1.6 and < 2, From: > 205.8 and < 206.2, Foes: 3 }], $"找到 {string.Join('、', found ?? [])}");
     return $"打掉 {found![0].Taken} 條血";
 });
 
@@ -364,16 +372,29 @@ await Task.WhenAll(
     {
         string Look(Match m) => string.Join(' ', Highlights.Find(m).Select(x => (x.Label, x.Why, Highlights.Around(x, m)) is var (label, why, cut) ? $"{label}（{why}）{cut.From:0.#}-{cut.To:0.#}" : ""));
         Match With(double[] kills, params Burst[] bursts) { var match = Played(kills); match.Bursts = [.. bursts]; return match; }
-        Same("爆發（一瞬間打掉 1.4 條血）22-34", Look(With([], new Burst(30, 31, 1.4))), "一殺都沒有");
-        Same("爆發（擊殺、一瞬間打掉 0.9 條血）20-33", Look(With([30], new Burst(28, 29, .9))), "普通的一殺本來不留");
-        Same("", Look(With([], new Burst(30, 31, .9))), "一殺都沒有，要打掉一整條才留");
-        Same("雙殺（雙殺、一瞬間打掉 2.3 條血）14-37", Look(With([30, 34], new Burst(22, 23, 2.3))), "在那一波前面，開頭往前拉");
-        Same("雙殺（雙殺、一瞬間打掉 1.0 條血）22-44", Look(With([30, 34], new Burst(40, 41, 1))), "在那一波後面，結尾往後拉");
-        Same("爆發（一瞬間打掉 1.1 條血）2-14 雙殺（雙殺）52-67", Look(With([60, 64], new Burst(10, 11, 1.1))), "離得遠，各自一段");
-        Same("雙殺（雙殺、一瞬間打掉 1.8 條血）22-37", Look(With([30, 34], new Burst(30, 31, 1.2), new Burst(33, 34, 1.8))), "同一波有兩次，說比較多的那一次");
-        var died = With([], new Burst(30, 31, 1.4)); died.Deaths.Add(31.5);
-        Same("爆發（一瞬間打掉 1.4 條血、同歸於盡）22-32.5", Look(died), "打完就死也留，死了就收");
-        Same("爆發", Highlights.Find(With([], new Burst(30, 31, 1.4))).Single().Label, "畫面上寫的字");
+        Same("爆發（一瞬間打掉 2 個人 1.4 條血）22-34", Look(With([], new Burst(30, 31, 1.4, 2))), "一殺都沒有");
+        Same("爆發（擊殺、一瞬間打掉 2 個人 1.2 條血）20-33", Look(With([30], new Burst(28, 29, 1.2, 2))), "普通的一殺本來不留");
+        Same("雙殺（雙殺、一瞬間打掉 4 個人 2.3 條血）14-37", Look(With([30, 34], new Burst(22, 23, 2.3, 4))), "在那一波前面，開頭往前拉");
+        Same("雙殺（雙殺、一瞬間打掉 3 個人 1.5 條血）22-44", Look(With([30, 34], new Burst(40, 41, 1.5, 3))), "在那一波後面，結尾往後拉");
+        Same("爆發（一瞬間打掉 2 個人 1.3 條血）2-14 雙殺（雙殺）52-67", Look(With([60, 64], new Burst(10, 11, 1.3, 2))), "離得遠，各自一段");
+        Same("雙殺（雙殺、一瞬間打掉 3 個人 1.8 條血）22-37", Look(With([30, 34], new Burst(30, 31, 1.2, 2), new Burst(33, 34, 1.8, 3))), "同一波有兩次，說比較多的那一次");
+        var died = With([], new Burst(30, 31, 1.4, 2)); died.Deaths.Add(31.5);
+        Same("爆發（一瞬間打掉 2 個人 1.4 條血、同歸於盡）22-32.5", Look(died), "打完就死也留，死了就收");
+        Same("爆發", Highlights.Find(With([], new Burst(30, 31, 1.4, 2))).Single().Label, "畫面上寫的字");
+        return null;
+    }),
+    Try("算法：幾連殺以上才剪，照設定的來；一瞬間打了一群人的不管設多少都剪，寫的是爆發", async () =>
+    {
+        // 殘血單挑、雙殺、三殺、四殺、五殺，隔很遠；最後一次雙殺同時一瞬間打了兩個人
+        double[] at = [30, 100, 104, 200, 204, 208, 300, 304, 308, 312, 400, 404, 408, 412, 416, 500, 504];
+        var match = new Match { Kills = [.. at.Select(t => new Kill(t, t == 30, 0))], Health = [new(28, 0.4), new(29.5, 0.08), new(33, 0.2)], Bursts = [new(499, 500, 1.3, 2)] };
+        string Look(int least) => string.Join(' ', Highlights.Find(match, least).Select(m => m.Label));
+        Same("單殺 雙殺 三殺 四殺 五殺 雙殺", Look(1), "都要");
+        Same("雙殺 三殺 四殺 五殺 雙殺", Look(2), "雙殺以上");
+        Same("三殺 四殺 五殺 爆發", Look(3), "三殺以上：最後那段是因為爆發才留的");
+        Same("四殺 五殺 爆發", Look(4), "四殺以上");
+        Same("五殺 爆發", Look(5), "只要五殺");
+        Same(2, Highlights.Find(match, 5)[^1].Kills.Count, "爆發那一段，擊殺照樣標在時間軸上");
         return null;
     }),
     Try("找技能列：各種大小都找得到，沒有就說沒有", async () =>
@@ -541,6 +562,53 @@ await Task.WhenAll(
         Library.Delete(again, recycle: true);
         True(binned.Contains(Path.GetFileName(again.Wide)) && binned.Contains(Path.GetFileName(again.Tall)) && Directory.GetFiles(here, "*", SearchOption.AllDirectories).Length == 0, "使用者刪的要先進資源回收筒");
         True(!binned.Exists(b => b.StartsWith(middle.Name)), "自動清的不進回收筒，不然空間空不出來");
+        return null;
+    }),
+    Try("片庫：剛刪掉的先收到旁邊，還原後一模一樣；過了才進資源回收筒，同名的新影片不會被蓋掉", async () =>
+    {
+        var here = Directory.CreateDirectory(Path.Combine(root, "還原")).FullName;
+        string[] folders = [here];
+        var aside = Path.Combine(here, "剛刪掉");
+        Clip Put(string match, byte mark)
+        {
+            Directory.CreateDirectory(Path.Combine(here, "資料"));
+            var clip = new Clip { Champion = "Ryze", ChampionName = "雷茲", Label = "雙殺", Streak = 2, At = new(2026, 12, 25, 20, 4, 5), Length = 14.5, Star = mark == 1, Match = match, Folder = here };
+            clip = clip with { Name = Library.NameFor(here, clip) };
+            foreach (var file in (string[])[clip.Wide, clip.Tall, clip.Poster, clip.Strip]) File.WriteAllBytes(file, [mark, 2, 3]);
+            Library.Save(clip);
+            return clip;
+        }
+        string All() => string.Join(' ', Library.All(folders).Select(c => $"{c.Name[^2..]}{File.ReadAllBytes(c.Wide)[0]}{File.ReadAllBytes(c.Tall)[0]}{File.ReadAllBytes(c.Poster)[0]}{File.ReadAllBytes(c.Strip)[0]}{(c.Star ? "★" : "")}").Order());
+        var one = Put("第一場", 1);
+        Library.SetAside(one);
+        Same("", All(), "清單上沒有了");
+        Same("", string.Join(' ', Directory.GetFiles(here).Select(Path.GetFileName)), "資料夾裡看不到了");
+        True(File.GetAttributes(aside).HasFlag(FileAttributes.Hidden), "收在旁邊的看不到");
+        Library.Tidy(folders, 1);
+        True(Library.PutBack(folders, one.Name), "清舊的影片時不會動到它");
+        Same("雙殺1111★", All(), "還原後一模一樣");
+
+        Library.SetAside(one);
+        var two = Put("第二場", 2);
+        Same(one.Name, two.Name, "同一分鐘又剪好一段，名字一樣");
+        True(Library.PutBack(folders, one.Name), "還原");
+        Same("_21111★ 雙殺2222", All(), "兩段都在");
+
+        Library.SetAside(Library.Find(folders, two.Name)!);
+        using (File.Open(Library.Find(folders, one.Name + "_2")!.Tall, FileMode.Open, FileAccess.Read, FileShare.Read)) // 別的程式正在看它的直式
+        {
+            var stuck = false;
+            try { Library.SetAside(Library.Find(folders, one.Name + "_2")!); } catch (IOException) { stuck = true; }
+            True(stuck, "搬不動要說");
+        }
+        Same("_21111★", All(), "搬不動的話什麼都不變，已經搬走的橫式要放回來");
+
+        var three = Put("第三場", 3);
+        Library.Empty(folders);
+        lock (binned) Same(2, binned.Count(b => b.StartsWith(two.Name) && !b.Contains("_2_")), "過了就進資源回收筒，橫式直式都是");
+        True(!Directory.Exists(aside) && !Library.PutBack(folders, two.Name), "旁邊清空了，不能再還原");
+        Same("_21111★ 雙殺3333", All(), "同名的新影片還在");
+        Library.Empty(folders);
         return null;
     }),
     Try("存的地方打不開：講清楚，不會當掉，下一場照常", async () =>

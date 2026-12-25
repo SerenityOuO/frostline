@@ -77,7 +77,7 @@ static class Joiner
             Library.Save(clip); // 最後才寫：有這份才算做好
             return clip;
         }
-        catch (StopException e) when (e.Message.Contains("opencl", StringComparison.OrdinalIgnoreCase)) { throw new StopException("這台的 ffmpeg 不能做轉場。在終端機執行 winget install Gyan.FFmpeg，裝 8.1 以上的完整版。"); }
+        catch (StopException e) when (e.Message.Contains("opencl", StringComparison.OrdinalIgnoreCase)) { throw new StopException("這台電腦現在不能做轉場。更新顯示卡驅動程式之後再試一次。"); }
         finally
         {
             foreach (var half in clip.Films.Select(Cutter.Unfinished)) Files.Try(() => Files.Insist(() => File.Delete(half)));
