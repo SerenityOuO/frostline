@@ -194,6 +194,7 @@ export default async function videos() {
       for (const id of [...before.filter(id => data.clips.some(c => c.id === id)), ...boxes.map(b => b.dataset.id)]) picked.add(id)
       mark()
     },
+    tap: on => { if (picked.size && !on.closest('.clip, a')) clear() },   // 點一下空白就全部放掉
   })
   function drop(names) {
     settle(() => { data.clips = data.clips.filter(c => !names.includes(c.id)); draw() })

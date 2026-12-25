@@ -57,6 +57,7 @@ kbd { font: 400 11px/1 var(--font-num); padding: 4px 6px; border-radius: 4px; ba
 .nav-mark { position: absolute; left: 0; top: 0; width: 2px; height: 20px; background: var(--line); transition: transform var(--d2) var(--ease); }
 
 .outlet { overflow: hidden auto; scrollbar-gutter: stable; outline: none; scrollbar-width: thin; scrollbar-color: var(--hair) transparent; }
+.outlet.sizing { content-visibility: hidden; }   /* 正在換大小視窗：這一頁先不畫也不排（main.js 的 resize） */
 .page { max-width: 1180px; margin: 0 auto; padding: var(--s5) var(--s6) var(--s7); }
 .page.empty { display: grid; justify-items: start; gap: var(--s3); padding-top: 18vh; }
 

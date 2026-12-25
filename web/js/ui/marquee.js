@@ -11,9 +11,10 @@ const EDGE = 60, FAST = 1.4   // 離上下緣多近開始捲、最快每毫秒�
  * @param items 現在有哪些可以選
  * @param begin 開始框了
  * @param touch 框到的不一樣了：現在碰到的那些，照畫面上的順序。取消時是空的
+ * @param tap   沒有拖，只在按鈕以外的地方點了一下：點到的是什麼
  * @returns 離開這一頁時叫，不再聽滑鼠
  */
-export function marquee(page, { items, begin, touch }) {
+export function marquee(page, { items, begin, touch, tap }) {
   const out = document.querySelector('#outlet')
   let stop = null
 
@@ -56,7 +57,9 @@ export function marquee(page, { items, begin, touch }) {
     const done = u => {
       if (u.type === 'pointerup') { at.x = u.clientX; at.y = u.clientY }
       if (frame) draw(performance.now())   // 甩很快就放開的，最後那一段還沒看過
+      const tapped = !frame && u.type === 'pointerup'
       end({ up: u.type !== 'blur' })
+      if (tapped) tap?.(e.target)
     }
     const keys = k => {
       if (!frame) return

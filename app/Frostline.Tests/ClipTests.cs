@@ -34,10 +34,10 @@ public static class ClipTests
     {
         var file = Path.Combine(NewFolder(), "settings.json");
         var store = new SettingsStore(file);
-        Check.True(store.Current is { Clips: false, ClipMic: false, ClipHeight: 1080, ClipLimit: 20, ClipStreak: 1, ClipFolders: [], ClipSounds: ["League of Legends"] });
+        Check.True(store.Current is { Clips: false, ClipMic: false, ClipHeight: 1080, ClipLimit: 20, ClipStreak: 2, ClipFolders: [], ClipSounds: ["League of Legends"] });
         var changed = 0;
         store.Changed += (_, _) => changed++;
-        foreach (var bad in new[] { """{"clips":"on"}""", """{"clipHeight":720}""", """{"clipStreak":0}""", """{"clipStreak":6}""", """{"clipStreak":"3"}""", """{"clipStreak":1}""", """{"clipHeight":"1440"}""", """{"clipHeight":1440.5}""", """{"clipLimit":-1}""", """{"clipLimit":30}""", """{"clipFolders":["影片"]}""", """{"clipFolders":"D:\\影片"}""", """{"clipSounds":[""]}""", """{"clipSounds":["League of Legends"]}""", """{"clipFolders":[]}""" })
+        foreach (var bad in new[] { """{"clips":"on"}""", """{"clipHeight":720}""", """{"clipStreak":0}""", """{"clipStreak":6}""", """{"clipStreak":"3"}""", """{"clipStreak":2}""", """{"clipHeight":"1440"}""", """{"clipHeight":1440.5}""", """{"clipLimit":-1}""", """{"clipLimit":30}""", """{"clipFolders":["影片"]}""", """{"clipFolders":"D:\\影片"}""", """{"clipSounds":[""]}""", """{"clipSounds":["League of Legends"]}""", """{"clipFolders":[]}""" })
             store.Patch(Parse(bad));
         Check.Equal(0, changed, "不對的內容和一樣的內容都不應該通知");
         store.Patch(Parse("""{"clips":true,"clipMic":true,"clipHeight":2160,"clipLimit":0,"clipStreak":3,"clipFolders":["D:\\影片","E:\\舊的"],"clipSounds":["Discord"]}"""));

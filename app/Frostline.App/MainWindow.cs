@@ -78,7 +78,8 @@ sealed partial class MainWindow : Window
     void Arrange()
     {
         var (size, min) = State.Wide ? (WideSize, WideMin) : (SmallSize, SmallMin);
-        (MinWidth, MinHeight, MaxWidth) = (min.Width, min.Height, State.Wide ? double.PositiveInfinity : SmallMax);
+        // 搬完才收緊範圍。先收的話，視窗會先被擠到界線上、再搬到位，整頁多排一次，看起來就是卡一下
+        (MinWidth, MinHeight, MaxWidth) = (SmallMin.Width, SmallMin.Height, double.PositiveInfinity);
         PixelRect? wide = State.Width > 0 ? new(State.Left, State.Top, State.Width, State.Height) : null, small = State.Small is { } s ? new(s.Left, s.Top, s.Width, s.Height) : null;
         var (saved, other) = State.Wide ? (wide, small) : (small, wide);
         if ((saved ?? other) is not { } near || Native.WorkArea(near) is not { } work) (saved, other, work) = (null, null, Native.WorkArea(new(0, 0, 1, 1))!.Value); // 沒開過，或那個螢幕拔掉了
@@ -87,8 +88,12 @@ sealed partial class MainWindow : Window
         {
             var scale = Native.GetDpiForWindow(handle) / 96.0;
             var place = UiState.Fit(saved ?? UiState.First(other, work, (int)Math.Round(size.Width * scale), (int)Math.Round(size.Height * scale)), work);
-            Native.SetWindowPos(handle, 0, place.Left, place.Top, place.Width, place.Height, Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
+            // 放到最大和小視窗之間也要一步到位，中間不能先變成平常的大視窗
+            var most = State.Wide && State.Maximized;
+            if (i == 0 && IsVisible && (most || WindowState != WindowState.Normal)) Native.Place(handle, place, most);
+            if (WindowState == WindowState.Normal) Native.SetWindowPos(handle, 0, place.Left, place.Top, place.Width, place.Height, Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
         }
+        (MinWidth, MinHeight, MaxWidth) = (min.Width, min.Height, State.Wide ? double.PositiveInfinity : SmallMax);
         if (State.Wide && State.Maximized) WindowState = WindowState.Maximized;
     }
 
@@ -98,7 +103,7 @@ sealed partial class MainWindow : Window
         if (wide == State.Wide) return;
         SavePlace();
         State = State with { Wide = wide };
-        WindowState = WindowState.Normal;
+        if (!IsVisible) WindowState = WindowState.Normal;
         Arrange();
         State.Save();
     }

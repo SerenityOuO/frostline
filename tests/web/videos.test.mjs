@@ -373,6 +373,29 @@ test('拖一個框：碰到的一次全部勾起來，從影片上開始拖也�
   assert.deepEqual(await js('asked'), [['clips/delete', { names: [NEW.id, FOUR.id, TWO.id, FIVE.id] }], ['clips/restore', { names: [NEW.id, FOUR.id, TWO.id, FIVE.id] }]])
 })
 
+test('框選完點一下空白就全部取消；點在影片的勾勾上只動那一支，捲動和拖下一個框不受影響', async () => {
+  await show(FOUR, TWO, FIVE)
+  const [four, two] = [await spot(card(FOUR), .5, .5), await spot(card(TWO), .5, .5)]
+  // 每一格都看一下，最靠近右下角的那塊空白
+  const blank = await js(`(() => { const o = document.querySelector('#outlet'); let at = null
+    for (let y = 100; y < innerHeight - 20; y += 12) for (let x = 100; x < o.getBoundingClientRect().left + o.clientWidth - 10; x += 12) { const e = document.elementFromPoint(x, y); if (o.contains(e) && !e.closest('.clip, button, a, .clip-picked')) at = { x, y } }
+    return at })()`)
+  assert.ok(blank, '有空白的地方')
+  const tap = async at => { await hold(at, at); await drop(at) }
+  for (const spare of [blank, await spot('.day h2', .9, .5)]) {
+    await hold(four, two); await drop(two)
+    await until(`${PICKED}.length === 2 && !${FRAME}`, '框了兩支')
+    await tap(spare)
+    await until(`${PICKED}.length === 0 && document.querySelector('.clip-picked').hidden`, '取消')
+    assert.equal(await js('location.hash'), '#/videos')
+  }
+  await hold(four, two); await drop(two)
+  await until(`${PICKED}.length === 2 && !${FRAME}`, '再框一次')
+  await click(`${card(TWO)} .clip-tick`)
+  assert.deepEqual(await js(PICKED), [FOUR.id], '只放掉點到的那一支')
+  assert.deepEqual(await js('asked'), [], '取消不會刪東西')
+})
+
 test('拖框：拖到一半按 Esc 就當作沒拖過；只移一點點還是點一下；按鈕和捲軸上不能拖；拖到最下面會自己捲', async () => {
   await show(FOUR, TWO, FIVE)
   const [four, two] = [await spot(card(FOUR), .5, .5), await spot(card(TWO), .5, .5)]
@@ -564,7 +587,7 @@ test('設定：幾連殺以上才剪、存在哪裡、錄誰的聲音、解析�
   await click('#clips .sounds label:nth-child(3) input')
   await click('#clips .sounds label:nth-child(2) input')
   await click('#clips .sounds label:nth-child(1) input')
-  assert.deepEqual(await js(`[...document.querySelectorAll('#set-clipStreak label')].map(e => e.textContent + (e.previousElementSibling.checked ? '✓' : ''))`), ['都要✓', '雙殺', '三殺', '四殺', '五殺'])
+  assert.deepEqual(await js(`[...document.querySelectorAll('#set-clipStreak label')].map(e => e.textContent + (e.previousElementSibling.checked ? '✓' : ''))`), ['都要', '雙殺✓', '三殺', '四殺', '五殺'])
   await click('#set-clipStreak label:nth-of-type(3)')
   await click('#set-clipHeight label:last-of-type')
   await click('#set-clipLimit label:last-of-type')

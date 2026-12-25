@@ -104,7 +104,7 @@ export const size = (width, height = 900) => cdp('Emulation.setDeviceMetricsOver
 /** 系統有沒有開「減少動畫」 */
 export const calm = on => cdp('Emulation.setEmulatedMedia', { features: on ? [{ name: 'prefers-reduced-motion', value: 'reduce' }] : [] })
 export async function open(path, ready, change = {}) {
-  settings = { bracket: 'all', theme: 'dark', version: 'latest', motion: 'off', tierNames: 'words', overlaySelect: true, fitMine: true, fitMates: true, foeDamage: true, clips: false, clipStreak: 1, clipFolders: [], clipSounds: ['League of Legends'], clipMic: false, clipHeight: 1080, clipLimit: 20, ...change }
+  settings = { bracket: 'all', theme: 'dark', version: 'latest', motion: 'off', tierNames: 'words', overlaySelect: true, fitMine: true, fitMates: true, foeDamage: true, clips: false, clipStreak: 2, clipFolders: [], clipSounds: ['League of Legends'], clipMic: false, clipHeight: 1080, clipLimit: 20, ...change }
   saved.length = 0
   await cdp('Page.navigate', { url: 'about:blank' })   // 只換 # 後面的話，頁面不會重新載入
   await cdp('Page.navigate', { url: base + (view.ratings ? path.replace('#', '?ratings#') : path) })

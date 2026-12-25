@@ -1,4 +1,4 @@
-// 自己的戰績：對局頁的那條線、戰績頁的數字、篩選、刪除與復原。記了什麼是主程式的事，這裡只看畫面和送出去的要求。
+// 自己的戰績：對局頁的那條線、戰績頁的數字與篩選、設定頁的清除與還原。記了什麼是主程式的事，這裡只看畫面和送出去的要求。
 import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { read, view, errors, js, until, open, click, type, press, push, tell, size, wait, hint, fits } from './edge.mjs'
@@ -115,40 +115,51 @@ test('戰績頁：按一位英雄或一派，整頁只看那些場次；再按�
   assert.equal(await text('.games-total'), result(FULL.games))
 })
 
-test('刪除一場：數字跟著變、位置不動，能復原；鍵盤也到得了「刪除」', async () => {
-  await size(460, 820)
+test('戰績頁沒有刪除和清除；從搜尋打「清除」直接到設定頁那一列', async () => {
   await open('#/games', '.games .game')
-  await serve()
-  const [first] = FULL.games
-  await js(`document.querySelector('#game-${first.id} .game-drop').focus()`)
-  assert.equal(await js(`getComputedStyle(document.activeElement).opacity`), '1', '鍵盤停在上面就看得到')
-  const top = await js(`document.querySelector('#outlet').scrollTop`)
-  await js(`document.activeElement.click()`)
-  await until(`!!document.querySelector('.game.dropped')`, '刪掉了')
-  assert.deepEqual(await js('asked'), [['games/remove', [first.id]]])
-  assert.equal(await text('.games-total'), result(FULL.games.slice(1)))
-  assert.deepEqual(await js(`[document.activeElement.textContent, document.querySelector('#outlet').scrollTop]`), ['復原', top], '停在復原，畫面沒有跳')
-  await click('.game.dropped .textlink')
-  await until(`!document.querySelector('.game.dropped')`, '復原')
-  assert.deepEqual((await js('asked'))[1], ['games/restore', [first.id]])
-  assert.equal(await text('.games-total'), result(FULL.games))
+  assert.doesNotMatch(await js(`document.querySelector('.games').textContent`), /刪除|清除/)
+  await click('.find')
+  await until(`!!document.querySelector('.finder[open]')`, '搜尋')
+  await type('#q', '清除戰績')
+  await until(`document.querySelector('.find-row')?.innerText.includes('清除戰績')`, '找得到')
+  await click('.find-row')
+  await until(`document.body.dataset.page === '/settings' && (() => { const r = document.querySelector('#set-games')?.getBoundingClientRect(); return r && r.top > 0 && r.bottom < innerHeight })()`, '捲到那一列')
 })
 
-test('全部清除：要按兩次；清掉後也能復原；離開再回來就只剩空的', async () => {
-  await open('#/games', '.games .game')
+test('設定頁刪一場：清單少那一場，能還原；戰績頁也跟著少', async () => {
+  await size(460, 820)
+  await open('#/settings', '#set-games')
   await serve()
-  await click('.games-clear')
-  assert.equal(await text('.games-clear'), `確定清掉全部 ${FULL.games.length} 場`)
+  const rows = () => js(`document.querySelectorAll('.wipe-row').length`), [first] = FULL.games, shown = Math.min(20, FULL.games.length)
+  assert.equal(await js(`document.querySelector('.wipe-row').checkVisibility()`), false, '平常收著')
+  await click('#games .fold summary')
+  assert.equal(await rows(), shown)
+  await click('.wipe-row .textlink')
+  await until(`!!document.querySelector('.undo')`, '可以還原')
+  assert.deepEqual(await js('asked'), [['games/remove', [first.id]]])
+  assert.equal(await rows(), Math.min(20, FULL.games.length - 1))
+  await click('.undo .btn')
+  await until(`asked.length === 2`, '還原')
+  assert.deepEqual((await js('asked'))[1], ['games/restore', [first.id]])
+  await until(`document.querySelectorAll('.wipe-row').length === ${shown}`, '回到清單')
+})
+
+test('設定頁全部清除：要按兩次；清掉後也能還原；沒有紀錄時按不了', async () => {
+  await open('#/settings', '#set-games')
+  await serve()
+  await click('#set-games .btn')
+  assert.equal(await text('#set-games .btn'), `確定清掉全部 ${FULL.games.length} 場`)
   assert.deepEqual(await js('asked'), [], '按一次還不會刪')
-  await click('.games-clear')
-  await until(`document.querySelector('.games').classList.contains('bare')`, '清掉了')
+  await click('#set-games .btn')
+  await until(`!!document.querySelector('.undo')`, '清掉了')
   assert.deepEqual((await js('asked'))[0], ['games/remove', FULL.games.map(g => g.id)])
-  assert.match(await text('.games-none'), new RegExp(`清掉了 ${FULL.games.length} 場 ?復原`))
-  assert.equal(await js(`[...document.querySelectorAll('.game, .tally-row, .games-clear')].some(e => e.checkVisibility())`), false, '沒有剩下的')
-  await click('.games-none .textlink')
-  await until(`!document.querySelector('.games').classList.contains('bare')`, '復原')
-  assert.equal(await text('.games-total'), result(FULL.games))
+  assert.equal(await js(`document.querySelector('#set-games .btn').disabled`), true)
+  await click('.undo .btn')
+  await until(`!document.querySelector('#set-games .btn').disabled`, '還原')
+  assert.equal(await text('#set-games .btn'), '全部清除')
   give([])
+  await open('#/settings', '#set-games')
+  assert.deepEqual(await js(`[document.querySelector('#set-games .btn').disabled, document.querySelector('#games .fold').checkVisibility()]`), [true, false])
   await open('#/games', '.games-none')
   assert.equal(await text('.games-none'), '打完一場，就會記在這條線上。')
 })
@@ -168,7 +179,7 @@ test('打完一場：開著的戰績頁自己補上；流派晚一點才知道�
 })
 
 test('各種寬度都不會疊字、不會超出畫面；資料缺一塊時照樣看得到', async () => {
-  await fits([['live', '#/games', '.games .game'], ['live', '#/live', '#recent .beat']])
+  await fits([['live', '#/games', '.games .game'], ['live', '#/live', '#recent .beat'], ['live', '#/settings', '#set-games']])
   give([{ id: 1, at: FULL.games[0].at, length: null, champion: 999999, style: 'nobody', augments: [999999], items: [999999], result: null }])
   await open('#/games', '.games .game')
   assert.doesNotMatch(await js(`document.querySelector('.games').innerText`), /null|undefined|NaN|\[object/)

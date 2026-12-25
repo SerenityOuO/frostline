@@ -1412,8 +1412,20 @@ public static partial class AppTests
         Check.True(!w.IsVisible && PresentationSource.FromVisual(w) is not null, "關閉鈕只是收起來");
         Check.Equal(new UiState(100, 80, 1700, 1130, Wide: true, Small: tucked), UiState.Load());
 
-        w.WindowState = WindowState.Maximized; Hide(w);
+        // 每變一次大小，整頁就要重排一次；中間多停一站，看起來就是卡一下
+        var sizes = new List<int>();
+        nint Count(nint window, int message, nint wide, nint size, ref bool handled) { if (message == 5 /* WM_SIZE */) sizes.Add((int)(size & 0xFFFF)); return 0; }
+        HwndSource.FromHwnd(hwnd)!.AddHook(Count);
         w.Resize(wide: false);
+        Check.Equal(1, sizes.Count, "收成小視窗只變一次大小：" + string.Join('、', sizes)); sizes.Clear();
+        w.Resize(wide: true); Hide(w);
+        Check.Equal(1, sizes.Count, "展開只變一次大小：" + string.Join('、', sizes)); sizes.Clear();
+
+        w.WindowState = WindowState.Maximized; Hide(w);
+        sizes.Clear();
+        w.Resize(wide: false);
+        Check.Equal(1, sizes.Count, "從最大化收起來也只變一次：" + string.Join('、', sizes));
+        HwndSource.FromHwnd(hwnd)!.RemoveHook(Count);
         Native.GetWindowRect(hwnd, out outer);
         Check.Equal((WindowState.Normal, new PixelRect(tucked.Left, tucked.Top, tucked.Width, tucked.Height)), (w.WindowState, outer), "收成小視窗，回到上次的位置");
         w.Resize(wide: true); Hide(w);

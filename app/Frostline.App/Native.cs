@@ -105,6 +105,22 @@ static unsafe class Native
         return monitor != 0 && GetMonitorInfoW(monitor, ref info) ? info.Work : null;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    struct Placement { public int Size, Flags, Show; public PixelPoint Min, Max; public PixelRect Normal; }
+    [DllImport("user32.dll")] static extern bool GetWindowPlacement(nint window, ref Placement placement);
+    [DllImport("user32.dll")] static extern bool SetWindowPlacement(nint window, ref Placement placement);
+    /// <summary>一次換好位置和「是不是最大化」。最大化時 place 是還原後要回去的地方。</summary>
+    public static void Place(nint window, PixelRect place, bool maximized)
+    {
+        var now = new Placement { Size = sizeof(Placement) };
+        GetWindowPlacement(window, ref now);
+        var info = new MonitorInfo { Size = sizeof(MonitorInfo) };
+        GetMonitorInfoW(MonitorFromRect(ref place, 1), ref info);
+        int dx = info.Work.Left - info.Whole.Left, dy = info.Work.Top - info.Whole.Top; // 這裡的座標從工作區的左上角算起，工作列在上面或左邊時才有差
+        (now.Flags, now.Show, now.Normal) = (0, maximized ? 3 /* SW_SHOWMAXIMIZED */ : 4 /* SW_SHOWNOACTIVATE */, new(place.Left - dx, place.Top - dy, place.Width, place.Height));
+        SetWindowPlacement(window, ref now);
+    }
+
     [DllImport("user32.dll")] static extern nint MonitorFromWindow(nint window, uint fallback);
     /// <summary>視窗在哪個螢幕。縮小的看縮小前的位置；沒有這個視窗時是主螢幕。</summary>
     public static nint ScreenOf(nint window) => MonitorFromWindow(window, 1 /* MONITOR_DEFAULTTOPRIMARY */);

@@ -39,7 +39,7 @@ public sealed record Settings
     public IReadOnlyList<string> ClipSounds { get; init; } = DefaultClipSounds; // 剪片要錄哪些程式的聲音
     public bool ClipMic { get; init; } = false;           // 自己的麥克風要不要錄進去
     public int ClipHeight { get; init; } = 1080;          // 橫式多高：1080 | 1440 | 2160
-    public int ClipStreak { get; init; } = 1;             // 幾連殺以上才剪：1（雙殺以上，加上特別精彩的單殺）| 2 | 3 | 4 | 5
+    public int ClipStreak { get; init; } = 2;             // 幾連殺以上才剪：1（雙殺以上，加上特別精彩的單殺）| 2 | 3 | 4 | 5
     public int ClipLimit { get; init; } = 20;             // 影片最多留幾 GB，超過就從最舊的刪，收藏的不刪；0＝不限
     public string? InstallDirectory { get; init; }        // 英雄聯盟安裝目錄，第一次找到後記住
     public double[]? OverlayPosition { get; init; }       // 隱藏分浮窗左上角，占遊戲視窗的比例

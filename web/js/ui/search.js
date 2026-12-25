@@ -11,7 +11,7 @@ const FEATURES = [
   ['總覽', '/', '首頁 分布'], ['英雄排行', '/champions', '勝率 梯隊'], ['海克斯排行', '/augments', '強化符文 增幅'], ['裝備排行', '/items', '出裝'],
   ['海克斯機率', '/odds', '稀有度 白銀 黃金 稜彩 預測'], ['地圖與紅藍方', '/maps', '咆嘯深淵 高辛渡口 屠戮大橋'], ['趣味榜單', '/oddities', '冷門 克制 組合'],
   ['對局', '/live', '選角 即時 小視窗'], ['影片', '/videos', '剪片 精彩 片段 擊殺 錄影 回放 多殺 五殺 接成一支 合輯 合在一起 轉場 配樂 音樂'], ...(RATINGS ? [['隱藏分', '/rating', 'mmr 台服 查詢']] : []), ['設定', '/settings', '選項'],
-  ['戰績', '/games', '紀錄 輸贏 勝敗 常玩 流派 小本子 刪除'],
+  ['戰績', '/games', '紀錄 輸贏 勝敗 常玩 流派 小本子'], ['清除戰績', '/settings', '刪除 全部清除 清掉 紀錄', 'games'],
   ['自動接受對戰', '/settings', '自動接收 接受 準備 對局', 'autoAccept'], ['選角顯示英雄評級', '/settings', 't0 t1 選角 浮窗 候補', 'overlaySelect'], ['標出最配隊友的英雄', '/settings', '選角 陣容 候補 推薦', 'fitMine'], ['隊友換誰比較好', '/settings', '選角 陣容 候補 推薦 該換誰', 'fitMates'], ['把出裝放進商店', '/settings', '出裝 配裝', 'writeBuilds'],
   ['選海克斯時顯示評價', '/settings', '浮窗 推薦', 'overlayAugments'], ['跟著對面換防禦裝', '/settings', '物理 魔法 傷害 防禦 出裝', 'foeDamage'], ['評價怎麼顯示', '/settings', '等級 數字', 'augmentStyle'], ['評級叫法', '/settings', '夯 拉完了 s 級', 'tierNames'],
   ...(RATINGS ? [['開局顯示每個人的隱藏分', '/settings', '浮窗 mmr', 'overlayRatings'], ['閒時補資料', '/settings', '補戰績', 'idleFill'], ['清掉存下來的對戰紀錄', '/settings', '刪除 重來', 'wipe']] : []),

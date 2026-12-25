@@ -5,6 +5,7 @@ import { route, start, go, back, hooks, refresh } from './core/router.js'
 import { openSearch, bindSearch, glass } from './ui/search.js'
 import { host, send } from './core/host.js'
 import { closeTip } from './ui/tooltip.js'
+import { play } from './core/motion.js'
 import { arrive, updateMark } from './ui/update.js'
 
 arrive()   // 剛換成新版時，第一眼要接著換檔的畫面，不能等資料
@@ -45,7 +46,25 @@ function theme() {
 
 // 兩種大小：小視窗擺在旁邊看對局，展開之後查資料。大小由主程式記住，這裡只說要哪一種
 let studied = '/'   // 上次看的資料頁
-const resize = small => () => { send('size', { small }); go(small ? '/live' : studied) }
+// 視窗一變大小，整頁都要重排，而舊的那一頁馬上就要換掉：先收起來不排，等視窗換好、新的一頁也好了才一起出現
+let sizing = false
+const resize = small => async () => {
+  if (sizing) return
+  sizing = true
+  const outlet = $('#outlet'), top = outlet.scrollTop
+  outlet.classList.add('sizing')
+  await new Promise(done => { requestAnimationFrame(() => setTimeout(done)); setTimeout(done, 60) })   // 先畫一格收起來的
+  const sized = new Promise(done => { addEventListener('resize', done, { once: true }); setTimeout(done, host ? 400 : 0) })
+  send('size', { small })
+  try { await go(small ? '/live' : studied, { after: sized }) } catch {}   // 換頁沒成功也要把畫面放回來
+  await sized
+  if (outlet.classList.contains('sizing')) {   // 本來就在那一頁，不會換頁
+    outlet.classList.remove('sizing')
+    outlet.scrollTop = top
+    play(outlet.firstChild, [{ opacity: 0 }, { opacity: 1 }], 300)
+  }
+  sizing = false
+}
 
 // 標題列的圖示：影片、資料、設定、小視窗（大視窗的右下角有一個小的）
 const FILM = ['M3.8 2.9h8.4a2.2 2.2 0 0 1 2.2 2.2v5.8a2.2 2.2 0 0 1-2.2 2.2h-8.4a2.2 2.2 0 0 1-2.2-2.2v-5.8a2.2 2.2 0 0 1 2.2-2.2z', 'M6.8 5.9v4.2l3.4-2.1z']

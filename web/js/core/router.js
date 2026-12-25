@@ -27,15 +27,15 @@ const scrolls = new Map()
 const keyOf = () => history.state?.key ?? 0
 let seq = Date.now()
 
-// focus：到了那一頁之後要直接看到哪一項（例如設定頁的某個開關）
-export function go(path, { shared = null, from = null, focus = null } = {}) {
+// focus：到了那一頁之後要直接看到哪一項（例如設定頁的某個開關）。after：等這個好了才換上新的一頁
+export function go(path, { shared = null, from = null, focus = null, after = null } = {}) {
   if (path === here()) {
     if (focus) { history.replaceState({ ...history.state, focus }, ''); current?.entered?.() }
     return
   }
   scrolls.set(keyOf(), outlet.scrollTop)
   history.pushState(now = { key: ++seq, from, focus, parent: here() }, '', '#' + path)
-  return show(shared, 0)
+  return show(shared, 0, after)
 }
 // 上一頁，返回鈕和 Esc 都走這裡。不是從別頁過來的（例如剛打開程式）就去它平常的上一層，不留紀錄，再按才會繼續往上；到最上層就不動
 export function back() {
@@ -53,17 +53,19 @@ export const backLabel = () => {
   return parent ? `返回${parent.meta.title}` : `返回${routes.find(r => r.re.test(parse().route.meta.parent || HOME)).meta.title}`
 }
 
-async function show(shared, scrollTo) {
+async function show(shared, scrollTo, after) {
   const mine = ++token
   const target = parse()
   const page = (await target.route.load()).default
   let view
   try { view = await page(target.params) } catch (e) { view = failure(e) }
+  await after
   if (mine !== token) return
   const moved = await transition(() => {
     current?.dispose?.()
     view.mount?.()   // 舊的那一頁已經拍下來了，要從那邊拿東西過來的現在才拿
     current = view
+    outlet.classList.remove('sizing')
     outlet.replaceChildren(view.el)
     outlet.scrollTop = scrollTo
     document.title = `${view.title ?? target.route.meta.title} · 霜線`

@@ -1,13 +1,15 @@
-import { h } from '../core/dom.js'
+import { arrange, h } from '../core/dom.js'
 import { RATINGS } from '../core/features.js'
-import { api, lag, state, set, settled, onChange, ZOOMS } from '../core/data.js'
+import { api, lag, res, state, set, settled, onChange, ZOOMS } from '../core/data.js'
 import { host, send, hear, openOutside } from '../core/host.js'
 import { segmented, section, toggle } from '../ui/controls.js'
-import { play, still } from '../core/motion.js'
+import { flip, play, still } from '../core/motion.js'
 import { tooltip } from '../ui/tooltip.js'
-import { big, day } from '../core/format.js'
+import { big, day, when } from '../core/format.js'
 import { updateRows } from '../ui/update.js'
 import { toolRow } from '../ui/tool.js'
+import { face, myGames, said, time } from '../ui/games.js'
+import { undo } from '../ui/undo.js'
 
 // 每一列只寫名稱，怎麼運作滑過名稱才出現。marks 是接在名稱後面的標籤
 const row = (name, why, control, key, ...marks) => {
@@ -126,8 +128,47 @@ function clipRows(films, first) {
   }
 }
 
+// 自己的戰績：全部清除，或收著的清單裡挑幾場刪。按錯了，下面浮出來的那一條可以還原
+function gameRows(first, champions) {
+  const FEW = 20
+  let all = first, shown = FEW, sure = 0
+  const nodes = new Map()
+  const clear = h('button', { class: 'btn quiet', type: 'button', onClick: wipe }), list = h('div', { class: 'wipe-list' })
+  const more = h('button', { class: 'btn quiet more', type: 'button', onClick: () => { shown += FEW; draw() } })
+  const pick = h('details', { class: 'fold others' }, h('summary', null, '只刪某幾場'), list, more)
+  const name = g => champions[g.champion]?.name ?? '這一場'
+  const line = g => h('div', { class: 'wipe-row', data: { result: g.result ?? '' } }, h('span', { class: 'ico' }, face(champions, g.champion, 30)), h('span', { class: 'wipe-name' }, name(g)), h('b', null, said(g)),
+    h('span', { class: 'num' }, `${when(g.at)} ${time(g.at)}`), h('button', { class: 'textlink', type: 'button', 'aria-label': `刪除${name(g)}，${when(g.at)} ${time(g.at)}`, onClick: () => drop([g], `刪掉了${name(g)}`) }, '刪除'))
+  const post = async (what, some) => { all = (await api(`games/${what}`, { method: 'POST', body: JSON.stringify({ ids: some.map(g => g.id) }) })).games; draw() }
+  async function drop(some, text) {
+    try { await post('remove', some) } catch { return }
+    undo(text, () => post('restore', some))
+  }
+  // 全部清除要按兩次
+  function calm() { clearTimeout(sure); sure = 0; clear.textContent = '全部清除'; clear.classList.remove('danger') }
+  function wipe() {
+    if (sure) { calm(); return drop(all, `清掉了 ${all.length} 場`) }
+    clear.textContent = `確定清掉全部 ${all.length} 場`
+    clear.classList.add('danger')
+    sure = setTimeout(calm, 5000)
+  }
+  function draw() {
+    const key = g => `${g.id}|${g.result}`   // 輸贏可能晚一點才知道
+    for (const g of all.slice(0, shown)) if (!nodes.has(key(g))) nodes.set(key(g), line(g))
+    flip(list, () => arrange(list, all.slice(0, shown).map(g => nodes.get(key(g)))))
+    more.hidden = all.length <= shown
+    more.textContent = `再顯示 ${Math.min(FEW, all.length - shown)} 場，還有 ${all.length - shown} 場`
+    pick.hidden = clear.disabled = !all.length
+    calm()
+  }
+  draw()
+  const off = hear('games', () => myGames().then(now => { all = now; draw() }, () => {}))
+  return { rows: [row('清除戰績', null, clear, 'games'), pick], dispose: () => { off(); clearTimeout(sure) } }
+}
+
 export default async function settings() {
   const [about, sites, live, cast, films, sounds] = await Promise.all(['about', 'sources', 'live', 'broadcast', 'clips', 'clips/sounds'].map(p => api(p).catch(() => null)))
+  const [mine, champions] = await Promise.all([myGames().catch(() => null), res('champions').catch(() => ({}))]), games = mine && gameRows(mine, champions)
   const controls = {} // 設定名稱 → 畫面上的開關
   const behind = lag(live?.gameVersion)   // 遊戲改版了、統計還沒跟上（或反過來），平常是空的
   const flag = (key, name, why, ...marks) => row(name, why, controls[key] = toggle({ label: name, value: !!state[key], onChange: v => set({ [key]: v }) }), key, ...marks)
@@ -170,6 +211,7 @@ export default async function settings() {
       section('app', '程式', null,
         flag('startWithWindows', '開機自動啟動', '會待在右下角，不會跳出視窗。'),
         flag('sleepInGame', '遊戲時收起視窗', '和遊戲在同一個螢幕才會收，打完自己回來。放在另一個螢幕的會留著。')),
+      games && section('games', '戰績', null, games.rows),
       updates && section('update', '更新', null, updates.rows),
       section('data', '資料', null,
         row('看哪個版本的統計', null, segmented({ label: '版本', value: state.info.version, options: state.versions.map((v, i) => ({ value: v.version, label: v.version })), onChange: v => set({ version: v === state.versions[0].version ? 'latest' : v }) }), 'version', behind && h('span', { class: 'risk mid behind' }, behind)),
@@ -191,7 +233,7 @@ export default async function settings() {
     play(at, [{ background: 'var(--raise)' }, { background: 'var(--raise)', offset: .6 }, { background: 'transparent' }], 1600)
   }
   const forget = onChange(patch => { for (const key in patch) controls[key]?.set(patch[key]) })
-  return { el, entered, dispose: () => { forget(); stream?.dispose(); clips?.dispose(); updates?.dispose(); kept?.dispose() } }
+  return { el, entered, dispose: () => { forget(); stream?.dispose(); clips?.dispose(); updates?.dispose(); kept?.dispose(); games?.dispose() } }
 }
 // 清除不能復原：第一下只是改成確認，再按一次才真的清
 function wipe(button) {
