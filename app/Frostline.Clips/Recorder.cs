@@ -33,8 +33,9 @@ sealed class Recorder : IDisposable
     public Recorder(Ffmpeg ffmpeg, nint window, string folder, int number)
     {
         (this.folder, list) = (folder, Path.Combine(folder, $"清單{number}.csv"));
-        // 不能拖慢遊戲：每多抓一張、多一道處理，遊戲就少一點。所以最多只抓 60 張，也不開會用到顯示卡運算的加強功能（aq、lookahead、multipass）
-        var filter = $"gfxcapture=hwnd={window}:capture_cursor=1:display_border=0:width=-2:height=-2:resize_mode=scale_aspect:max_framerate=60,settb=1/1000000,"
+        // 不能拖慢遊戲：每多抓一張、多一道處理，遊戲就少一點。所以抓得剛好夠用，也不開會用到顯示卡運算的加強功能（aq、lookahead、multipass）。
+        // 剛好夠用是 80 不是 60：Windows 照螢幕的節奏交畫面，寫 60 常要多等一拍，實際只拿到 56 張，成品每秒頓四下；寫 80 拿到 62 張，一下都不頓，顯示卡每秒只多花 1 毫秒
+        var filter = $"gfxcapture=hwnd={window}:capture_cursor=1:display_border=0:width=-2:height=-2:resize_mode=scale_aspect:max_framerate=80,settb=1/1000000,"
             + $"setpts='PTS-STARTPTS+if(eq(N,0),st(0,RTCTIME-({Clock.UnixMicroseconds(begin)})),ld(0))'[v]"; // 把影片時間換成整個程式共用的時鐘
         // p2：編碼晶片只用兩成（p4 要四成五），檔案一樣大，縮成成品的大小後畫質分數只差 0.1（VMAF 98.9 對 98.9、直式 97.2 對 97.3）
         process = new()

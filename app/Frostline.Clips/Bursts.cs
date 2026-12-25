@@ -136,6 +136,8 @@ static class Bursts
     const int Closer = 16, Rate = 10;
     /// <summary>旁邊至少要有這麼多點，才算有傷害數字。</summary>
     const int Written = 60;
+    /// <summary>同時看幾個地方。一個一個看，顯示卡的解碼晶片有四成時間在等；三個只再快一點點，記憶體卻多一半。</summary>
+    const int Together = 2;
 
     /// <summary>某一刻的畫面：看到哪幾條血，傷害數字在哪裡。</summary>
     internal sealed record Look(double Time, List<HealthBars.Bar> Bars, List<(int X, int Y)> Digits);
@@ -152,28 +154,40 @@ static class Bursts
         if (parts.Sum(p => p.End - p.Start) < 10 || await ffmpeg.ProbeAsync(Path.Combine(folder, parts[0].File), ct) is not { } screen) return [];
         var width = SkillBar.Even(screen.Width * (double)HealthBars.Lines / screen.Height);
 
-        var rough = new List<Look>();
-        foreach (var some in parts.Chunk(45)) // 分批看，又開打了才停得下來
-        {
-            if (stop()) return null;
-            rough.AddRange(await LookAsync(ffmpeg, folder, some, width, null, ct));
-        }
+        var batches = parts.Chunk(45).ToList(); // 分批看，又開打了才停得下來
+        if (await SeveralAsync(batches.Count, stop, (n, ct) => LookAsync(ffmpeg, folder, batches[n], width, null, n, ct), ct) is not { } seen) return null;
+        var rough = seen.SelectMany(s => s).ToList();
         var drops = Follow(rough, match.Falls, 1);
         var places = new List<double>();
         foreach (var (at, _) in drops.Select(d => (d.Time, Much: drops.Where(o => o.Time >= d.Time && o.Time <= d.Time + 2.1).Sum(o => o.Much))).Where(p => p.Much >= Worth).OrderByDescending(p => p.Much))
             if (places.Count < Closer && places.All(p => Math.Abs(p - at) > 2.5)) places.Add(at);
 
-        var found = new List<Burst>();
-        foreach (var at in places.Order())
+        places.Sort();
+        if (await SeveralAsync(places.Count, stop, async (n, ct) =>
         {
-            if (stop()) return null;
-            var (from, to) = (at - 1.8, at + 3.4);
-            var close = await LookAsync(ffmpeg, folder, [.. parts.Where(p => p.End > from && p.Start < to)], width, (from, to), ct);
-            if (Judge(close, match.Falls) is not { } burst) continue;
+            var (from, to) = (places[n] - 1.8, places[n] + 3.4);
+            return Judge(await LookAsync(ffmpeg, folder, [.. parts.Where(p => p.End > from && p.Start < to)], width, (from, to), n, ct), match.Falls);
+        }, ct) is not { } judged) return null;
+        var found = new List<Burst>();
+        foreach (var burst in judged.OfType<Burst>())
+        {
             if (found.Count > 0 && burst.From - found[^1].To < 3) { if (burst.Taken > found[^1].Taken) found[^1] = burst; } // 同一次看了兩遍
             else found.Add(burst);
         }
         return found;
+    }
+
+    /// <summary>好幾個地方同時看，結果照原本的順序排。還沒看完又開打了就不再看新的，回 null。</summary>
+    internal static async Task<T[]?> SeveralAsync<T>(int count, Func<bool> stop, Func<int, CancellationToken, Task<T>> look, CancellationToken ct)
+    {
+        var (seen, stopped) = (new T[count], false);
+        await Parallel.ForAsync(0, count, new ParallelOptions { MaxDegreeOfParallelism = Together, CancellationToken = ct }, async (n, ct) =>
+        {
+            if (stop()) stopped = true; // 只會從 false 變 true：寫成 |= 的話，另一個剛說的「開打了」會被蓋掉
+            if (stopped) return;
+            seen[n] = await look(n, ct);
+        });
+        return stopped ? null : seen;
     }
 
     /// <summary>重傷了幾個人；不夠格是 0。</summary>
@@ -230,13 +244,15 @@ static class Bursts
     }
 
     /// <summary>看這幾個小檔。沒說從哪裡到哪裡，就每秒看一張完整的畫面（不用把中間的解開，一場幾秒鐘就看完）。</summary>
-    internal static async Task<List<Look>> LookAsync(Ffmpeg ffmpeg, string folder, IReadOnlyList<Segment> parts, int width, (double From, double To)? close, CancellationToken ct)
+    /// <param name="number">第幾個。同時看好幾個地方時，清單才不會互相蓋掉</param>
+    internal static async Task<List<Look>> LookAsync(Ffmpeg ffmpeg, string folder, IReadOnlyList<Segment> parts, int width, (double From, double To)? close, int number, CancellationToken ct)
     {
-        await File.WriteAllLinesAsync(Path.Combine(folder, "剪.txt"), ["ffconcat version 1.0", .. parts.SelectMany(p => (string[])[$"file '{p.File}'", $"duration {N(p.End - p.Start)}"])], ct);
+        var list = $"剪{number}.txt";
+        await File.WriteAllLinesAsync(Path.Combine(folder, list), ["ffconcat version 1.0", .. parts.SelectMany(p => (string[])[$"file '{p.File}'", $"duration {N(p.End - p.Start)}"])], ct);
         // 縮小在顯示卡做，縮完才拿出來。錄的時候用的是 BT.601，檔案沒有標，要講明，顏色才對
         var filter = (close is null ? "" : $"fps={Rate},") + $"scale_cuda={width}:{HealthBars.Lines}:interp_algo=bicubic:format=nv12,hwdownload,format=nv12,showinfo=checksum=0,scale=in_color_matrix=smpte170m:in_range=tv:out_range=pc,format=rgb24";
         var looks = new List<(List<HealthBars.Bar>, List<(int, int)>)>();
-        var times = await ffmpeg.WatchAsync(folder, [.. close is null ? (string[])["-skip_frame", "nokey"] : [], "-hwaccel", "cuda", "-hwaccel_output_format", "cuda", "-f", "concat", "-safe", "0", "-i", "剪.txt", "-fps_mode", "passthrough", "-vf", filter],
+        var times = await ffmpeg.WatchAsync(folder, [.. close is null ? (string[])["-skip_frame", "nokey"] : [], "-hwaccel", "cuda", "-hwaccel_output_format", "cuda", "-f", "concat", "-safe", "0", "-i", list, "-fps_mode", "passthrough", "-vf", filter],
             width * HealthBars.Lines * 3, picture => looks.Add((HealthBars.Find(picture, width), close is null ? [] : HealthBars.Digits(picture, width))), ct);
         // 影片裡的時間是一個一個接起來的，換回整場共用的時鐘
         double Real(double time) { foreach (var part in parts) { if (time < part.End - part.Start || part == parts[^1]) return part.Start + time; time -= part.End - part.Start; } return time; }

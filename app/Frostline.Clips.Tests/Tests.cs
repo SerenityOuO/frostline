@@ -504,6 +504,27 @@ await Task.WhenAll(
         try { new LiveGame(new("https://example.com")); } catch (ArgumentException) { return null; }
         throw new InvalidOperationException("不該連外面");
     }),
+    Try("找爆發時同時看兩個地方：結果照原本的順序；又開打了就不再看新的；一個做壞了，其他的也停", async () =>
+    {
+        var (now, most, count) = (0, 0, new Lock());
+        async Task<int> Look(int n, CancellationToken ct)
+        {
+            lock (count) most = Math.Max(most, ++now);
+            try { await Task.Delay(n == 0 ? 300 : 40, ct); return n * 10; } finally { lock (count) now--; }
+        }
+        Same("0 10 20 30 40", string.Join(' ', await Bursts.SeveralAsync(5, () => false, Look, default) ?? []), "先看完的不會排到前面");
+        Same(2, most, "同時看幾個");
+        var (asked, seen) = (0, 0);
+        Same(null, await Bursts.SeveralAsync(9, () => Interlocked.Increment(ref asked) > 3, (n, ct) => { Interlocked.Increment(ref seen); return Look(n, ct); }, default), "看到一半又開打了");
+        Same(3, seen, "開打之後就不再看新的");
+        var first = 0;
+        Same(null, await Bursts.SeveralAsync(2, () => { if (Interlocked.Increment(ref first) > 1) return true; Thread.Sleep(80); return false; }, Look, default), "一個才剛問完說還沒，另一個說開打了，要算開打了");
+        Same(0, (await Bursts.SeveralAsync(0, () => false, Look, default))?.Length, "沒有要看的");
+        var clock = Stopwatch.StartNew();
+        try { await Bursts.SeveralAsync(4, () => false, async (n, ct) => { await Task.Delay(n == 1 ? 30 : 20_000, ct); return n == 1 ? throw new StopException("做壞了") : n; }, default); return "做壞了要講"; }
+        catch (StopException) { True(clock.Elapsed.TotalSeconds < 5, "其他的也要停"); }
+        return null;
+    }),
     Try("別的程式正在看檔案：等一下再存，不會當掉", async () =>
     {
         var folder = Directory.CreateDirectory(Path.Combine(root, "占用")).FullName;
@@ -544,6 +565,7 @@ await Task.WhenAll(
         Same("2026-12-24_2004_雷茲_四殺", last.Name, "檔名（不能用的字要拿掉）");
         Same(last.Name, Library.NameFor(here, last), "同一段重剪沿用原本的名字");
         Same(last.Name + "_2", Library.NameFor(here, last with { Match = "另一場" }), "同一分鐘的另一段");
+        Same(last.Name + "_3", Library.NameFor(here, last with { Match = "另一場" }, new HashSet<string> { last.Name + "_2" }), "還在剪、檔案還沒出現的那段已經用掉的名字");
         Same("4 3 2 1", string.Join(' ', Library.All(folders).Select(c => c.At.Minute)), "新的在前面，兩個資料夾的都在");
         Same((last.Name, here, "雷茲?", 14.5), Library.Find(folders, last.Name) is { } f ? (f.Name, f.Folder, f.ChampionName, f.Length) : default, "照名字找");
         Same(null, Library.Find(folders, "..\\資料\\" + last.Name), "名字裡不能有路徑");
@@ -684,7 +706,7 @@ await Task.WhenAll(
             var match = new Match();
             await Task.Delay(6500);
             True(recorder.Yields, "顯示卡沒有讓遊戲先用");
-            recorder.Collect(match, s => s.Start >= 4);
+            recorder.Collect(match, s => string.CompareOrdinal(s.File, "畫面7_00002") > 0); // 照檔名挑，不照秒數：電腦忙的時候會晚一兩秒才開始錄
             Same("", await recorder.StopAsync(), "ffmpeg 的錯誤訊息");
             recorder.Collect(match, _ => true);
             var files = Directory.GetFiles(folder, "*.mkv").Select(Path.GetFileName).Order().ToArray();
@@ -713,14 +735,18 @@ await Task.WhenAll(
         game.End(101);
         var output = Path.Combine(root, "結算");
         int Joined() => game.Requests.Count(r => r.Contains("playerlist"));
-        using var enough = new CancellationTokenSource(16000);
-        var (gone, before) = (false, 0);
-        var run = new Runner(() => new([output], []), Quiet(), game.Address, () => gone ? null : FindFake()).RunAsync(enough.Token);
-        await Task.Delay(8000);
+        using var enough = new CancellationTokenSource(40_000);
+        var (gone, before, done) = (false, 0, 0);
+        var run = new Runner(() => new([output], []), Quiet() with { Working = on => done += on ? 0 : 1 }, game.Address, () => gone ? null : FindFake()).RunAsync(enough.Token);
+        async Task Finished(int games) { while (done < games && !enough.IsCancellationRequested) await Task.Delay(50); } // 等它真的錄完收好，不猜要幾秒：電腦忙的時候會久一點
+        await Finished(1);
+        await Task.Delay(4500); // 每兩秒看一次有沒有新的一場，讓它看兩次
         before = Joined();
         gone = true;           // 關掉遊戲
         await Task.Delay(2500);
         gone = false;          // 再開一場，而且 Windows 剛好給了同一個編號
+        await Finished(2);
+        enough.Cancel();
         try { await run; } catch (OperationCanceledException) { }
         Same((1, 2), (before, Joined()), "停在結算畫面時、再開一場後，加入對局的次數");
         True(Directory.GetFileSystemEntries(output, "*", SearchOption.AllDirectories) is [var only] && only.EndsWith("暫存"), "沒有東西可剪，應該清乾淨");
@@ -764,7 +790,7 @@ await Task.WhenAll(
         foreach (var file in Directory.GetFiles(folder).Where(f => !f.EndsWith("已剪完"))) File.Copy(file, Path.Combine(crashed, Path.GetFileName(file)));
         File.WriteAllText(other, "不能刪");
         var rest = Match.Load(crashed);
-        rest.Made.RemoveAt(1);
+        rest.Made.RemoveAll(t => t > rest.Kills[1].Time); // 兩段一起剪，誰先好不一定
         // 再假裝聲音很晚才開始錄（擊殺前 4 秒），剪出來聲音和畫面還是要對得上
         var game1 = rest.Sounds.MinBy(s => s.Start)!;
         var cut = (int)((rest.Kills[2].Time - 4 - game1.Start) * Capture.Rate);
@@ -807,6 +833,40 @@ await Task.WhenAll(
                 var place = Path.Combine(root, "接起來");
                 var made = await Joiner.JoinAsync(await Ffmpeg.FindAsync(default), new([first, last], ["open"]), place, _ => { }, default);
                 return string.Join("；", await Task.WhenAll(made.Films.Select(f => Verify(f, 24.6, [8, 11.5, 21.6], [9.5, 13, 23.1], begin + 3000))));
+            }),
+            Try("同時剪兩段：同一分鐘、連殺一樣也不會撞名，畫面和聲音各是各的，暫存的檔案都清得掉", async () =>
+            {
+                var (place, copy) = (Path.Combine(root, "兩段"), Path.Combine(root, "兩段", "暫存", "那一場"));
+                Directory.CreateDirectory(copy);
+                foreach (var file in Directory.GetFiles(folder).Where(f => !f.EndsWith("已剪完"))) File.Copy(file, Path.Combine(copy, Path.GetFileName(file)));
+                var twice = Match.Load(copy);
+                twice.Made.Clear();
+                twice.Kills.Insert(2, twice.Kills[2] with { Time = twice.Kills[2].Time - 1 }); // 第二段也湊成雙殺
+                (twice.Began, twice.Zero) = (new(2026, 12, 24, 20, 5, 0), twice.Kills[0].Time);
+                twice.Save(copy);
+                True(await new Runner(() => new([place], []), Quiet(), LiveGame.Official, () => null).CutAsync(await Ffmpeg.FindAsync(default), copy, place, default), "要剪完");
+                var made = Library.All([place]).OrderBy(c => c.At).ToList();
+                Same("雙殺 雙殺", string.Join(' ', made.Select(c => c.Label)), "兩段都在");
+                Same("2026-12-24_2005_雷茲_雙殺 2026-12-24_2005_雷茲_雙殺_2", string.Join(' ', made.Select(c => c.Name).Order()), "名字");
+                Same(2, Match.Load(copy).Made.Count, "兩段都要記下來，下次才不會重剪");
+                await Match.DeleteAsync(copy);
+                True(!Directory.Exists(copy), $"暫存的沒清乾淨：{(Directory.Exists(copy) ? string.Join('、', Directory.GetFiles(copy).Select(Path.GetFileName)) : "")}");
+                return string.Join("；", await Task.WhenAll(Verify(made[0].Wide, 14.5, [8, 11.5], [9.5, 13], begin + 3000), Verify(made[1].Wide, 12, [9], [10.5], begin + 21000)));
+            }),
+            Try("同時剪兩段：一段的原始畫面壞了，另一段照樣剪好，不留一半的檔案", async () =>
+            {
+                var (place, copy) = (Path.Combine(root, "壞一段"), Path.Combine(root, "壞一段", "暫存", "那一場"));
+                Directory.CreateDirectory(copy);
+                foreach (var file in Directory.GetFiles(folder).Where(f => !f.EndsWith("已剪完"))) File.Copy(file, Path.Combine(copy, Path.GetFileName(file)));
+                foreach (var film in Directory.GetFiles(copy, "畫面*.mkv").Where(f => !Path.GetFileName(f).StartsWith("畫面1_"))) File.WriteAllBytes(film, []);
+                var both = Match.Load(copy);
+                both.Made.Clear();
+                both.Save(copy);
+                try { await new Runner(() => new([place], []), Quiet(), LiveGame.Official, () => null).CutAsync(await Ffmpeg.FindAsync(default), copy, place, default); return "壞掉的要講"; } catch (StopException) { }
+                Same("雙殺", Library.All([place]).Single().Label, "好的那一段");
+                Same(1, Match.Load(copy).Made.Count, "好的那一段要記下來，重來時才不會再剪一次");
+                Same(2, Directory.GetFiles(place, "*.mp4").Length, "只有好的那一段的橫式和直式");
+                return null;
             }),
             Try("整場的原始片段：當掉的下次打開只補還沒剪的，不動別人的檔案；選 1440p", async () =>
             {
@@ -954,9 +1014,11 @@ async Task<string> Verify(string file, double length, double[] places, double[] 
     var expected = (long)(start + 5000) & 0xFFFFFF;
     True(Math.Abs(codes[300] - expected) < 120, $"第 5 秒的畫面應該是 {expected}，結果是 {codes[300]}");
     var unique = codes.Take(600).Distinct().Count() / 10.0;
-    var colors = await RunRaw("-ss", "4", "-i", file, "-frames:v", "1", "-vf", "crop=iw:2:0:ih*5/8,scale=flags=accurate_rnd+full_chroma_int+full_chroma_inp,format=rgb24", "-f", "rawvideo");
-    var cell = int.Parse(shape.Split('x')[0]) / 8;
-    var worst = FakeWindow.Colors.SelectMany((c, i) => ((byte[])[c.R, c.G, c.B]).Select((v, k) => Math.Abs(v - colors[(i * cell + cell / 2) * 3 + k]))).Max();
+    // 顏色看半秒的中位數：不管用哪種壓縮設定，偶爾都會有兩三格差個 3～5（眼睛看不出來），只看一格會時好時壞
+    var colors = await RunRaw("-ss", "4", "-i", file, "-frames:v", "31", "-vf", "crop=iw:2:0:ih*5/8,scale=flags=accurate_rnd+full_chroma_int+full_chroma_inp,format=rgb24", "-f", "rawvideo");
+    var (wide, cell) = (int.Parse(shape.Split('x')[0]), int.Parse(shape.Split('x')[0]) / 8);
+    int Middle(int at) => Enumerable.Range(0, 31).Select(f => (int)colors[f * wide * 6 + at]).Order().ElementAt(15);
+    var worst = FakeWindow.Colors.SelectMany((c, i) => ((byte[])[c.R, c.G, c.B]).Select((v, k) => Math.Abs(v - Middle((i * cell + cell / 2) * 3 + k)))).Max();
     True(worst <= 4, $"顏色差了 {worst}（滿分 255）");
     return $"橫式 {shape}，{seconds:0.0} 秒；畫面比聲音晚最多 {apart * 1000:0} 毫秒，擊殺位置最多差 {late * 1000:0} 毫秒，顏色最多差 {worst}，每秒 {unique:0} 張不同的畫面";
 }

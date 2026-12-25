@@ -643,6 +643,7 @@ public sealed class LiveCoordinator : IAsyncDisposable
         void Chosen(int? clicked)
         {
             if (clicked is { } one) round.Pick(one);
+            else Log.Info($"選了海克斯，但看不出是哪一張：{(round.Clicks.Count == 0 ? "沒看到有點" : string.Join('、', round.Clicks.TakeLast(3).Select(c => $"{time.GetElapsedTime(c.At, whole).TotalSeconds:0.0} 秒前點了{(round.Seen.ToList().FindIndex(s => On(s, c.X, c.Y)) is >= 0 and var n ? $"第 {n + 1} 張" : "旁邊")}")))}");
             round.Clicks.Clear();
             client.MarkAugmentPicked();
         }
@@ -680,8 +681,10 @@ public sealed class LiveCoordinator : IAsyncDisposable
     /// <param name="last">最後一次每張卡都還看得到的時間</param>
     int? Clicked(Round round, long last) =>
         round.Clicks.Where(c => time.GetElapsedTime(c.At, last) <= ClickSettles)
-            .Select(c => round.Seen.FirstOrDefault(s => c.X >= s.Left && c.X < s.Left + s.Width && c.Y >= s.Top && c.Y < s.Top + s.Height)?.Id)
+            .Select(c => round.Seen.FirstOrDefault(s => On(s, c.X, c.Y))?.Id)
             .Distinct().ToList() is [{ } only] ? only : null;
+
+    static bool On(SeenAugment card, int x, int y) => x >= card.Left && x < card.Left + card.Width && y >= card.Top && y < card.Top + card.Height;
 
     static bool SameCards(IReadOnlyList<SeenAugment> a, IReadOnlyList<SeenAugment> b) => a.Select(s => s.Id).SequenceEqual(b.Select(s => s.Id));
 

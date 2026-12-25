@@ -438,10 +438,10 @@ public static partial class LiveTests
 
     // ───────────────────────── 賽後核對 ─────────────────────────
 
-    [Test("賽後核對：寫「n 次對 m 次」，不寫是誰；一次都沒判斷出來就不寫")]
+    [Test("賽後核對：寫「n 次對 m 次」，不寫是誰；一次都沒判斷出來就不寫，看不出選哪一張時留一行線索")]
     public static async Task ChecksPicksAfterGame()
     {
-        static async Task<string> PlayAsync(int click)
+        static async Task<(string Told, string Clue)> PlayAsync(int click)
         {
             var (lines, echo) = (new ConcurrentQueue<string>(), Log.Echo);
             Log.Echo = lines.Enqueue;
@@ -456,13 +456,16 @@ public static partial class LiveTests
                 await rig.PushAsync(Snap(GamePhase.Ended));
                 await rig.PassAsync(15_000);
                 Check.True(rig.Rating.Added > 0);
-                return string.Join('\n', lines.Where(l => l.Contains("海克斯")));
+                return (string.Join('\n', lines.Where(l => l.Contains("海克斯判斷"))), lines.FirstOrDefault(l => l.Contains("看不出是哪一張")) ?? "");
             }
             finally { Log.Echo = echo; }
         }
-        var told = await PlayAsync(0);
+        var (told, clue) = await PlayAsync(0);
         Check.True(told.EndsWith("海克斯判斷：3 次對 2 次") && told.Count(c => c == '\n') == 0, told);
         Check.True(!told.Contains("我") && !told.Contains("敵1"), "不寫是誰");
-        Check.Equal("", await PlayAsync(7), "點的都不是卡片");
+        Check.Equal("", clue, "都認得出來就不用線索");
+        (told, clue) = await PlayAsync(7);
+        Check.Equal("", told, "點的都不是卡片");
+        Check.True(clue.EndsWith("秒前點了旁邊"), clue);
     }
 }

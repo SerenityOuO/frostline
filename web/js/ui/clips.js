@@ -2,6 +2,7 @@
 import { h, img } from '../core/dom.js'
 import { api, res } from '../core/data.js'
 import { play, SPRING } from '../core/motion.js'
+import { when } from '../core/format.js'
 
 /** 剪好的影片（新的在前面）、現在的問題，和用遊戲裡的英文代號查英雄 */
 export async function load() {
@@ -14,14 +15,21 @@ export const post = (what, body) => api(`clips/${what}`, { method: 'POST', body:
 export const file = (clip, what) => `/api/clips/${encodeURIComponent(clip.id)}/${what}?v=${clip.version}`
 export const pathOf = clip => `/videos/${encodeURIComponent(clip.id)}`
 
+/** 清單上的樣子：一天一天，每天一場一場，一場裡最精彩的在最前面。[[哪一天, [[哪一場, 那一場的影片]…]]…] */
+const grand = c => c.streak >= 2 ? c.streak : c.peak == null ? c.streak : 1.5
+const best = (a, b) => grand(b) - grand(a) || a.at.localeCompare(b.at)
+export const byDay = clips => [...Map.groupBy(clips, c => when(Date.parse(c.at)))].map(([day, list]) => [day, [...Map.groupBy(list, c => c.match || c.id)].map(([match, some]) => [match, some.sort(best)])])
+/** 照清單上的順序排成一排，播放頁左右換影片用 */
+export const inRow = clips => byDay(clips).flatMap(([, games]) => games.flatMap(([, some]) => some))
+
 /** 這支的頭像：一場的是那個英雄，合輯是裡面前四個 */
 export const face = (clip, data, size) => clip.parts?.length
   ? h('span', { class: 'faces', style: { '--size': `${size}px` } }, clip.parts.slice(0, 4).map(p => data.hero(p)).map(hero => hero ? img(hero.icon, size >> 1) : h('i')))
   : data.hero(clip.champion) && img(data.hero(clip.champion).icon, size)
 
-// 正在接的那一支：挑了哪些、怎麼接、放哪首歌。去別頁再回來還在
-export const draft = () => JSON.parse(sessionStorage.getItem('mix') ?? '{"clips":[]}')
-export const keep = mix => sessionStorage.setItem('mix', JSON.stringify(mix))
+// 正在接的那一支：挑了哪些、怎麼接、放哪首歌。去別頁、關掉視窗、下次再打開都還在
+export const draft = () => JSON.parse(localStorage.getItem('mix') ?? '{"clips":[]}')
+export const keep = mix => localStorage.setItem('mix', JSON.stringify(mix))
 
 // 連殺和評級用同一組金屬色：越難的越亮
 export const METAL = { 2: 'C', 3: 'B', 4: 'A', 5: 'S' }
@@ -67,10 +75,11 @@ export function starButton(clip) {
   return b
 }
 
-// 格子裡正在播的那支直接交給播放頁，不用重新打開，畫面不會斷。從播放頁回來時，也知道要縮回哪一格
+// 格子裡正在播的、在播放頁拖過來的那支直接交給下一頁，不用重新打開，畫面不會斷。從播放頁回來時，也知道要縮回哪一格
+// more：在播放頁左右換的時候，接著看直式還是橫式、是不是全螢幕、從哪一邊來的
 let lent = null, seen = null, doomed = null
-export const lend = (id, film) => { lent = { id, film } }
-export function borrow(id) { const it = lent?.id === id ? lent.film : null; lent = null; seen = id; return it }
+export const lend = (id, film, more) => { lent = { id, film, ...more } }
+export function borrow(id) { const it = lent?.id === id ? lent : null; lent = null; seen = id; return it }
 export function returning() { const id = seen; seen = null; return id }
 // 影片頁和「接成一支」之間，挑的那幾張一路飛過去：離開的那頁說有哪些、各在哪裡，到的那頁取一樣的名字，瀏覽器就會接起來
 let flock = []

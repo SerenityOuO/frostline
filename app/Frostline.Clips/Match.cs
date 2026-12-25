@@ -25,7 +25,7 @@ sealed partial class Match
     const string FileName = "紀錄.json";
 
     /// <summary>這個程式自己會做出來的檔案。</summary>
-    [GeneratedRegex(@"^(畫面\d+_\d+\.mkv|清單\d+\.csv|聲音\d+\.f32|紀錄\.json(\.寫入中)?|剪\.txt|混音\.wav|已剪完)$")]
+    [GeneratedRegex(@"^(畫面\d+_\d+\.mkv|清單\d+\.csv|聲音\d+\.f32|紀錄\.json(\.寫入中)?|剪\d*\.txt|混音\d*\.wav|已剪完)$")]
     private static partial Regex Ours();
 
     static readonly JsonSerializerOptions format = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };

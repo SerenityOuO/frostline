@@ -12,7 +12,11 @@ sealed class Cutter(Ffmpeg ffmpeg, string folder, Match match, Wishes wishes)
     /// <summary>時間軸最多放幾格小圖。</summary>
     const int Frames = 24;
 
-    double? skillBar;
+    Task<double>? skillBar;
+    /// <summary>剪到第幾段了。同時剪兩段，暫存的檔案才不會互相蓋掉。</summary>
+    int count;
+    /// <summary>已經有人用的檔名：影片剪好才會出現在資料夾裡，在那之前別段不能也叫這個。</summary>
+    readonly HashSet<string> taken = [];
 
     /// <summary>最後一殺有沒有錄到。</summary>
     public bool Has(Moment moment) => match.Segments.Any(s => s.Start <= moment.End && s.End >= moment.End);
@@ -55,13 +59,15 @@ sealed class Cutter(Ffmpeg ffmpeg, string folder, Match match, Wishes wishes)
             Peak = moment.Burst is { } burst && burst.From >= cut.From && burst.From <= cut.To ? Math.Round(burst.From - cut.From, 3) : null,
         };
         Directory.CreateDirectory(Path.Combine(wishes.Output, Library.DataFolder));
-        clip = clip with { Name = Library.NameFor(wishes.Output, clip) };
+        lock (taken) taken.Add((clip = clip with { Name = Library.NameFor(wishes.Output, clip, taken) }).Name);
+        var number = Interlocked.Increment(ref count);
+        var (list, sound) = ($"剪{number}.txt", $"混音{number}.wav");
 
         var parts = Parts(cut.From, cut.To + Step);
         var screen = await ffmpeg.ProbeAsync(Path.Combine(folder, parts[0].File), ct) ?? throw new StopException("錄好的畫面讀不出來。");
-        skillBar ??= await SkillBarAsync(all, ct);
-        var gain = await MixAsync(cut, ct);
-        await File.WriteAllLinesAsync(Path.Combine(folder, "剪.txt"), ["ffconcat version 1.0", .. parts.SelectMany(p => (string[])[$"file '{p.File}'", $"duration {N(p.End - p.Start)}"])], ct);
+        var bar = await (skillBar ??= SkillBarAsync(all, ct));
+        var gain = await MixAsync(cut, sound, ct);
+        await File.WriteAllLinesAsync(Path.Combine(folder, list), ["ffconcat version 1.0", .. parts.SelectMany(p => (string[])[$"file '{p.File}'", $"duration {N(p.End - p.Start)}"])], ct);
 
         // 4K 的部分全部留在顯示卡做，縮小後才拿出來。縮小用 bicubic：清晰度和 lanczos 幾乎一樣，但 scale_cuda 的 lanczos 會讓紅色和藍色偏暗。
         // 顯示卡錄影時把顏色換算成 BT.601，但檔案沒有標對，這裡要講明，再換成一般影片用的 BT.709，不然會偏色。
@@ -69,7 +75,7 @@ sealed class Cutter(Ffmpeg ffmpeg, string folder, Match match, Wishes wishes)
         // 縮到剛好蓋滿再從中間裁，任何螢幕比例都不會變形。遊戲本來就沒那麼大的話，不放大
         var height = Math.Min(wishes.Height, SkillBar.Even(screen.Height));
         var width = SkillBar.Even(height * 16 / 9.0);
-        var (up, down, low) = SkillBar.Split(screen.Width, screen.Height, skillBar.Value, TallWidth, TallHeight);
+        var (up, down, low) = SkillBar.Split(screen.Width, screen.Height, bar, TallWidth, TallHeight);
         string Piece(Box box, int w, int h) // 整張縮到「那一塊剛好是要的大小」，再把那一塊裁出來
         {
             var (x, y) = (w / (double)box.Width, h / (double)box.Height);
@@ -80,7 +86,7 @@ sealed class Cutter(Ffmpeg ffmpeg, string folder, Match match, Wishes wishes)
         var made = clip.Films.Select(Unfinished).ToArray();
         await ffmpeg.WorkAsync(folder,
         [
-            "-hwaccel", "cuda", "-hwaccel_output_format", "cuda", "-extra_hw_frames", "4", "-f", "concat", "-safe", "0", "-i", "剪.txt", "-i", "混音.wav",
+            "-hwaccel", "cuda", "-hwaccel_output_format", "cuda", "-extra_hw_frames", "4", "-f", "concat", "-safe", "0", "-i", list, "-i", sound,
             "-filter_complex", $"{part},scale_cuda={width}:{height}:force_original_aspect_ratio=increase:force_divisible_by=2:interp_algo=bicubic:format=nv12,{Out},crop={width}:{height},{Color}[wide]",
             "-filter_complex", $"{part},split[a][b];[a]{Piece(up, TallWidth, TallHeight - low)}[up];[b]{Piece(down, TallWidth, low)}[down];[up][down]vstack,{Color}[tall]",
             "-filter_complex", $"[1:a]volume={N(gain)}dB,alimiter=limit=0.84:level=disabled,aresample=48000,asplit[one][two]",
@@ -95,18 +101,19 @@ sealed class Cutter(Ffmpeg ffmpeg, string folder, Match match, Wishes wishes)
 
     internal static string Unfinished(string film) => film.Replace("式.mp4", Library.Unfinished);
 
-    // 用真的遊戲畫面量過：25 和原本的畫面並排看不出差別（VMAF 95）；19 大一倍，看起來也沒有比較好
+    // 用真的遊戲畫面量過：25 和原本的畫面並排看不出差別（VMAF 95）；19 大一倍，看起來也沒有比較好。
+    // p4 比 p6 快一倍（4K 剪一段 12 秒變 6 秒），檔案一樣大、畫質分數只差 0.07
     internal static string[] Encoding(int lines) => [.. FilmEncoding(lines), .. SoundEncoding];
     internal static string[] FilmEncoding(int lines)
     {
         var most = lines switch { <= 1080 => 30, <= 1440 => 50, _ => 90 }; // 每秒最多幾 Mb
-        return ["-r", "60", "-c:v", "h264_nvenc", "-preset", "p6", "-rc", "vbr", "-cq", "25", "-b:v", "0", "-maxrate", $"{most}M", "-bufsize", $"{most * 2}M", "-g", $"{Step * 60:0}",
+        return ["-r", "60", "-c:v", "h264_nvenc", "-preset", "p4", "-rc", "vbr", "-cq", "25", "-b:v", "0", "-maxrate", $"{most}M", "-bufsize", $"{most * 2}M", "-g", $"{Step * 60:0}",
             "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"];
     }
     internal static readonly string[] SoundEncoding = ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"];
 
-    /// <summary>把這一段的每種聲音混成一份，存成「混音.wav」。回傳要調大多少，成品才會是各平台常用的音量。</summary>
-    async Task<double> MixAsync(Cut cut, CancellationToken ct)
+    /// <summary>把這一段的每種聲音混成一份，存成 <paramref name="file"/>。回傳要調大多少，成品才會是各平台常用的音量。</summary>
+    async Task<double> MixAsync(Cut cut, string file, CancellationToken ct)
     {
         var sounds = match.Sounds.Where(s => s.Start < cut.To && File.Exists(Path.Combine(folder, s.File))).ToList();
         // 聲音比畫面晚一點點才開始錄，剛開錄就有擊殺的話，前面要先空著
@@ -116,7 +123,7 @@ sealed class Cutter(Ffmpeg ffmpeg, string folder, Match match, Wishes wishes)
         var report = await ffmpeg.WorkAsync(folder,
         [
             .. sounds.SelectMany(s => (string[])["-f", "f32le", "-ar", $"{Capture.Rate}", "-ac", "2", "-ss", N(Math.Max(0, cut.From - s.Start)), "-t", N(cut.Length), "-i", s.File]),
-            "-filter_complex", graph, "-map", "[a]", "-c:a", "pcm_f32le", "混音.wav",
+            "-filter_complex", graph, "-map", "[a]", "-c:a", "pcm_f32le", file,
         ], ct);
         var loudness = Loudness(report);
         return loudness <= -69 ? 0 : Math.Clamp(-14 - loudness, -20, 50);
@@ -139,12 +146,12 @@ sealed class Cutter(Ffmpeg ffmpeg, string folder, Match match, Wishes wishes)
         var film = clip.Films.First(File.Exists);
         // 最後一殺後面一點點，「四殺！」的大字正好出來；沒有擊殺就是傷害數字跳出來的時候
         var best = Math.Min(clip.Kills.Count > 0 ? clip.Kills[^1].At + .6 : clip.Peak + .5 ?? clip.Length / 2, clip.Length - .2);
-        // 小圖只看完整的那些畫面，不用把整支解開
+        // 小圖只看完整的那些畫面，不用把整支解開。discard＝其他的連讀都不讀，4K 的一支快三倍
         var keys = (int)(clip.Length / Step) + 1;
         var picks = Enumerable.Range(0, Frames).Select(i => Math.Min(keys - 1, (int)((i + .5) * clip.Length / Frames / Step))).Distinct().ToList();
         await Task.WhenAll(
             ffmpeg.WorkAsync("", ["-ss", N(Math.Max(0, best)), "-i", film, "-frames:v", "1", "-vf", "crop=iw*.66:ih*.66,scale=1152:648", "-q:v", "3", "-update", "1", clip.Poster], ct),
-            ffmpeg.WorkAsync("", ["-skip_frame", "nokey", "-i", film, "-frames:v", "1", "-fps_mode", "vfr", "-vf", $"select='{string.Join('+', picks.Select(k => $"eq(n,{k})"))}',crop=ih*.66*112/136:ih*.66,scale=112:136,tile={picks.Count}x1", "-q:v", "4", "-update", "1", clip.Strip], ct));
+            ffmpeg.WorkAsync("", ["-discard", "nokey", "-skip_frame", "nokey", "-i", film, "-frames:v", "1", "-fps_mode", "vfr", "-vf", $"select='{string.Join('+', picks.Select(k => $"eq(n,{k})"))}',crop=ih*.66*112/136:ih*.66,scale=112:136,tile={picks.Count}x1", "-q:v", "4", "-update", "1", clip.Strip], ct));
     }
 
     /// <summary>把一段縮短，橫式直式一起。開頭對齊到最近的半秒，不重新壓畫面，所以很快、畫質不變。原本那兩支進資源回收筒。</summary>

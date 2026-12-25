@@ -28,14 +28,16 @@ const keyOf = () => history.state?.key ?? 0
 let seq = Date.now()
 
 // focus：到了那一頁之後要直接看到哪一項（例如設定頁的某個開關）。after：等這個好了才換上新的一頁
-export function go(path, { shared = null, from = null, focus = null, after = null } = {}) {
+// instead：頂替現在這一頁，返回時會跳過它（播放頁左右換影片，返回是回清單）。畫面自己已經滑到位，直接換上，不另外淡入
+export function go(path, { shared = null, from = null, focus = null, after = null, instead = false } = {}) {
   if (path === here()) {
     if (focus) { history.replaceState({ ...history.state, focus }, ''); current?.entered?.() }
     return
   }
   scrolls.set(keyOf(), outlet.scrollTop)
-  history.pushState(now = { key: ++seq, from, focus, parent: here() }, '', '#' + path)
-  return show(shared, 0, after)
+  if (instead) history.replaceState(now = { ...history.state, key: ++seq, focus }, '', '#' + path)
+  else history.pushState(now = { key: ++seq, from, focus, parent: here() }, '', '#' + path)
+  return show(shared, 0, after, instead)
 }
 // 上一頁，返回鈕和 Esc 都走這裡。不是從別頁過來的（例如剛打開程式）就去它平常的上一層，不留紀錄，再按才會繼續往上；到最上層就不動
 export function back() {
@@ -53,14 +55,14 @@ export const backLabel = () => {
   return parent ? `返回${parent.meta.title}` : `返回${routes.find(r => r.re.test(parse().route.meta.parent || HOME)).meta.title}`
 }
 
-async function show(shared, scrollTo, after) {
+async function show(shared, scrollTo, after, instead) {
   const mine = ++token
   const target = parse()
   const page = (await target.route.load()).default
   let view
   try { view = await page(target.params) } catch (e) { view = failure(e) }
   await after
-  if (mine !== token) return
+  if (mine !== token) return view.dispose?.()   // 還沒換上去就又去了別的地方：準備好的收掉，不然它還聽著鍵盤
   const change = () => {
     current?.dispose?.()
     view.mount?.()   // 舊的那一頁已經拍下來了，要從那邊拿東西過來的現在才拿
@@ -73,7 +75,7 @@ async function show(shared, scrollTo, after) {
   }
   // 視窗剛換大小的不走換頁的動畫：那要先把整個畫面拍下來，還會被換大小打斷
   const moved = after ? change() : await transition(change, shared, view.home)
-  if (after) play(view.el, [{ opacity: 0 }, { opacity: 1 }], 140)
+  if (after && !instead) play(view.el, [{ opacity: 0 }, { opacity: 1 }], 140)
   view.entered?.(moved)
 }
 function failure(e) {

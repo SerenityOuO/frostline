@@ -192,12 +192,14 @@ public static class Library
     static long Size(Clip clip) => clip.Films.Append(clip.Poster).Append(clip.Strip).Select(f => new FileInfo(f)).Where(f => f.Exists).Sum(f => f.Length);
 
     /// <summary>新的一段叫什麼。同一分鐘有兩段一樣的，後面加數字；同一段重剪就沿用原本的名字。</summary>
-    internal static string NameFor(string folder, Clip clip)
+    /// <param name="taken">還在剪、檔案還沒出現的那幾段叫什麼</param>
+    internal static string NameFor(string folder, Clip clip, IReadOnlySet<string>? taken = null)
     {
         var plain = $"{clip.At:yyyy-MM-dd_HHmm}_{string.Concat(clip.ChampionName.Split(Path.GetInvalidFileNameChars()))}_{clip.Label.Replace(" ", "")}";
         for (var n = 1; ; n++)
         {
             var one = clip with { Folder = folder, Name = n == 1 ? plain : $"{plain}_{n}" };
+            if (taken?.Contains(one.Name) == true) continue;
             if (File.Exists(one.Record) ? Read(one.Record) is { } old && (old.Match, old.At) == (clip.Match, clip.At) : !one.Films.Any(File.Exists)) return one.Name;
         }
     }

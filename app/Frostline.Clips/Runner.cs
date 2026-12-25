@@ -162,7 +162,7 @@ sealed class Runner(Func<Wishes> wishes, Voice voice, Uri game, Func<(nint Windo
                 for (var tries = 1; ; tries++)
                     try
                     {
-                        if (!await CutAsync(ffmpeg, folder, output, ct)) return; // 下一場開打了，先錄
+                        if (!await CutAsync(ffmpeg, folder, output, ct, tries == 1 ? 2 : 1)) return; // 下一場開打了，先錄
                         File.WriteAllText(done, Keep ? "留著" : useless);
                         if (!Keep) await Match.DeleteAsync(folder);
                         break;
@@ -179,7 +179,8 @@ sealed class Runner(Func<Wishes> wishes, Voice voice, Uri game, Func<(nint Windo
     }
 
     /// <summary>剪一場。中途又開打就先停下來，回 false；已經剪好的不會重做。</summary>
-    public async Task<bool> CutAsync(Ffmpeg ffmpeg, string folder, string output, CancellationToken ct)
+    /// <param name="together">同時剪幾段。一段用不滿顯示卡，兩段一起平均快三成；做壞了重來時一段一段剪，可能是記憶體不夠</param>
+    public async Task<bool> CutAsync(Ffmpeg ffmpeg, string folder, string output, CancellationToken ct, int together = 2)
     {
         var (match, now) = (Match.Load(folder), wishes());
         var cutter = new Cutter(ffmpeg, folder, match, now with { Folders = [output] });
@@ -195,16 +196,23 @@ sealed class Runner(Func<Wishes> wishes, Voice voice, Uri game, Func<(nint Windo
         }
         var all = Highlights.Find(match, now.Streak);
         var moments = all.Where(cutter.Has).ToList(); // 程式中途才開的話，前面的擊殺沒有畫面
-        foreach (var moment in moments)
+        var todo = moments.Where(m => !match.Made.Contains(m.Start)).ToList();
+        var stopped = false;
+        await Parallel.ForEachAsync(todo, new ParallelOptions { MaxDegreeOfParallelism = together, CancellationToken = ct }, async (moment, _) =>
         {
-            if (match.Made.Contains(moment.Start) || cutter.Recorded(Highlights.Around(moment, match)) is not { } cut) continue;
-            if (Playing()) return false;
-            await cutter.MakeAsync(moment, cut, moments, ct);
-            match.Made.Add(moment.Start);
-            match.Save(folder);
-            voice.Changed();
-            if (Library.Tidy(now.Folders, (long)now.Limit << 30) is > 0 and var removed) voice.Note($"超過上限，刪掉最舊的 {removed} 段");
-        }
+            if (cutter.Recorded(Highlights.Around(moment, match)) is not { } cut) return;
+            if (Playing()) stopped = true; // 只會從 false 變 true，兩段同時問也不會互相蓋掉
+            if (stopped) return;
+            await cutter.MakeAsync(moment, cut, moments, ct); // 一段做壞了，另一段照樣做完：停在一半會留下沒有資料的影片
+            lock (todo)
+            {
+                match.Made.Add(moment.Start);
+                match.Save(folder);
+                voice.Changed();
+                if (Library.Tidy(now.Folders, (long)now.Limit << 30) is > 0 and var removed) voice.Note($"超過上限，刪掉最舊的 {removed} 段");
+            }
+        });
+        if (stopped) return false;
         voice.Note($"剪好 {match.Made.Count} 段{(all.Count > moments.Count ? $"，另外 {all.Count - moments.Count} 段那時候沒有在錄" : "")}");
         return true;
     }

@@ -1,14 +1,14 @@
 import { h, append } from '../core/dom.js'
 import { state, set, onChange } from '../core/data.js'
 import { go } from '../core/router.js'
-import { clock, when } from '../core/format.js'
+import { clock } from '../core/format.js'
 import { hear } from '../core/host.js'
 import { play, still, SWEEP } from '../core/motion.js'
 import { pageHead } from '../ui/controls.js'
 import { marquee } from '../ui/marquee.js'
 import { toolRow } from '../ui/tool.js'
 import { undo } from '../ui/undo.js'
-import { load, post, file, pathOf, streak, marksOf, starButton, face, draft, keep as save, fly, flying, alight, lend, returning, condemned } from '../ui/clips.js'
+import { load, post, file, pathOf, byDay, streak, marksOf, starButton, face, draft, keep as save, fly, flying, alight, lend, returning, condemned } from '../ui/clips.js'
 
 const PAUSE = 140   // 滑鼠停在一格上多久才開始播（毫秒），只是經過的不算
 const LEAD = 2.4    // 從第一殺前面幾秒開始播
@@ -80,20 +80,17 @@ export default async function videos() {
 
   function draw() {
     const keep = (kept, key, make) => { if (!kept.has(key)) kept.set(key, make()); return kept.get(key) }
-    const groups = Map.groupBy(data.clips, c => when(Date.parse(c.at)))
     problem.textContent = data.problem ?? ''
     problem.hidden = !data.problem
     if (state.clips || need.hidden) need.show(state.clips ? data.tool : null)
-    days.replaceChildren(...[...groups].map(([day, list]) => h('section', { class: 'day' }, keep(heads, day, () => h('h2', null, day)),
-      [...Map.groupBy(list, c => c.match || c.id)].map(([match, clips]) => h('div', { class: 'clip-game' }, keep(names, match, () => title(clips[0])),
-        h('div', { class: 'game-clips' }, h('div', { class: 'clips' }, clips.sort(best).map(c => keep(cards, c.id + c.version, () => card(c))))))))))
+    days.replaceChildren(...byDay(data.clips).map(([day, games]) => h('section', { class: 'day' }, keep(heads, day, () => h('h2', null, day)),
+      games.map(([match, clips]) => h('div', { class: 'clip-game' }, keep(names, match, () => title(clips[0])),
+        h('div', { class: 'game-clips' }, h('div', { class: 'clips' }, clips.map(c => keep(cards, c.id + c.version, () => card(c))))))))))
     if (!data.clips.length) days.append(none())
     for (const id of picked) if (!data.clips.some(c => c.id === id)) picked.delete(id)
     mark()
   }
   // 一場一排：左邊是那場的英雄和幾點開始打，右邊最精彩的在最前面
-  const grand = c => c.streak >= 2 ? c.streak : c.peak == null ? c.streak : 1.5
-  const best = (a, b) => grand(b) - grand(a) || a.at.localeCompare(b.at)
   const title = clip => {
     const [, hour, minute] = clip.match?.match(/_(\d\d)(\d\d)_/) ?? clip.at.match(/T(\d\d):(\d\d)/)
     return h('header', { class: 'clip-game-name' }, face(clip, data, 52), h('strong', null, data.hero(clip.champion)?.name ?? clip.name), h('span', { class: 'num' }, `${+hour}:${minute}`))
@@ -221,10 +218,11 @@ export default async function videos() {
       came ? land(doomed) : again.length || arrive()
       if (doomed) { await moved?.rest(540); drop([doomed]) }   // 在播放頁按了刪除：等它縮回這一格，再從這裡化掉
     },
-    // 看完回來：影片縮回它原本那一格
+    // 看完回來：影片縮回它原本那一格。在播放頁左右換過的話，那一格可能在畫面外，先捲過去
     home: came && (() => {
       const pic = picOf(came), r = pic?.getBoundingClientRect()
-      return r && r.bottom > 70 && r.top < innerHeight - 40 ? pic : null
+      if (r && (r.bottom <= 70 || r.top >= innerHeight - 40)) pic.scrollIntoView({ block: 'center', behavior: 'instant' })
+      return pic
     }),
     dispose: () => { rest(); for (const stop of forget) stop(); need.dispose(); unframe(); removeEventListener('keydown', keys) },
   }

@@ -14,7 +14,7 @@ const JOINS = `[...document.querySelectorAll('.montage-join')].map(e => e.title)
 const TIME = `document.querySelector('.film-time').textContent`
 // 下面那一排現在是哪一種。換的那一瞬間兩種都還看得到，等換完才算
 const DECK = `(all => all.length === 1 && all[0].classList[0])([...document.querySelectorAll('.montage-deck > *')].filter(e => getComputedStyle(e).visibility === 'visible'))`
-const KEPT = `JSON.parse(sessionStorage.getItem('mix'))`
+const KEPT = `JSON.parse(localStorage.getItem('mix'))`
 const mids = async () => { const x = await js(`[...document.querySelectorAll('.montage-film')].map(e => { const r = e.getBoundingClientRect(); return [r.left, r.right, (r.top + r.bottom) / 2 + 8] })`); return x }
 let look = {}
 /** 直接從影片頁勾起來進去，跟使用者走一樣的路 */
@@ -293,6 +293,20 @@ test('選了歌按返回，再進來歌還在、從同一個地方開始；歌�
   view.give.songs = SONGS.slice(1)
   await again()
   await until(`${DECK} === 'montage-songs' && document.querySelectorAll('.tune').length === 3`, '回到挑歌')
+})
+
+test('挑到一半關掉視窗，下次打開還是挑好的樣子', async () => {
+  reset()
+  await enter(B, A)
+  await click('.tune:nth-child(3)')
+  await until(`${KEPT}.song === '第一首.wav'`, '選好歌')
+  await pick(1, 5)
+  await until(`${KEPT}.cuts[0] === 'open'`, '選好轉場')
+  await js(`sessionStorage.clear()`)   // 視窗關掉，這一次開著時暫時記的東西就沒了
+  await open('#/videos/mix', '.montage-film', look)
+  assert.deepEqual(await js(ORDER), ['雷茲三殺', '飛斯四殺'])
+  await until(`${DECK} === 'montage-song' && document.querySelector('.montage-song > strong').textContent === '第一首'`, '歌還在')
+  assert.deepEqual(await js(`${KEPT}.cuts`), ['open'])
 })
 
 test('歌打不開：說一聲，原本選的那首照放', async () => {

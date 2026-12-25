@@ -5,22 +5,27 @@ import { clock } from '../core/format.js'
 import { play, still, reach, EASE, SPRING, SWEEP } from '../core/motion.js'
 import { segmented } from '../ui/controls.js'
 import { tooltip } from '../ui/tooltip.js'
-import { load, post, file, streak, marksOf, METAL, icon, morphTo, starButton, borrow, doom } from '../ui/clips.js'
+import { load, post, file, pathOf, inRow, streak, marksOf, METAL, icon, morphTo, starButton, borrow, lend, doom } from '../ui/clips.js'
 
 const SHORTEST = 2   // 再短就沒東西看了（秒）
 const LEAD = 1.5     // 點擊殺時，從前面一點點開始放
 const STEP = .5      // 開頭切在每半秒一格的地方才不用重新壓，所以放開時會靠過去
 const CELL = 112 / 136, HIGH = 68   // 時間軸小圖一格的寬高比，和時間軸多高
 const ROLL = 860                    // 進場時那條白線從左掃到右要多久（毫秒）
+const GAP = 28                      // 左右拖的時候，兩支影片中間空多少
 // 直式是橫式正中間那一條、去掉最下面的技能列再放大一點點。照這個比例動，看起來就是同一個畫面被裁過去
 const TALL = { ratio: 9 / 16, grow: 1.03, keep: .868 }
+
+let early = null   // 上一支還在滑過去就又按下去的那一下：換好之後從這一下接著拖
 
 export default async function video({ id }) {
   const data = await load()
   let clip = data.clips.find(c => c.id === id), marks = clip ? marksOf(clip) : []
   if (!clip) return { el: h('section', { class: 'page empty' }, h('h1', null, '這支影片已經不在了'), h('button', { class: 'btn', type: 'button', onClick: () => go('/videos') }, '看其他影片')) }
   const hero = data.hero(clip.champion), name = hero?.name ?? clip.name
-  let from = 0, to = clip.length, now = 0, tall = !clip.wide
+  const came = borrow(id), given = came?.film   // 從清單點進來、或從上一支拖過來的，那支影片已經開好了
+  let from = 0, to = clip.length, now = 0, tall = came?.tall ?? !clip.wide
+  let leaving = false, passed = false   // 要走了。passed：是換到旁邊那一支，東西都交給它了
 
   // ── 上面一排 ──
   const portrait = hero && img(hero.icon, 32)
@@ -34,7 +39,6 @@ export default async function video({ id }) {
   // ── 畫面。後面那片光是同一支影片縮得很小再暈開，跟著一起動 ──
   // 清單那一格正在播的話，直接把那支拿過來用（換頁的那一刻才拿，見 mount）
   const player = () => h('video', { class: 'screen-film', playsInline: true, preload: 'auto' })
-  const given = borrow(id)
   let film = given ?? player()
   const glow = h('canvas', { class: 'screen-glow', width: 32, height: 18, 'aria-hidden': 'true' }), light = glow.getContext('2d')
   const beat = h('span', { class: 'screen-beat', 'aria-hidden': 'true' }, icon.play())
@@ -52,11 +56,19 @@ export default async function video({ id }) {
 
   // 換橫式、直式：兩支對好時間一起播，橫的那張往中間收成直的（或從直的往兩邊拉開）。畫面不停格，聲音也不斷
   let turning = null
+  /** 不等了，直接換好 */
+  function settle() {
+    turning?.()
+    if (film.getAttribute('src') === file(clip, tall ? 'tall' : 'wide')) return
+    const going = !film.paused
+    source()
+    if (going) start()
+  }
   function reshape() {
     turning?.()
     const old = film, was = stage.getBoundingClientRect()
     if (old.getAttribute('src') === file(clip, tall ? 'tall' : 'wide')) return   // 還沒換過去就按回來
-    if (old.readyState < 2 || still()) { const going = !old.paused; source(); if (going) start(); return }
+    if (old.readyState < 2 || still()) return settle()
     const next = player()
     next.volume = old.volume; next.muted = true
     next.src = file(clip, tall ? 'tall' : 'wide'); next.currentTime = old.currentTime
@@ -85,7 +97,7 @@ export default async function video({ id }) {
     }
     // 還沒換過去就又按了一次，或是真的開不了
     turning = () => { turning = null; clearTimeout(timer); next.removeEventListener('seeked', swap); next.removeEventListener('canplay', swap); unload(next) }
-    timer = setTimeout(() => { turning?.(); const going = !old.paused; source(); if (going) start() }, 900)
+    timer = setTimeout(settle, 900)
     next.addEventListener('seeked', swap); next.addEventListener('canplay', swap)
   }
 
@@ -98,6 +110,7 @@ export default async function video({ id }) {
     draw()
   }
   function start() {
+    if (leaving) return
     if (now >= to - .05 || now < from - .05) seek(from)
     film.play().catch(() => {})
   }
@@ -121,7 +134,8 @@ export default async function video({ id }) {
   }
   const button = (label, picture, onClick, plain) => h('button', { class: 'round' + (plain ? ' plain-icon' : ''), type: 'button', 'aria-label': label, onClick }, picture)
   const go1 = button('播放', icon.play(), toggle)
-  const playing = () => { morphTo(go1.firstChild, !film.paused); go1.setAttribute('aria-label', film.paused ? '播放' : '暫停'); box.classList.toggle('playing', !film.paused); stir() }
+  if (came?.way) morphTo(go1.firstChild, true)   // 左右換的時候一直都在播，按鈕不要閃一下
+  const playing = () => { if (passed) return; morphTo(go1.firstChild, !film.paused); go1.setAttribute('aria-label', film.paused ? '播放' : '暫停'); box.classList.toggle('playing', !film.paused); stir() }
   function wire(who) {   // 換橫直式時會換一支，舊的那支之後說什麼都不理
     const on = (type, does) => who.addEventListener(type, () => { if (who === film) does() })
     on('play', () => { playing(); if (!ticking) tick(); glimmer(who) })
@@ -152,7 +166,7 @@ export default async function video({ id }) {
   const undo = h('button', { class: 'btn quiet', type: 'button', onClick: () => { from = 0; to = clip.length; wrong.textContent = ''; draw() } }, '還原')
   const save = h('button', { class: 'btn', type: 'button', onClick: shorten }, '儲存')
   const changed = h('div', { class: 'film-save' }, undo, save)
-  const shape = clip.wide && clip.tall && segmented({ label: '橫式或直式', value: 'wide', options: [{ value: 'wide', label: '橫式' }, { value: 'tall', label: '直式' }],
+  const shape = clip.wide && clip.tall && segmented({ label: '橫式或直式', value: tall ? 'tall' : 'wide', options: [{ value: 'wide', label: '橫式' }, { value: 'tall', label: '直式' }],
     onChange: v => { tall = v === 'tall'; reshape(); if (!document.activeElement.matches(':focus-visible')) stage.focus({ preventScroll: true }) } })
   const controls = h('div', { class: 'film-bar' }, go1, h('span', { class: 'sound' }, mute, level), time, h('span', { class: 'grow' }), wrong, changed, shape,
     button('全螢幕', icon.full(), () => full(), true))
@@ -261,9 +275,13 @@ export default async function video({ id }) {
   // ── 進場：影片從封面長大的同時，白線從左掃到右，時間軸跟在它後面出現，掃過擊殺時頭像一顆一顆跳出來 ──
   function arrive() {
     if (still()) return
-    for (const [i, x] of [...head.children].entries()) play(x, [{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], 520, 120 + i * 60)
-    play(controls, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], 560, 200)
-    const late = 180, edge = sweep.appendChild(h('b')), gone = () => edge.remove()
+    const way = came?.way   // 從旁邊那支拖過來的：按鈕本來就在，只有名字跟著同一個方向進來
+    if (way) play(head.children[1], [{ opacity: 0, transform: `translateX(${way * 30}px)` }, { opacity: 1, transform: 'none' }], 460)
+    else {
+      for (const [i, x] of [...head.children].entries()) play(x, [{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], 520, 120 + i * 60)
+      play(controls, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], 560, 200)
+    }
+    const late = way ? 0 : 180, edge = sweep.appendChild(h('b')), gone = () => edge.remove()
     play(reelBox, [{ clipPath: 'inset(-12px 100% -12px 0)' }, { clipPath: 'inset(-12px 0 -12px 0)' }], ROLL, late, SWEEP)
     edge.animate([{ transform: 'none' }, { transform: `translateX(${strip.offsetWidth}px)` }], { duration: ROLL, delay: late, easing: SWEEP, fill: 'both' })
     edge.animate([{ opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 1, offset: .8 }, { opacity: 0 }], { duration: ROLL + 180, delay: late, fill: 'both' }).finished.then(gone, gone)
@@ -289,7 +307,8 @@ export default async function video({ id }) {
   }
 
   // ── 全螢幕：視窗自己鋪滿整個螢幕（瀏覽器的全螢幕在 WebView2 裡會被拒絕）。先暗下來、換好大小再亮起來，視窗跳動就看不到 ──
-  let filled = false
+  let filled = !!came?.full
+  box.classList.toggle('full', filled)
   const curtain = h('i', { class: 'curtain' })
   async function full(on = !filled) {
     if (on === filled) return
@@ -314,6 +333,84 @@ export default async function video({ id }) {
   }
   box.addEventListener('pointermove', stir)
 
+  // ── 按住畫面往旁邊拖：往左是下一支、往右是上一支，順序和清單一樣。兩支排在一起跟著手走，放開才滑過去；不夠遠就彈回來 ──
+  const row = inRow(data.clips), spot = row.findIndex(c => c.id === id)
+  let aside = null   // 旁邊那一支，開始拖才打開
+  // 影片照比例縮在畫面裡，兩邊常常空著（直式空很多）。照真正看得到的寬度排，兩支才會一直貼著走
+  const span = upright => Math.min(stage.clientWidth, stage.clientHeight * (upright ? TALL.ratio : 16 / 9))
+  const apart = () => (span(tall) + span(aside.tall)) / 2 + GAP
+  /** 兩支都放到拖過去的位置，long：花幾毫秒滑到。旁邊那支開始拖才淡進來，gone：換過去了，原本那支最後淡掉，空著的兩邊才不會突然多一塊、少一塊 */
+  const place = (pull, long = 0, gone = false) => [[film, pull, gone ? 0 : 1], ...aside ? [[aside.film, pull + aside.way * apart(), Math.min(1, Math.abs(pull) / 60)]] : []].map(([v, x, clear]) => {
+    const was = { transform: v.style.transform || 'none', opacity: v.style.opacity || 1 }
+    v.style.transform = x ? `translateX(${x}px)` : ''; v.style.opacity = clear < 1 ? clear : ''
+    return long ? play(v, [was, ...clear ? [] : [{ opacity: was.opacity, offset: .5 }], { transform: v.style.transform || 'none', opacity: clear }], long) : null
+  })
+  const drop = () => { if (aside) unload(aside.film); aside = null }
+  function lookAside(way) {
+    if (aside?.way === way) return
+    drop()
+    const next = row[spot + way]
+    if (!next) return
+    const upright = tall ? next.tall : !next.wide, v = player()   // 正在看直式，就接著看直式
+    v.className = 'screen-shot'; v.muted = true; v.src = file(next, upright ? 'tall' : 'wide')
+    beat.before(v)
+    aside = { way, clip: next, tall: upright, film: v }
+  }
+  function leave() {
+    const { way, clip: next, tall, film: v } = aside
+    leaving = passed = true
+    film.pause()
+    const slid = Promise.allSettled(place(-way * apart(), 380, true).map(a => a?.finished))
+    const melt = () => { if (box.isConnected && v.readyState >= 2) { light.globalAlpha = .12; light.drawImage(v, 0, 0, 32, 18) } if (box.isConnected) requestAnimationFrame(melt) }   // 後面那片光也慢慢換過去
+    if (!still()) melt()
+    lend(next.id, v, { tall, full: filled, muted: film.muted, way })
+    go(pathOf(next), { instead: true, after: slid })
+  }
+  function grab(e) {
+    let moving = false, caught = 0, pull = 0, fast = 0, last = e
+    const slide = m => {
+      if (leaving || !box.isConnected) return stop(m)
+      const dx = m.clientX - e.clientX
+      if (!moving) {
+        if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(m.clientY - e.clientY)) return
+        moving = true
+        caught = new DOMMatrix(getComputedStyle(film).transform).e   // 還在彈回來就又抓住了：從現在的位置接著拖
+        for (const v of [film, aside?.film]) for (const a of v?.getAnimations() ?? []) a.cancel()
+        settle(); stage.setPointerCapture?.(e.pointerId); stage.classList.add('held')
+      }
+      pull = caught + dx
+      lookAside(pull < 0 ? 1 : -1)
+      pull = aside ? Math.sign(pull) * Math.min(Math.abs(pull), apart()) : pull / 4   // 那一邊沒有了：只拉得動一點點
+      fast = fast * .4 + (m.clientX - last.clientX) / Math.max(1, m.timeStamp - last.timeStamp) * .6
+      last = m
+      place(pull)
+    }
+    const stop = u => {
+      removeEventListener('pointermove', slide); removeEventListener('pointerup', stop); removeEventListener('pointercancel', stop)
+      stage.classList.remove('held')
+      if (!moving || leaving || !box.isConnected) return
+      // 拖完放開不算按下去
+      const block = c => { c.preventDefault(); c.stopPropagation() }
+      addEventListener('click', block, { capture: true, once: true })
+      setTimeout(() => removeEventListener('click', block, { capture: true }), 0)
+      const flick = u.timeStamp - last.timeStamp < 80 && Math.abs(fast) > .5 && fast * pull > 0   // 輕輕一甩也算
+      if (aside && u.type === 'pointerup' && (flick || Math.abs(pull) > apart() * .2)) return leave()
+      const mine = aside
+      Promise.allSettled(place(0, 420).map(a => a?.finished)).then(() => { if (mine && aside === mine && !stage.matches('.held')) drop() })
+    }
+    addEventListener('pointermove', slide); addEventListener('pointerup', stop); addEventListener('pointercancel', stop)
+  }
+  // 從清單長大的那半秒整頁蓋著一層，按到的是最外面；從旁邊滑過來還沒停也一樣要抓得住：直接到位，這一下接著拖
+  function press(e) {
+    const r = stage.getBoundingClientRect(), over = e.target === document.documentElement && e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom
+    if (e.button || !over && !stage.contains(e.target) || reel.classList.contains('saving')) return
+    if (!leaving) return grab(e)
+    if (!passed) return
+    early = e
+    for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => { early = null }, { once: true })
+    for (const v of [film, aside.film]) for (const a of v.getAnimations()) a.finish()
+  }
+
   // 清單帶過來的那支本來就在播，沿用；沒有的話等第一格畫面好了再換頁，才不會先黑一下
   if (given) { now = film.currentTime; stage.classList.toggle('tall', tall) }
   else {
@@ -322,7 +419,6 @@ export default async function video({ id }) {
   }
 
   // 回清單、縮回自己那一格，再從那裡化掉；下面會出現還原。全螢幕的話先縮回來
-  let leaving = false
   async function remove() {
     if (leaving || reel.classList.contains('saving')) return
     leaving = true
@@ -332,21 +428,28 @@ export default async function video({ id }) {
   }
 
   const keys = e => {
-    if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.target.closest?.('dialog')) return
+    if (e.defaultPrevented || leaving || e.ctrlKey || e.altKey || e.metaKey || e.target.closest?.('dialog')) return
     if (e.key === 'Delete' && !e.repeat) { e.preventDefault(); return void remove() }   // 剛拉過音量，焦點還在上面也要有用
     if (e.target.closest?.('input')) return
     const does = { ' ': e.target.closest?.('button, a') ? null : tap, ArrowLeft: () => seek(Math.max(from, now - 1)), ArrowRight: () => seek(Math.min(to, now + 1)), f: () => full(), Escape: filled ? () => full(false) : null, m: () => mute.click() }[e.key]
     if (!does) return
     e.preventDefault(); stir(); does()
   }
-  addEventListener('keydown', keys)
 
   fill(); draw()
   let begun = false
   return {
     el: h('div', { class: 'page video' }, head, box), title: name,
-    mount: () => { if (given) { now = film.currentTime; film.className = 'screen-film'; film.loop = false; film.muted = false; stage.insertBefore(film, beat); film.pause() } },
-    entered: () => { if (begun) return; begun = true; arrive(); given ? rewind() : start() },   // 點進來就是要看
-    dispose: () => { turning?.(); if (filled) send('full', false); removeEventListener('keydown', keys); watch.disconnect(); clearTimeout(calm); film.pause(); film.removeAttribute('src'); film.load() },
+    mount: () => { if (given) { now = film.currentTime; film.className = 'screen-film'; film.style.transform = film.style.opacity = ''; film.loop = false; film.muted = !!came.muted; stage.insertBefore(film, beat); film.pause(); if (came.way) shine() } },
+    entered: () => {
+      if (begun) return
+      begun = true
+      addEventListener('keydown', keys); addEventListener('pointerdown', press)
+      arrive(); given ? rewind() : start()   // 點進來就是要看
+      if (film.error) tell({ message: '這支影片打不開' })
+      if (early) grab(early)
+      early = null
+    },
+    dispose: () => { turning?.(); if (!passed) { drop(); if (filled) send('full', false) } removeEventListener('keydown', keys); removeEventListener('pointerdown', press); watch.disconnect(); clearTimeout(calm); film.pause(); film.removeAttribute('src'); film.load() },
   }
 }
