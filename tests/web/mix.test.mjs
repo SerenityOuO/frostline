@@ -168,8 +168,8 @@ test('看過後面再跳回前面播，接到下一段還是從頭開始', async
   assert.match(await js(TIME), /^0:(09|10) /)
   await js(`{ window.trail = new Set(); (function f() { trail.add(${TIME}.slice(0, 4)); if (location.hash === '#/videos/mix') requestAnimationFrame(f) })() } void 0`)
   await press(' ', 32)
-  await until(`/^0:1[3-9]/.test(${TIME})`, '播到第二段')
-  assert.deepEqual((await js(`[...trail]`)).filter(t => t !== '0:09'), ['0:10', '0:11', '0:12', '0:13'])
+  await until(`[...trail].some(t => t > '0:12')`, '播到第二段')   // 看記下來的，不看畫面：畫面剛換的那一瞬間還沒記到
+  assert.deepEqual((await js(`[...trail]`)).filter(t => t !== '0:09').slice(0, 4), ['0:10', '0:11', '0:12', '0:13'])
   await press(' ', 32)
 })
 

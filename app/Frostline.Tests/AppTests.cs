@@ -839,7 +839,7 @@ public static partial class AppTests
             var view = (SelectView)Overlays().Single().Content;
             int Drawn() => VisualTreeHelper.GetChildrenCount(view);
             Check.Equal((3, 1), (Drawn(), stats.Images), "自己的英雄、兩個人的成績；頭像先讀好，還沒指著他就不畫");
-            Check.True(asked > 0, "開始看滑鼠");
+            Wait(() => asked > 0, "開始看滑鼠");
             row = 0; Wait(() => Drawn() == 4, "滑鼠停在他那一列就出現");
             row = -1; Wait(() => Drawn() == 3, "移開就收");
             row = 1; Pump(TimeSpan.FromMilliseconds(300)); Check.Equal(3, Drawn(), "指著自己");

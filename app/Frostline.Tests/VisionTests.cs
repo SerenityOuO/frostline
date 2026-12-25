@@ -409,7 +409,8 @@ public static partial class VisionTests
         var desk = new Desk();
         desk.Screen.Show("斗內", "閃光俠", "寶石手套");
         desk.Ocr.During = () => Thread.Sleep(30);
-        var looks = Enumerable.Range(0, 6).Select(_ => { desk.Clock.Now += TimeSpan.FromSeconds(4); return desk.Reader.ReadAsync(1, Known); }).ToList();
+        desk.Clock.Now += TimeSpan.FromSeconds(4);   // 先撥好再排隊：讀到一半時間突然往前跳，會被當成等太久
+        var looks = Enumerable.Range(0, 6).Select(_ => desk.Reader.ReadAsync(1, Known)).ToList();
         desk.Reader.Release();
         looks.AddRange(Enumerable.Range(0, 3).Select(_ => desk.Reader.ReadAsync(1, Known)));
         foreach (var seen in await Task.WhenAll(looks)) Check.Equal(3, seen.Count);
