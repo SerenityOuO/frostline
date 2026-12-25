@@ -81,6 +81,21 @@
 
 <br>
 
+## 影片剪輯
+
+連殺自動剪成短片，橫式直式都有。挑幾段接成一支，還能加轉場、配音樂。
+
+<p>
+<picture>
+<source media="(max-width: 640px)" srcset="assets/clips-phone.webp">
+<img src="assets/clips.webp" alt="霜線的「接成一支」畫面：上面是成品，正播到三連殺；中間是四段影片夾著轉場，下面是配樂的波形" width="100%">
+</picture>
+</p>
+
+一開始是關的，要用 NVIDIA 顯示卡，看[怎麼打開](docs/自動剪片.md)。
+
+<br>
+
 ## 全部功能
 
 <p>
