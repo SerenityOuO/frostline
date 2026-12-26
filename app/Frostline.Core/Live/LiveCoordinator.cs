@@ -12,7 +12,7 @@ public sealed class LiveCoordinator : IAsyncDisposable
     static readonly TimeSpan PublishEvery = TimeSpan.FromMilliseconds(100);
     static readonly TimeSpan LookEvery = TimeSpan.FromMilliseconds(500), LookSlowly = TimeSpan.FromSeconds(1);
     static readonly TimeSpan LookClosely = TimeSpan.FromMilliseconds(50);     // 面板開著，或隨時會打開
-    static readonly TimeSpan AwayEvery = TimeSpan.FromMilliseconds(100);      // 切去別的視窗時，多久問一次回來了沒有。只問，不截圖
+    static readonly TimeSpan AwayEvery = TimeSpan.FromMilliseconds(100);      // 遊戲被蓋住或縮小時，多久問一次回來了沒有。只問，不截圖
     static readonly TimeSpan StayClose = TimeSpan.FromSeconds(60);            // 面板不見之後，再盯這麼久
     static readonly TimeSpan GoneFor = TimeSpan.FromSeconds(1.25);            // 面板一點影子都沒有這麼久，才算選完
     static readonly TimeSpan SwapFor = TimeSpan.FromMilliseconds(300);        // 面板不見這麼久又出現全新的牌，才是下一次
@@ -37,7 +37,7 @@ public sealed class LiveCoordinator : IAsyncDisposable
     readonly IAugmentReader reader;
     readonly TimeProvider time;
     readonly Func<int, nint> findWindow;
-    readonly Func<nint, bool> inFront;
+    readonly Func<nint, bool> inFront, seen;
     readonly Func<(bool Down, int X, int Y)> mouse;
 
     readonly TaskScheduler turn = new ConcurrentExclusiveSchedulerPair().ExclusiveScheduler;
@@ -72,13 +72,15 @@ public sealed class LiveCoordinator : IAsyncDisposable
     public (bool Running, int Today) Fill => (fill.Running, filled is { } f && f.Day == Today ? f.Count : 0);
 
     /// <param name="findWindow">用行程編號找遊戲視窗，找不到回 0</param>
-    /// <param name="inFront">遊戲視窗是不是在最前面</param>
+    /// <param name="inFront">遊戲是不是正在用的視窗。看滑鼠點了哪一張時才要問</param>
+    /// <param name="seen">看不看得到遊戲放卡片的地方；沒給就和 inFront 一樣</param>
     /// <param name="mouse">左鍵有沒有按、游標在螢幕的哪裡（實際像素）</param>
     public LiveCoordinator(ISettingsStore settings, IStatsSource stats, IGameClient client, IMatchHistory history, IRatingService rating, IAugmentReader reader,
-        TimeProvider? time = null, Func<int, nint>? findWindow = null, Func<nint, bool>? inFront = null, Func<(bool Down, int X, int Y)>? mouse = null)
+        TimeProvider? time = null, Func<int, nint>? findWindow = null, Func<nint, bool>? inFront = null, Func<(bool Down, int X, int Y)>? mouse = null, Func<nint, bool>? seen = null)
     {
         (this.settings, this.stats, this.client, this.history, this.rating, this.reader) = (settings, stats, client, history, rating, reader);
         (this.time, this.findWindow, this.inFront, this.mouse) = (time ?? TimeProvider.System, findWindow ?? WindowFinder.Find, inFront ?? WindowFinder.IsFront, mouse ?? Mouse.Read);
+        this.seen = seen ?? inFront ?? WindowFinder.IsSeen;
         (me, build, finish, watch, fill) = (new(this), new(this), new(this), new(this), new(this));
         (weights, check, warm, ranks, fit, clicks, renew) = (new(this), new(this), new(this), new(this), new(this), new(this), new(this));
         published = Bytes(Current);
@@ -555,13 +557,13 @@ public sealed class LiveCoordinator : IAsyncDisposable
         long whole = 0, open = 0;   // 最後一次每張卡都看得到、最後一次確定面板還沒關掉的時間
         long? back = null;          // 面板不見之後，第一張新牌出現的時間
         var closely = false;
-        var (shining, folds, losses) = (false, 0, 0);   // 標籤收了幾次、其中幾次是遊戲不在最前面。反覆收放看起來就是在閃，留一行紀錄才查得到
+        var (shining, folds, losses) = (false, 0, 0);   // 標籤收了幾次、其中幾次是遊戲被蓋住。反覆收放看起來就是在閃，留一行紀錄才查得到
         while (true)
         {
             var window = now.GameProcessId == 0 ? 0 : findWindow(now.GameProcessId);
-            if (window != 0 && !inFront(window))
+            if (window != 0 && !this.seen(window))
             {
-                // 切去別的視窗時看不到牌，不代表選完了：不看、不算，回來再繼續
+                // 被別的視窗蓋住時看不到牌，不代表選完了：不看、不算，回來再繼續
                 if (shining) (shining, losses) = (false, losses + 1);
                 (before, back) = ([], null);
                 open = round.SeenAt = time.GetTimestamp();
@@ -608,7 +610,7 @@ public sealed class LiveCoordinator : IAsyncDisposable
             else if (shining)
             {
                 shining = false;
-                if (++folds + losses == ManyFolds) Log.Info($"標籤反覆收放：卡片看不到 {folds} 次、遊戲不在最前面 {losses} 次");
+                if (++folds + losses == ManyFolds) Log.Info($"標籤反覆收放：卡片看不到 {folds} 次、遊戲被蓋住 {losses} 次");
             }
             if (round.Folding is { } pressed && (round.SeenAt != at || time.GetElapsedTime(pressed, at) >= FoldsIn)) round.Folding = null;
             if (round.Seen.Count > 0 && round.Seen.All(s => s.Here)) whole = at;

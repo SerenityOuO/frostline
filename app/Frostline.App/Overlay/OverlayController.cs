@@ -40,7 +40,7 @@ sealed class OverlayController : IDisposable
     int pointed = -1, passing = -1;   // 現在說的是第幾位隊友、上一次看滑鼠在第幾位；都沒有是 -1
     readonly SelectCue cue;
 
-    /// <param name="gameArea">遊戲在前景時的畫面範圍；不在前景回 null。平常就是 GameWindow.Foreground</param>
+    /// <param name="gameArea">看得到遊戲時的畫面範圍；被蓋住、縮小回 null。平常就是 GameWindow.Seen</param>
     /// <param name="clientWindow">客戶端主視窗，沒開是 0。平常就是 ClientWindow.Find</param>
     /// <param name="look">看一次客戶端畫面，東西擺好了沒。平常就是 SelectSight.Look</param>
     /// <param name="pointer">滑鼠指著客戶端的哪裡。平常就是 ClientWindow.Pointer</param>
@@ -306,8 +306,8 @@ static class GameWindow
 
     /// <summary>遊戲視窗，不管在不在前景；沒開是 0。</summary>
     public static nint Find() => Native.FindWindowExW(0, 0, Kind, null);
-    /// <summary>遊戲在前景時，它的畫面範圍（實際像素，不含視窗外框）；不在前景就回 null。</summary>
-    public static PixelRect? Foreground() => Area(Native.GetForegroundWindow());
+    /// <summary>看得到遊戲時，它的畫面範圍（實際像素，不含視窗外框）；被別的視窗蓋住、縮小就回 null。人在另一個螢幕用別的程式時，遊戲還是看得到。</summary>
+    public static PixelRect? Seen() => Find() is not 0 and var game && Frostline.Live.WindowFinder.IsSeen(game) ? Area(game) : null;
 
     public static PixelRect? Area(nint window)
     {

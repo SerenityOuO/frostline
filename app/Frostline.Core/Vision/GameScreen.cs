@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Frostline.Live;
 
 namespace Frostline.Vision;
 
@@ -8,7 +9,7 @@ internal readonly record struct GameArea(int Left, int Top, int Width, int Heigh
 /// <summary>看畫面的地方。分出來是為了測試時可以換成假的畫面。</summary>
 internal interface IGameScreen
 {
-    /// <summary>遊戲視窗現在的範圍；不在前景或縮到最小時是 null。</summary>
+    /// <summary>遊戲視窗現在的範圍；被別的視窗蓋住或縮到最小時是 null。</summary>
     GameArea? Find(nint window);
     /// <summary>把螢幕上的一塊複製到 pixels 開頭，BGRA，列與列之間沒有補齊。</summary>
     void Copy(int left, int top, int width, int height, byte[] pixels);
@@ -19,7 +20,7 @@ internal sealed unsafe partial class GameScreen : IGameScreen
 {
     public GameArea? Find(nint window)
     {
-        if (window == 0 || GetForegroundWindow() != window || IsIconic(window) != 0) return null;
+        if (!WindowFinder.IsSeen(window)) return null;
         Rect client;
         Point corner = default;
         return GetClientRect(window, &client) != 0 && ClientToScreen(window, &corner) != 0 ? new(corner.X, corner.Y, client.Right, client.Bottom) : null;
@@ -61,8 +62,6 @@ internal sealed unsafe partial class GameScreen : IGameScreen
         public int Compression, ImageSize, PixelsPerMeterX, PixelsPerMeterY, ColorsUsed, ColorsImportant, Palette;
     }
 
-    [LibraryImport("user32")] private static partial nint GetForegroundWindow();
-    [LibraryImport("user32")] private static partial int IsIconic(nint window);
     [LibraryImport("user32")] private static partial int GetClientRect(nint window, Rect* client);
     [LibraryImport("user32")] private static partial int ClientToScreen(nint window, Point* point);
     [LibraryImport("user32")] private static partial nint GetDC(nint window);

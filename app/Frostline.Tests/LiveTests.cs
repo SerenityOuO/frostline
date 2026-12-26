@@ -696,6 +696,30 @@ public static partial class LiveTests
         Check.Equal(looks, rig.Reader.Looks, "選完就停");
     }
 
+    [Test("海克斯：在另一個螢幕點 Discord，遊戲還看得到：標籤留著、重骰照樣跟上，選完也知道；這時不看滑鼠")]
+    public static async Task AugmentBesideDiscord()
+    {
+        await using var rig = await Rig.StartAsync();
+        await rig.EnterGameAsync();
+        rig.Reader.Now = [1, 2, 3];
+        await rig.MomentAsync(new(1, 3, true, true));
+        await rig.PassAsync(1000);
+
+        (rig.Front, rig.Seen) = (false, true);
+        await rig.PassAsync(200);
+        var reads = rig.MouseReads;
+        await rig.PassAsync(10_000);
+        Check.True(rig.Offers == "1,2,3" && rig.Live.Current.Augments!.Offers.All(o => o.Here), "標籤一直都在");
+        rig.Reader.Now = [1, 2, 4];
+        await rig.PassAsync(500);
+        Check.Equal("1,2,4", rig.Offers, "重骰照樣跟上");
+        Check.Equal(reads, rig.MouseReads, "在用別的程式，不看滑鼠");
+
+        rig.Reader.Now = [];
+        await rig.PassAsync(2000);
+        Check.True(rig.Live.Current.Augments is null && rig.Client.Picked == 1, "選完照樣算");
+    }
+
     [Test("海克斯：切去別的視窗再回來，不看也不算選完，還是同一次的評級")]
     public static async Task AugmentLookAway()
     {
@@ -1362,6 +1386,8 @@ public static partial class LiveTests
         public ReaderFake Reader { get; } = new();
         /// <summary>遊戲視窗在不在最前面。</summary>
         public bool Front { get; set; } = true;
+        /// <summary>看不看得到遊戲；沒指定就和 Front 一樣。</summary>
+        public bool? Seen { get; set; }
         /// <summary>左鍵有沒有按著、游標在哪。</summary>
         public (bool Down, int X, int Y) Mouse { get; set; }
         public int MouseReads { get; private set; }
@@ -1377,7 +1403,7 @@ public static partial class LiveTests
             History = new(Time);
             var data = Paths.Data;
             Paths.Data = Folder = folder ?? Path.Combine(data, "live-" + Guid.NewGuid().ToString("N")[..8]);
-            Live = new(Settings, Stats, Client, History, Rating, Reader, Time, _ => window, _ => Front, () => { MouseReads++; return Mouse; });
+            Live = new(Settings, Stats, Client, History, Rating, Reader, Time, _ => window, _ => Front, () => { MouseReads++; return Mouse; }, _ => Seen ?? Front);
             Paths.Data = data;
             Live.Changed += s => Changes.Add((Time.Now, s));
             Live.RatingsChanged += () => RatingsChanged++;

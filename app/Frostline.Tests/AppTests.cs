@@ -270,6 +270,33 @@ public static partial class AppTests
         Check.Equal(new PixelRect(1920 - 484, 1080 - 490, 484, 490), OverlayController.RatingsPlace(new(0, 0, 1920, 1080), size, [.99, .99]));
     }
 
+    [Test("看不看得到遊戲：不是正在用的視窗也算；被別的視窗蓋到卡片、縮小、藏起來才不算；旁邊的視窗、點不到的浮窗不算蓋住")]
+    public static void SeesGame() => OnUi(() =>
+    {
+        const uint only = Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE;
+        // 都放在螢幕外。遊戲在 (-9000, -8000)，1280×720
+        nint game = FakeClient(), layer = FakeClient(), other = CreateWindowExW(Native.WS_EX_TOOLWINDOW, "Static", "別的程式", unchecked((int)0x80000000), -7700, -8000, 1280, 720, 0, 0, 0, 0);
+        void Put(int x, int y) => Native.SetWindowPos(other, 0, x, y, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+        try
+        {
+            Check.True(!Frostline.Live.WindowFinder.IsSeen(0) && !Frostline.Live.WindowFinder.IsSeen(game), "沒開、還藏著");
+            ShowWindow(game, Visible); ShowWindow(other, Visible);
+            Put(-7700, -8000);
+            Check.True(Native.GetForegroundWindow() != game && Frostline.Live.WindowFinder.IsSeen(game), "在旁邊用別的程式");
+            Put(-9000, -7480);
+            Check.True(Frostline.Live.WindowFinder.IsSeen(game), "只蓋到卡片下面");
+            Put(-8500, -7900);
+            Check.True(!Frostline.Live.WindowFinder.IsSeen(game), "蓋到卡片");
+            Native.SetWindowPos(game, 0, 0, 0, 0, 0, only);
+            Check.True(Frostline.Live.WindowFinder.IsSeen(game), "那個視窗到遊戲後面去了");
+            ShowWindow(layer, Visible); Native.SetWindowPos(layer, 0, 0, 0, 0, 0, only);
+            Check.True(Frostline.Live.WindowFinder.IsSeen(game), "Discord、顯示卡的浮窗鋪滿整個螢幕，不算蓋住");
+            ShowWindow(game, Minimized);
+            Check.True(!Frostline.Live.WindowFinder.IsSeen(game), "縮小");
+        }
+        finally { DestroyWindow(game); DestroyWindow(layer); DestroyWindow(other); }
+    });
+
     [Test("認得出遊戲視窗，量的是不含外框的畫面範圍")]
     public static unsafe void FindGame() => OnUi(() =>
     {

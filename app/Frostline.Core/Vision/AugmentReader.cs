@@ -14,6 +14,9 @@ public sealed class AugmentReader : IAugmentReader
     static readonly TimeSpan Swapped = TimeSpan.FromSeconds(0.2);
     /// <summary>收起來的時候，藍色按鈕隔這麼久看一次就夠。每次都看，桌面為了截圖要多花快一倍的力氣。</summary>
     static readonly TimeSpan ButtonEvery = TimeSpan.FromSeconds(0.25);
+    /// <summary>面板開著、標籤卻少了這麼久，就不是重抽或翻牌，記一行才查得到原因；一場最多記幾行。</summary>
+    static readonly TimeSpan TooLong = TimeSpan.FromSeconds(2);
+    const int MostGaps = 5;
 
     readonly IGameScreen screen;
     readonly Func<Recognize?> load;
@@ -30,6 +33,8 @@ public sealed class AugmentReader : IAugmentReader
     long? elsewhere;         // 從什麼時候開始，探測到的卡片都不在記得的位置
     long? failing;           // 從什麼時候開始，每一次都失敗
     long? buttonAt;          // 收起來時，上一次看到藍色按鈕的時間
+    long? missing;           // 從什麼時候開始，面板開著卻有卡片沒有標籤
+    int gaps;                // 這一場記了幾次
     byte[] line = [], tall = [];
 
     public AugmentReader() : this(new GameScreen(), WindowsOcr.Load, TimeProvider.System) { }
@@ -50,7 +55,7 @@ public sealed class AugmentReader : IAugmentReader
     /// <summary>不等：正在讀的那一次讀完就會放掉。</summary>
     public void Release() => _ = InTurn(() =>
     {
-        (ocr, matcher, panel, shift, line, tall, reported) = (null, null, null, null, [], [], false);
+        (ocr, matcher, panel, shift, line, tall, reported, missing, gaps) = (null, null, null, null, [], [], false, null, 0);
         GC.Collect();   // 引擎的記憶體是系統的，要等回收才會真的還；程式閒著的時候可能很久都不回收
         return Task.FromResult(true);
     }, false, default);
@@ -134,7 +139,19 @@ public sealed class AugmentReader : IAugmentReader
 
             // 還沒有標籤時就在這裡等卡片都停好，才會一起出現，也不必等到下一次才發現。已經有標籤的，哪幾張要收得馬上說
             var wait = opening && panel.Waiting && !(panel.Told && panel.Watched);
-            if (!wait || time.GetElapsedTime(from) >= Patience) return Report(panel, area);
+            if (!wait || time.GetElapsedTime(from) >= Patience) { Note(panel); return Report(panel, area); }
+        }
+    }
+
+    /// <summary>標籤少了好一陣子就記下原因，同一次只記一行。</summary>
+    void Note(AugmentPanel panel)
+    {
+        if (panel.Missing() is not { } why) { missing = null; return; }
+        if (missing is null) missing = time.GetTimestamp();
+        else if (missing != long.MaxValue && gaps < MostGaps && time.GetElapsedTime(missing.Value) >= TooLong)
+        {
+            (missing, gaps) = (long.MaxValue, gaps + 1);
+            Log.Info($"選海克斯的畫面開著，但少了標籤：{why}");
         }
     }
 

@@ -44,6 +44,7 @@ internal sealed class AugmentPanel(double[] centers, TimeProvider time)
         internal double Lit => Math.Min(Edges[0] / Math.Max(Bright[0], 1), Edges[1] / Math.Max(Bright[1], 1));
         internal bool Framed => Lit >= Covered;
         internal bool Kept;                     // 還是認出來的那一張
+        internal string Text = "";             // 最近一次讀到的字，認不認得出來都記
         internal bool Inked;                    // 最近一次讀的時候那裡有沒有字
         internal long ReadAt;
         internal bool Moving => Difference(Line, Before) > Still;
@@ -81,6 +82,13 @@ internal sealed class AugmentPanel(double[] centers, TimeProvider time)
     bool Rimmed(Card c) => c.Framed || open && Math.Min(c.Edges[0], c.Edges[1]) >= Bare;
     public bool IsHere(Card c) => !away && c.Framed && c.Kept;
     public bool AnyHere => cards.Any(IsHere);
+    /// <summary>面板好好地開著，卻有卡片沒有標籤：是哪幾張、為什麼。都有就是 null。只寫進紀錄檔，查「標籤不見了」用。</summary>
+    public string? Missing()
+    {
+        if (!open || cards.All(IsHere)) return null;
+        string Why(Card c) => !c.Kept ? c.Refused ? $"認不出來（讀到「{c.Text}」）" : "還沒讀到字" : !c.Framed ? $"外框只剩 {c.Lit:0.00}" : "當成正在收";
+        return string.Join('、', cards.Select((c, i) => (c, i)).Where(x => !IsHere(x.c)).Select(x => $"第 {x.i + 1} 張{Why(x.c)}"));
+    }
     /// <summary>這張要不要報出去。重抽中的先留著舊的，確定換成別的才拿掉，另外兩張的推薦才不會跳來跳去。</summary>
     public bool Knows(Card c) => c.Mark is not null && (away || c.Kept || !c.Refused);
 
@@ -141,7 +149,7 @@ internal sealed class AugmentPanel(double[] centers, TimeProvider time)
         foreach (var (i, reading, title) in which.Zip(read, titles))
         {
             readings[i] = reading;
-            (cards[i].Line, cards[i].Inked, cards[i].ReadAt) = (Title(line, left, centers[i], h), title.Right > 0, time.GetTimestamp());
+            (cards[i].Line, cards[i].Inked, cards[i].ReadAt, cards[i].Text) = (Title(line, left, centers[i], h), title.Right > 0, time.GetTimestamp(), reading.Match.Text);
         }
         // 兩張讀成同一個時要一起看，所以整組重新比過
         var matches = matcher.ResolveDuplicates(readings);

@@ -63,7 +63,7 @@ sealed partial class AppHost
         tray.Quit += chosen => _ = QuitAsync(chosen);
         tray.HintClicked += OnHintClicked;
         Palette.UseFont(settings.Current.Font);
-        overlays = new(settings, stats, tray.Handle, GameWindow.Foreground, () => ClientWindow.Find());
+        overlays = new(settings, stats, tray.Handle, GameWindow.Seen, () => ClientWindow.Find());
         tray.HotKey += _ => overlays.Toggle();
 
         // 這幾個都從背景執行緒來
