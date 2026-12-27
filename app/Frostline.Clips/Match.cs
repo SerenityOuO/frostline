@@ -4,8 +4,9 @@ using System.Text.RegularExpressions;
 
 namespace Frostline.Clips;
 
-/// <summary>你的一次擊殺。Alone＝沒有隊友幫忙；EndedStreak＝對方死前已經連續殺了幾個人；Victim＝殺了哪位英雄（英文代號）。</summary>
-sealed record Kill(double Time, bool Alone, int EndedStreak, string Victim = "");
+/// <summary>你的一次擊殺。Alone＝沒有隊友幫忙；EndedStreak＝對方死前已經連續殺了幾個人；Victim＝殺了哪位英雄（英文代號）。
+/// Told＝遊戲自己說這是第幾連殺，單殺時不會說。</summary>
+sealed record Kill(double Time, bool Alone, int EndedStreak, string Victim = "", int? Told = null);
 
 /// <summary>你活著時某一刻的血量，1＝全滿。</summary>
 sealed record Health(double Time, double Left);

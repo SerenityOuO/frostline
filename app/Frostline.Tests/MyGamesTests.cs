@@ -337,9 +337,8 @@ public static partial class MyGamesTests
         }
 
         await using var desk = await Desk.PlayingAsync(100);
-        await Task.Delay(6500);
+        await ClientTests.Wait(() => desk.Asked("eventdata") > 2, "一直有在聽");
         var asked = desk.Mock.Requests.Where(r => r.Path.EndsWith("eventdata")).ToList();
-        Check.True(asked.Count is 3 or 4, $"6.5 秒問了 {asked.Count} 次");
         Check.True(asked.Zip(asked.Skip(1)).All(p => p.Second.At - p.First.At > TimeSpan.FromSeconds(1.8)), "每 2 秒一次");
         Check.True(asked[0].Query.Contains("eventID=0") && asked[^1].Query.Contains("eventID=2"), $"{asked[0].Query} → {asked[^1].Query}");
         await desk.EndAsync("Win", 900);

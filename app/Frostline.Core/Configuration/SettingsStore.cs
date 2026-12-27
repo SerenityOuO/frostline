@@ -97,8 +97,6 @@ public sealed partial class SettingsStore : ISettingsStore
         "overlayAugments" => s with { OverlayAugments = Flag(value) ?? s.OverlayAugments },
         "overlayRatings" => s with { OverlayRatings = Flag(value) ?? s.OverlayRatings },
         "overlaySelect" => s with { OverlaySelect = Flag(value) ?? s.OverlaySelect },
-        "fitMine" => s with { FitMine = Flag(value) ?? s.FitMine },
-        "fitMates" => s with { FitMates = Flag(value) ?? s.FitMates },
         "foeDamage" => s with { FoeDamage = Flag(value) ?? s.FoeDamage },
         "idleFill" => s with { IdleFill = Flag(value) ?? s.IdleFill },
         "startWithWindows" => s with { StartWithWindows = Flag(value) ?? s.StartWithWindows },

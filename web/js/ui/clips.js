@@ -3,12 +3,19 @@ import { h, img } from '../core/dom.js'
 import { api, res } from '../core/data.js'
 import { play, SPRING } from '../core/motion.js'
 import { when } from '../core/format.js'
+import { go } from '../core/router.js'
 
-/** 剪好的影片（新的在前面）、現在的問題，和用遊戲裡的英文代號查英雄 */
+/** 剪好的影片（新的在前面）、現在的問題、用遊戲裡的英文代號查英雄，和這支影片是戰績裡的哪一場 */
 export async function load() {
-  const [data, champions] = await Promise.all([api('clips'), res('champions').catch(() => ({}))])
-  const heroes = new Map(Object.values(champions).map(c => [c.riotId?.toLowerCase(), c]))
-  return { ...data, hero: alias => heroes.get(alias?.toLowerCase()) }
+  const [data, champions, { games }] = await Promise.all([api('clips'), res('champions').catch(() => ({})), api('games').catch(() => ({ games: [] }))])
+  const heroes = new Map(Object.entries(champions).map(([id, c]) => [c.riotId?.toLowerCase(), { ...c, id: Number(id) }]))
+  const hero = alias => heroes.get(alias?.toLowerCase())
+  // 影片記的是第一殺的時間，落在哪一場裡面就是那一場。開打時間有的是配好那一刻，會早一兩分鐘
+  const gameOf = clip => {
+    const id = hero(clip.champion)?.id, at = Date.parse(clip.at)
+    return id && games.find(g => g.champion === id && at >= g.at - 6e4 && at <= g.at + (g.length ?? 3600) * 1000 + 3e5)
+  }
+  return { ...data, hero, gameOf }
 }
 export const post = (what, body) => api(`clips/${what}`, { method: 'POST', body: JSON.stringify(body) })
 // 縮短之後檔名沒變、內容變了，所以網址要帶版本
@@ -21,6 +28,12 @@ const best = (a, b) => grand(b) - grand(a) || a.at.localeCompare(b.at)
 export const byDay = clips => [...Map.groupBy(clips, c => when(Date.parse(c.at)))].map(([day, list]) => [day, [...Map.groupBy(list, c => c.match || c.id)].map(([match, some]) => [match, some.sort(best)])])
 /** 照清單上的順序排成一排，播放頁左右換影片用 */
 export const inRow = clips => byDay(clips).flatMap(([, games]) => games.flatMap(([, some]) => some))
+
+/** 按了英雄就到戰績的那一場。合輯、戰績裡沒有的（刪掉了、別的帳號打的）就只是名字 */
+export function toGame(clip, data, attrs, ...inside) {
+  const game = data.gameOf(clip)
+  return game ? h('button', { ...attrs, class: `${attrs.class ?? ''} to-game`.trim(), type: 'button', title: '看這場戰績', onClick: () => go('/games', { focus: String(game.id) }) }, inside) : null
+}
 
 /** 這支的頭像：一場的是那個英雄，合輯是裡面前四個 */
 export const face = (clip, data, size) => clip.parts?.length

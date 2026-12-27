@@ -116,12 +116,12 @@ a.pick:hover { background: var(--raise); } .pick.best { box-shadow: inset 0 0 0 
 .problem { color: var(--ink-2); font-size: var(--t-s); margin-bottom: var(--s3); }
 
 /* 設定 */
-.half { display: contents; } .settings > *, .half > * { max-width: 780px; } .settings .block { margin-top: var(--s6); }
+.settings > * { max-width: 780px; } .settings .block { margin-top: var(--s2); }
 .tabs { position: relative; display: flex; gap: var(--s5); margin-top: var(--s5); border-bottom: 1px solid var(--hair); overflow-x: auto; scrollbar-width: none; }
 .tabs button { all: unset; flex: none; padding: var(--s3) 0; font-size: var(--t-m); color: var(--ink-3); cursor: pointer; white-space: nowrap; transition: color var(--d1); } .tabs button:hover, .tabs [aria-selected="true"] { color: var(--ink); } .tabs button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--r); }
 .tab-mark { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--line); transform-origin: 0 50%; }
 .sub { padding-left: var(--s5); } .sub:has(> .fold:last-child) { padding-bottom: var(--s3); } .sub strong { font-weight: 400; color: var(--ink-2); }
-@media not all and (min-width: 1700px) { .settings .block { margin-top: var(--s2); } .settings .block:not(.on), .settings .block-head { display: none; } .settings .block-head + .set-row { border-top-color: transparent; } }
+.settings .block:not(.on), .settings .block-head { display: none; } .settings .block-head + .set-row { border-top-color: transparent; }
 .set-row { display: grid; grid-template-columns: 1fr auto; gap: var(--s6); align-items: center; min-height: 52px; padding: var(--s2) 0; border-top: 1px solid var(--hair); } .set-row strong { font-weight: 500; } .set-row kbd { margin-left: var(--s3); }
 .risk { display: inline-block; margin-left: var(--s3); padding: 0 7px; border-radius: 4px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 48%, transparent); font: 500 var(--t-xs)/1.7 var(--font-body); color: var(--c); vertical-align: 1px; } .risk.high { --c: var(--red-side); } .risk.mid { --c: var(--gold); }
 .set-row[hidden], .sounds[hidden] { display: none; } .sounds { padding: 0 0 var(--s3) var(--s4); } .others { padding-left: var(--s4); font-size: var(--t-s); color: var(--ink-3); } .others > summary:hover { color: var(--ink-2); } .others[open] > summary { margin-bottom: var(--s2); } .others + .set-row { margin-top: var(--s4); } .others .sounds { padding-left: 0; } .sounds label { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s6); align-items: center; padding: 6px 0; font-size: var(--t-s); color: var(--ink-2); cursor: pointer; } .sounds label > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

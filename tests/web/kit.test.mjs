@@ -165,6 +165,7 @@ test('對局中才打開程式，一開始就攤開該出的那一派', async ()
 })
 
 test('換到別派之後，每一種寬度都不會擠破，三派的勝率在同一條線上', async () => {
+  await open('#/live', '.live')
   const bad = [], three = [way('crit'), way('bruiser'), way('ap')], some = Object.keys(names).filter(id => names[id].rarity === 'prismatic').slice(0, 5).map((id, i) => ({ id: Number(id), tier: 'S', gain: .2 - i / 50, styles: three.map(({ key, name, rate }) => ({ key, name, rate: rate + .1 })) }))
   for (const key of ['bruiser', 'ap']) {
     await push(now(key, { ways: three.map(w => (w.key === key ? way(key, { bought: w.items.slice(0, 2), next: w.items[2] }) : w)), suited: some }))

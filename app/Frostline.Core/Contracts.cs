@@ -21,9 +21,7 @@ public sealed record Settings
     public string AugmentStyle { get; init; } = "number"; // tier | number
     public string TierNames { get; init; } = "words";     // words（夯、頂級、人上人、NPC、拉完了）| letters（S、A、B、C、D）
     public bool OverlayRatings { get; init; } = true;
-    public bool OverlaySelect { get; init; } = true;      // 選角顯示英雄評級
-    public bool FitMine { get; init; } = true;            // 選角時標出自己該換成誰，最配現在的隊友
-    public bool FitMates { get; init; } = true;           // 滑鼠停在隊友那一列，才顯示他該換成誰。平常看不到，所以預設開
+    public bool OverlaySelect { get; init; } = true;      // 選角時標出英雄評級、自己最該拿誰、隊友換誰比較好（使用者 2026-12-27 把三個開關合成一個）
     public bool FoeDamage { get; init; } = true;          // 對面偏物理或偏魔法時，換擋得住的裝備
     public bool IdleFill { get; init; } = false;          // 閒時補資料：使用者決定，預設一定要關
     public bool StartWithWindows { get; init; } = false;

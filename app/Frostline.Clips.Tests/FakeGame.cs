@@ -56,6 +56,8 @@ sealed class FakeGame : IDisposable
 
     public void Kill(double time, string killer, string victim, params string[] helpers) =>
         Add(time, "ChampionKill", ("KillerName", killer), ("VictimName", victim), ("Assisters", new JsonArray([.. helpers.Select(h => (JsonNode)h)])));
+    /// <summary>遊戲自己說這是第幾連殺。</summary>
+    public void Multikill(double time, string killer, int streak) => Add(time, "Multikill", ("KillerName", killer), ("KillStreak", streak));
     public void Ace(double time, string team) => Add(time, "Ace", ("Acer", Me), ("AcingTeam", team));
     /// <summary>換下一場。</summary>
     public void Reset() { lock (events) events.Clear(); }
@@ -72,7 +74,7 @@ sealed class FakeGame : IDisposable
         }
         lock (events) return path.Split('?')[0]["/liveclientdata/".Length..] switch
         {
-            "playerlist" => $"[{Player("隊友", "拉克絲", "Lux", "ORDER")},{Player(Me, "雷茲", "Ryze", "ORDER")},{Player("敵人甲", "凱爾", "Kayle", "CHAOS")},{Player("敵人乙", "蓋倫", "Garen", "CHAOS")}]",
+            "playerlist" => $"[{Player("隊友", "拉克絲", "Lux", "ORDER")},{Player(Me, "雷茲", "Ryze", "ORDER")},{Player("敵人甲", "凱爾", "Kayle", "CHAOS")},{Player("敵人乙", "蓋倫", "Garen_Name", "CHAOS")}]",
             "gamestats" => $$"""{"gameMode":"{{Mode}}","gameTime":{{now:0.000}},"mapName":"Map12","mapNumber":12,"mapTerrain":"Default"}""",
             "activeplayer" when Watching => """{"error":"Spectator mode doesn't currently support this feature"}""",
             "activeplayer" => $$"""{"riotId":"{{Me}}#TW2","championStats":{"currentHealth":{{Health(now) * 2000:0.0}},"maxHealth":2000.0},"level":9}""",

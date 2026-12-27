@@ -120,12 +120,11 @@ sealed class Round(IReadOnlySet<string> party, CancellationToken life)
     }
 
     /// <summary>選角時看誰該換成誰。四位隊友都選定了才說得準；還在選卡片時只挑卡片，選定後從候補席挑。</summary>
-    /// <param name="mine">要不要看自己</param>
-    /// <param name="mates">要不要看隊友</param>
-    public void Pair(GameSnapshot now, bool mine, bool mates)
+    /// <param name="on">使用者要不要看</param>
+    public void Pair(GameSnapshot now, bool on)
     {
         (Match, Swaps, Lacks) = (0, [], []);
-        if (Lineup is null || !Supported || now.Phase != GamePhase.Select || !mine && !mates) return;
+        if (Lineup is null || !Supported || now.Phase != GamePhase.Select || !on) return;
         List<RosterPlayer> team = [.. Roster.Players.Where(p => p.Mine)];
         var me = team.FindIndex(p => p.Me);
         if (me < 0 || team.Any(p => !p.Me && (p.Picking || p.ChampionId == 0))) return;
@@ -133,9 +132,8 @@ sealed class Round(IReadOnlySet<string> party, CancellationToken life)
         // 還在選卡片時，客戶端可能把點到的那張先當成手上的
         var choosing = now.Cards.Count > 0;
         var held = choosing ? 0 : team[me].ChampionId;
-        if (Lineup.Better([.. team.Select(p => p.Me ? held : p.ChampionId)], me, choosing ? now.Cards : now.Bench, id => Ranks.GetValueOrDefault(id)?.WinRate, mine, mates && !choosing) is not { } better) return;
-        if (mates && !choosing) Swaps = better;
-        if (!mine) return;
+        if (Lineup.Better([.. team.Select(p => p.Me ? held : p.ChampionId)], me, choosing ? now.Cards : now.Bench, id => Ranks.GetValueOrDefault(id)?.WinRate, mates: !choosing) is not { } better) return;
+        if (!choosing) Swaps = better;
         Match = better[me] != 0 ? better[me] : held;
         Lacks = Lineup.Lacks([.. team.Where(p => !p.Me).Select(p => p.ChampionId)]);
     }

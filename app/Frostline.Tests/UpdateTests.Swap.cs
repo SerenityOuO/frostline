@@ -36,18 +36,33 @@ public static partial class UpdateTests
     {
         var folder = Directory.CreateDirectory(NewFolder()).FullName;
         File.WriteAllText(Path.Combine(folder, "stub.cs"), Stub, Encoding.UTF8);
-        Compile("/out:" + Path.Combine(folder, "Frostline.exe"), Path.Combine(folder, "stub.cs"));
+        Compile(Path.Combine(folder, "Frostline.exe"), [], ("", Path.Combine(folder, "stub.cs"), ""));
         return Path.Combine(folder, "Frostline.exe");
     });
 
-    static void Compile(params string[] args)
+    /// <summary>
+    /// 一樣的內容只編一次，留在 .build/test-made，每個行程和下一次都用同一份：不然一輪要編二十幾次，每一個沒看過的執行檔防毒都要從頭掃。
+    /// 認的是參數和檔案的內容，改了原始碼就會重編。
+    /// </summary>
+    static void Compile(string result, string[] options, params (string Kind, string File, string End)[] inputs)
     {
+        string[] all = ["/nologo", "/target:winexe", "/platform:x64", "/codepage:65001", "/lib:" + Path.Combine(Compiler, "WPF"), .. options];
+        var small = inputs.Sum(i => new FileInfo(i.File).Length) < 30_000_000;
+        var what = string.Join('\n', all.Append(Path.GetFileName(result)).Concat(inputs.Select(i => i.Kind + (small ? Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(i.File))) : "") + i.End)));
+        var made = Path.Combine(Fixtures.Root, ".build", "test-made", Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(what)))[..20] + ".exe");
+        if (small && File.Exists(made)) { File.Copy(made, result, true); return; }
+
         var start = new ProcessStartInfo(Path.Combine(Compiler, "csc.exe")) { CreateNoWindow = true, RedirectStandardOutput = true };
-        foreach (var a in (string[])["/nologo", "/target:winexe", "/platform:x64", "/codepage:65001", "/lib:" + Path.Combine(Compiler, "WPF"), .. args]) start.ArgumentList.Add(a);
+        foreach (var a in all.Append("/out:" + result).Concat(inputs.Select(i => i.Kind + i.File + i.End))) start.ArgumentList.Add(a);
         using var process = Process.Start(start)!;
         var said = process.StandardOutput.ReadToEnd();
         process.WaitForExit();
         Check.True(process.ExitCode == 0, said);
+        if (!small) return;
+        foreach (var old in Directory.CreateDirectory(Path.GetDirectoryName(made)!).GetFiles().Where(f => f.LastWriteTimeUtc < DateTime.UtcNow.AddDays(-14))) try { old.Delete(); } catch (IOException) { }
+        var draft = made + Guid.NewGuid().ToString("N")[..6];
+        File.Copy(result, draft);
+        try { File.Move(draft, made); } catch (IOException) { File.Delete(draft); }   // 別的行程剛好也編好了
     }
 
     /// <summary>一個安裝檔，裡面包著 how 那樣的「新版」。編譯的參考和 tools/package.ps1 一樣。</summary>
@@ -58,9 +73,16 @@ public static partial class UpdateTests
         var zip = Path.Combine(folder, "payload.zip");
         using (var pack = ZipFile.Open(zip, ZipArchiveMode.Create))
         {
-            pack.CreateEntryFromFile(StubExe.Value, "Frostline/Frostline.exe");
+            void Put(string name, byte[] what)
+            {
+                var entry = pack.CreateEntry("Frostline/" + name);
+                entry.LastWriteTime = new DateTime(2026, 1, 1);   // 內容一樣，做出來的就一字不差，不用重編
+                using var stream = entry.Open();
+                stream.Write(what);
+            }
+            Put("Frostline.exe", File.ReadAllBytes(StubExe.Value));
             foreach (var (name, text) in ((string, string)[])[("how.txt", how), ("web/index.html", "新的網頁"), ("web/new.js", "新"), ("dotnet/a/b.dll", new string('x', 5000)), ("說明.md", "新"), ("新的說明.md", "新")])
-                using (var writer = new StreamWriter(pack.CreateEntry("Frostline/" + name).Open(), new UTF8Encoding(false))) writer.Write(text);
+                Put(name, Encoding.UTF8.GetBytes(text));
         }
         if (broken) { var bytes = File.ReadAllBytes(zip); for (var i = 60; i < 400; i++) bytes[i] ^= 0x5A; File.WriteAllBytes(zip, bytes); }
         return PackSetup(zip, change);
@@ -76,8 +98,9 @@ public static partial class UpdateTests
             File.WriteAllText(update = Path.Combine(Path.GetDirectoryName(zip)!, "Update.cs"), code.Replace(from, to), Encoding.UTF8);
         }
         var setup = Path.Combine(Path.GetDirectoryName(zip)!, "Frostline-Setup.exe");
-        Compile(["/out:" + setup, $"/resource:{zip},payload.zip", "/win32icon:" + Path.Combine(Fixtures.Root, @"app\Frostline.App\frostline.ico"), "/win32manifest:" + Path.Combine(installer, "setup.manifest"),
-            .. ((string[])["System.IO.Compression", "System.IO.Compression.FileSystem", "System.Windows.Forms", "System.Drawing", "PresentationFramework", "PresentationCore", "WindowsBase", "System.Xaml"]).Select(r => $"/r:{r}.dll"), Path.Combine(installer, "Setup.cs"), update]);
+        Compile(setup, [.. ((string[])["System.IO.Compression", "System.IO.Compression.FileSystem", "System.Windows.Forms", "System.Drawing", "PresentationFramework", "PresentationCore", "WindowsBase", "System.Xaml"]).Select(r => $"/r:{r}.dll")],
+            ("/resource:", zip, ",payload.zip"), ("/win32icon:", Path.Combine(Fixtures.Root, @"app\Frostline.App\frostline.ico"), ""), ("/win32manifest:", Path.Combine(installer, "setup.manifest"), ""),
+            ("", Path.Combine(installer, "Setup.cs"), ""), ("", update, ""));
         return setup;
     }
     static readonly Lazy<string> GoodSetup = new(() => BuildSetup("0.2.0"));

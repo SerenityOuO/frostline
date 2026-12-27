@@ -5,7 +5,7 @@ import { clock } from '../core/format.js'
 import { play, still, reach, EASE, SPRING, SWEEP } from '../core/motion.js'
 import { segmented } from '../ui/controls.js'
 import { tooltip } from '../ui/tooltip.js'
-import { load, post, file, pathOf, inRow, streak, marksOf, METAL, icon, morphTo, starButton, borrow, lend, doom } from '../ui/clips.js'
+import { load, post, file, pathOf, inRow, streak, marksOf, METAL, icon, morphTo, starButton, toGame, borrow, lend, doom } from '../ui/clips.js'
 
 const SHORTEST = 2   // 再短就沒東西看了（秒）
 const LEAD = 1.5     // 點擊殺時，從前面一點點開始放
@@ -33,7 +33,7 @@ export default async function video({ id }) {
   const act = (label, onClick) => h('button', { class: 'textlink', type: 'button', onClick }, label)
   const head = h('header', { class: 'film-head' },
     h('button', { class: 'btn quiet back', type: 'button', onClick: back }, backLabel()),
-    h('div', { class: 'film-name' }, portrait, h('h1', null, name), streak(clip)),
+    h('div', { class: 'film-name' }, toGame(clip, data, {}, portrait, h('h1', null, name)) ?? [portrait, h('h1', null, name)], streak(clip)),
     h('div', { class: 'film-acts' }, starButton(clip), act('打開資料夾', () => post('open', { name: id, tall }).catch(() => {})), act('刪除', () => remove())))
 
   // ── 畫面。後面那片光是同一支影片縮得很小再暈開，跟著一起動 ──
@@ -317,7 +317,7 @@ export default async function video({ id }) {
     if (move) { box.append(curtain); await curtain.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {}) }
     if (!box.isConnected) return
     const sized = new Promise(done => { addEventListener('resize', done, { once: true }); setTimeout(done, host ? 400 : 0) })
-    box.classList.toggle('full', on); send('full', on)
+    sink(0, 0); box.classList.toggle('full', on); send('full', on)
     await sized
     stir(); arrange(); stage.focus({ preventScroll: true })
     if (!move) return
@@ -366,17 +366,43 @@ export default async function video({ id }) {
     lend(next.id, v, { tall, full: filled, muted: film.muted, way })
     go(pathOf(next), { instead: true, after: slid })
   }
+  // ── 按住往下拖是回清單：整個畫面跟著手走、越拖越小，旁邊的東西淡掉；放開就從那裡縮回自己那一格，不夠遠就彈回來 ──
+  const sunk = () => Math.min(1, Math.max(0, new DOMMatrix(getComputedStyle(stage).transform).f) / stage.clientHeight)
+  function sink(x, y, long = 0) {
+    const was = getComputedStyle(stage).transform, far = Math.min(1, Math.max(0, y) / stage.clientHeight)
+    stage.style.transform = x || y ? `translate(${x}px, ${y}px) scale(${1 - far * .5})` : ''
+    for (const el of [head, controls, reel]) {
+      const clear = getComputedStyle(el).opacity
+      el.style.opacity = far ? Math.max(0, 1 - far * 2.5) : ''
+      if (long) play(el, [{ opacity: clear }, {}], long)
+    }
+    return long ? play(stage, [{ transform: was }, { transform: 'none' }], long) : null
+  }
   function grab(e) {
-    let moving = false, caught = 0, pull = 0, fast = 0, last = e
+    let moving = false, down = false, caught = 0, pull = 0, fast = 0, last = e
     const slide = m => {
       if (leaving || !box.isConnected) return stop(m)
-      const dx = m.clientX - e.clientX
+      const dx = m.clientX - e.clientX, dy = m.clientY - e.clientY
       if (!moving) {
-        if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(m.clientY - e.clientY)) return
+        down = dy >= 8 && dy > Math.abs(dx)
+        if (!down && (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy))) return
         moving = true
-        caught = new DOMMatrix(getComputedStyle(film).transform).e   // 還在彈回來就又抓住了：從現在的位置接著拖
-        for (const v of [film, aside?.film]) for (const a of v?.getAnimations() ?? []) a.cancel()
+        if (down) {
+          caught = new DOMMatrix(getComputedStyle(stage).transform)   // 還在彈回來就又抓住了
+          for (const el of [stage, head, controls, reel]) for (const a of el.getAnimations()) a.cancel()
+          stage.classList.add('sinking')
+        } else {
+          caught = new DOMMatrix(getComputedStyle(film).transform).e   // 還在彈回來就又抓住了：從現在的位置接著拖
+          for (const v of [film, aside?.film]) for (const a of v?.getAnimations() ?? []) a.cancel()
+        }
         settle(); stage.setPointerCapture?.(e.pointerId); stage.classList.add('held')
+      }
+      if (down) {
+        pull = caught.f + dy
+        fast = fast * .4 + (m.clientY - last.clientY) / Math.max(1, m.timeStamp - last.timeStamp) * .6
+        last = m
+        sink(caught.e + dx, Math.max(pull, 0))
+        return
       }
       pull = caught + dx
       lookAside(pull < 0 ? 1 : -1)
@@ -394,6 +420,11 @@ export default async function video({ id }) {
       addEventListener('click', block, { capture: true, once: true })
       setTimeout(() => removeEventListener('click', block, { capture: true }), 0)
       const flick = u.timeStamp - last.timeStamp < 80 && Math.abs(fast) > .5 && fast * pull > 0   // 輕輕一甩也算
+      if (down) {
+        if (u.type === 'pointerup' && (flick || sunk() > .2)) return void home()
+        sink(0, 0, 420)?.finished.then(() => { if (!stage.matches('.held')) stage.classList.remove('sinking') }, () => {}) ?? stage.classList.remove('sinking')
+        return
+      }
       if (aside && u.type === 'pointerup' && (flick || Math.abs(pull) > apart() * .2)) return leave()
       const mine = aside
       Promise.allSettled(place(0, 420).map(a => a?.finished)).then(() => { if (mine && aside === mine && !stage.matches('.held')) drop() })
@@ -418,14 +449,15 @@ export default async function video({ id }) {
     if (!still()) await new Promise(done => { film.addEventListener('loadeddata', done, { once: true }); film.addEventListener('error', done, { once: true }); setTimeout(done, 300) })
   }
 
-  // 回清單、縮回自己那一格，再從那裡化掉；下面會出現還原。全螢幕的話先縮回來
-  async function remove() {
+  // 回清單、縮回自己那一格。全螢幕的話先縮回來
+  async function home(then) {
     if (leaving || reel.classList.contains('saving')) return
     leaving = true
     film.pause()
     if (filled) await full(false)
-    doom(id); back()
+    then?.(); back()
   }
+  const remove = () => home(() => doom(id))   // 縮回去之後從那裡化掉，下面會出現還原
 
   const keys = e => {
     if (e.defaultPrevented || leaving || e.ctrlKey || e.altKey || e.metaKey || e.target.closest?.('dialog')) return

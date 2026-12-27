@@ -60,7 +60,7 @@ public sealed partial class ApiBridge(string webRoot, ISettingsStore settings, I
 
     async Task<ApiReply> Api(string method, string path, Uri uri, byte[] body, string? range)
     {
-        var wanted = path switch { "settings" when method == "PUT" => "PUT", "rating/wipe" or "sources/renew" or "broadcast/live" or "broadcast/sound" or "update/check" or "update/apply" or "update/seen" or "games/remove" or "games/restore" or "clips/star" or "clips/delete" or "clips/restore" or "clips/tool" or "clips/trim" or "clips/open" or "clips/join" or "clips/unjoin" => "POST", _ => "GET" };
+        var wanted = path switch { "settings" when method == "PUT" => "PUT", "rating/wipe" or "sources/renew" or "broadcast/live" or "broadcast/sound" or "update/check" or "update/apply" or "update/seen" or "games/remove" or "games/restore" or "games/mine" or "games/other" or "games/unsure" or "clips/star" or "clips/delete" or "clips/restore" or "clips/tool" or "clips/trim" or "clips/open" or "clips/join" or "clips/unjoin" => "POST", _ => "GET" };
         if (method != wanted) return Problem(405, "這個路徑不支援這種要求");
         var (area, rest) = path.IndexOf('/') is var cut and > 0 ? (path[..cut], path[(cut + 1)..]) : (path, "");
         switch (area)
@@ -132,11 +132,11 @@ public sealed partial class ApiBridge(string webRoot, ISettingsStore settings, I
 
     sealed record Chosen(IReadOnlyList<long>? Ids);
 
-    /// <summary>自己的戰績，後面接編號就是那一場的兩隊。刪除、復原完一律回最新的整份。</summary>
+    /// <summary>現在這個帳號的戰績，後面接編號就是那一場的兩隊。刪除、復原、回答是誰打的，一律回最新的整份。</summary>
     static ApiReply Mine(MyGames games, string rest, byte[] body)
     {
         if (long.TryParse(rest, out var id)) return games.TableOf(id) is { } table ? Ok(table) : Problem(404, "這一場還沒有兩隊的數字");
-        if (rest is not ("" or "remove" or "restore")) return Problem(404, "沒有這個介面");
+        if (rest is not ("" or "remove" or "restore" or "mine" or "other" or "unsure")) return Problem(404, "沒有這個介面");
         if (rest == "") _ = games.FillStylesAsync();   // 補到了會再通知網頁來拿
         else
         {
@@ -145,9 +145,12 @@ public sealed partial class ApiBridge(string webRoot, ISettingsStore settings, I
             catch (JsonException) { chosen = null; }
             if (chosen?.Ids is not { } ids) return Problem(400, "要求的格式不正確");
             if (rest == "remove") games.Remove(ids);
-            else games.Restore(ids);
+            else if (rest == "restore") games.Restore(ids);
+            else games.Settle(ids, rest switch { "mine" => true, "other" => false, _ => null });
         }
-        return Ok(new { games = games.All.Select(g => new { g.Id, g.At, g.Length, g.Champion, g.Style, g.Augments, g.Items, g.Result, g.Score }), games.Ended });
+        return Ok(new { games = games.All.Select(Shown), games.Ended, unsure = games.Unsure.Select(Shown), asking = games.Unasked.Count });
+
+        static object Shown(MyGame g) => new { g.Id, g.At, g.Length, g.Champion, g.Style, g.Augments, g.Items, g.Result, g.Score };
     }
 
     /// <summary>霜線自己的更新。一律回最新的狀況；下載在背景繼續，有變化會另外通知網頁。</summary>

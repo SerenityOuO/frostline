@@ -8,7 +8,7 @@ import { pageHead } from '../ui/controls.js'
 import { marquee } from '../ui/marquee.js'
 import { toolRow } from '../ui/tool.js'
 import { undo } from '../ui/undo.js'
-import { load, post, file, pathOf, byDay, streak, marksOf, starButton, face, draft, keep as save, fly, flying, alight, lend, returning, condemned } from '../ui/clips.js'
+import { load, post, file, pathOf, byDay, streak, marksOf, starButton, face, toGame, draft, keep as save, fly, flying, alight, lend, returning, condemned } from '../ui/clips.js'
 
 const PAUSE = 140   // 滑鼠停在一格上多久才開始播（毫秒），只是經過的不算
 const LEAD = 2.4    // 從第一殺前面幾秒開始播
@@ -84,7 +84,7 @@ export default async function videos() {
     problem.hidden = !data.problem
     if (state.clips || need.hidden) need.show(state.clips ? data.tool : null)
     days.replaceChildren(...byDay(data.clips).map(([day, games]) => h('section', { class: 'day' }, keep(heads, day, () => h('h2', null, day)),
-      games.map(([match, clips]) => h('div', { class: 'clip-game' }, keep(names, match, () => title(clips[0])),
+      games.map(([match, clips]) => h('div', { class: 'clip-game' }, keep(names, `${match} ${data.gameOf(clips[0])?.id ?? ''}`, () => title(clips[0])),
         h('div', { class: 'game-clips' }, h('div', { class: 'clips' }, clips.map(c => keep(cards, c.id + c.version, () => card(c))))))))))
     if (!data.clips.length) days.append(none())
     for (const id of picked) if (!data.clips.some(c => c.id === id)) picked.delete(id)
@@ -93,7 +93,8 @@ export default async function videos() {
   // 一場一排：左邊是那場的英雄和幾點開始打，右邊最精彩的在最前面
   const title = clip => {
     const [, hour, minute] = clip.match?.match(/_(\d\d)(\d\d)_/) ?? clip.at.match(/T(\d\d):(\d\d)/)
-    return h('header', { class: 'clip-game-name' }, face(clip, data, 52), h('strong', null, data.hero(clip.champion)?.name ?? clip.name), h('span', { class: 'num' }, `${+hour}:${minute}`))
+    const inside = [face(clip, data, 52), h('strong', null, data.hero(clip.champion)?.name ?? clip.name), h('span', { class: 'num' }, `${+hour}:${minute}`)]
+    return toGame(clip, data, { class: 'clip-game-name' }, inside) ?? h('header', { class: 'clip-game-name' }, inside)
   }
   const none = () => h('div', { class: 'no-clips' }, h('p', null, state.clips ? '打完一場，精彩的地方會自動剪好放在這裡。' : '打的時候在背景錄，打完自動把擊殺剪成一段一段。'),
     state.clips ? null : h('button', { class: 'btn', type: 'button', onClick: () => set({ clips: true }) }, '打開自動剪片'))
@@ -204,7 +205,7 @@ export default async function videos() {
   const regret = names => names.length && undo(names.length > 1 ? `已刪除 ${names.length} 支` : '已刪除', async () => { await post('restore', { names }); refresh() })
 
   draw()
-  const forget = [hear('clips', refresh), onChange(patch => { if ('clips' in patch) draw() })]
+  const forget = [hear('clips', refresh), hear('games', refresh), onChange(patch => { if ('clips' in patch) draw() })]
   const keys = e => {
     const does = picked.size && !e.repeat && !e.target.closest?.('input, dialog') && { Escape: clear, Delete: () => drop([...picked]) }[e.key]
     if (does) { e.preventDefault(); does() }

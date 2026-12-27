@@ -41,18 +41,18 @@ public sealed class MockServer : IAsyncDisposable
         _loop = Task.Run(ListenAsync);
     }
 
-    /// <summary>沒有指定埠號就請系統挑一個。系統有時會留著一段不給用（存取被拒），換一個再試。</summary>
-    static (HttpListener, Uri) Listen(int port)
+    static int _next = 20_000 + (int.TryParse(Environment.GetEnvironmentVariable("FROSTLINE_HAND"), out var hand) ? hand % 24 : Random.Shared.Next(24)) * 1000;
+
+    /// <summary>
+    /// 沒有指定埠號就自己挑一個，從頭到尾不重複。很多測試一起跑時每個行程各用一段，也避開系統自動分配的那一段：
+    /// 不然關掉再用同一個埠號重開，中間會被別人分走；拿到別人剛用過的，會收到找那個人的請求。
+    /// 系統有時會留著一段不給用（存取被拒），或剛好有人在用，換一個再試。
+    /// </summary>
+    public static (HttpListener, Uri) Listen(int port = 0)
     {
         for (var tries = 1; ; tries++)
         {
-            var mine = port;
-            if (mine == 0)
-            {
-                using var probe = new TcpListener(IPAddress.Loopback, 0);
-                probe.Start();
-                mine = ((IPEndPoint)probe.LocalEndpoint).Port;
-            }
+            var mine = port == 0 ? Interlocked.Increment(ref _next) : port;
             var (listener, address) = (new HttpListener(), new Uri($"http://127.0.0.1:{mine}"));
             listener.Prefixes.Add(address.ToString());
             try { listener.Start(); return (listener, address); }
@@ -289,6 +289,7 @@ public sealed class MockServer : IAsyncDisposable
 
     (int, byte[]?) InGame(string path, int from)
     {
+        var end = Result;   // 先看結果、再看時間：測試是先改時間才改結果，反過來讀會把結果配到改之前的時間
         if (Game is not { } game) return (404, null);
         var all = JsonNode.Parse(Bytes("liveclientdata.allgamedata.json"))!;
         var node = path switch { "gamestats" => all["gameData"], "activeplayer" => all["activePlayer"], "playerlist" => all["allPlayers"], "eventdata" => all["events"], _ => null };
@@ -306,7 +307,7 @@ public sealed class MockServer : IAsyncDisposable
         if (path == "eventdata")
         {
             var events = node!["Events"]!.AsArray();
-            if (Result is { } result) events.Add(new JsonObject { ["EventID"] = events.Count, ["EventName"] = "GameEnd", ["EventTime"] = game.Time, ["Result"] = result });
+            if (end is { } result) events.Add(new JsonObject { ["EventID"] = events.Count, ["EventName"] = "GameEnd", ["EventTime"] = game.Time, ["Result"] = result });
             foreach (var old in events.Where(e => (int)e!["EventID"]! < from).ToList()) events.Remove(old);
         }
         if (node is null) return (404, null);

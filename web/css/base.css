@@ -70,5 +70,6 @@ kbd { font: 400 11px/1 var(--font-num); padding: 4px 6px; border-radius: 4px; ba
 @keyframes vt-out { to { opacity: 0; } }
 @keyframes vt-in { from { opacity: 0; } }
 .titlebar { view-transition-name: titlebar; } .nav { view-transition-name: nav; }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; } }
-:root[data-motion="off"] *, :root[data-motion="off"] *::before { transition-duration: 1ms !important; animation-duration: 1ms !important; }
+/* 過場一定要是 0 秒。寫 1 毫秒的話，瀏覽器會讓每個東西的每種變化都播一次，字級這種會往下傳的就一層等一層，換大小要六七格才定下來 */
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 0s !important; } }
+:root[data-motion="off"] *, :root[data-motion="off"] *::before { transition-duration: 0s !important; animation-duration: 1ms !important; }

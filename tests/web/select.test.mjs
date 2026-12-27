@@ -167,32 +167,29 @@ test('英雄排行榜一律 T0～T4，換海克斯的叫法只有海克斯跟著
   }
 })
 
-test('設定頁的「選角顯示英雄評級」：照設定顯示，切換會存', async () => {
-  const box = `document.querySelector('input[aria-label="選角顯示英雄評級"]')`
+test('設定頁的「選角顯示英雄評級和最配隊友」：照設定顯示，切換會存', async () => {
+  const box = `document.querySelector('input[aria-label="選角顯示英雄評級和最配隊友"]')`
   await open('#/settings', '.set-row')
   assert.equal(await js(`${box}.checked`), true)
   assert.match(await hint('#set-overlaySelect strong'), /客戶端的選角畫面/)
-  await click('input[aria-label="選角顯示英雄評級"]')
+  await click('input[aria-label="選角顯示英雄評級和最配隊友"]')
   await wait(100)
   assert.deepEqual(saved, [{ overlaySelect: false }])
   await open('#/settings', '.set-row', { overlaySelect: false })
   assert.equal(await js(`${box}.checked`), false)
 })
 
-test('設定頁：標自己該換誰、隊友換誰比較好、跟著對面換防禦裝預設都開；各自切換、各自會存', async () => {
-  const box = name => `input[aria-label="${name}"]`, on = name => js(`document.querySelector('${box(name)}').checked`)
-  const NAMES = { fitMine: '標出最配隊友的英雄', fitMates: '隊友換誰比較好', foeDamage: '跟著對面換防禦裝' }
+test('設定頁：跟著對面換防禦裝預設是開的，切換會存；評級和最配隊友說得出是怎麼來的', async () => {
   await open('#/settings', '.set-row')
-  for (const key of Object.keys(NAMES)) {
-    assert.equal(await on(NAMES[key]), true, NAMES[key])
-    if (key === 'foeDamage') await tab('game')
-    saved.length = 0
-    await click(box(NAMES[key]))
-    await wait(100)
-    assert.deepEqual(saved, [{ [key]: false }])
-  }
-  assert.match(await hint('#set-fitMine strong'), /AramMeta 的台服陣容資料推估，不分高低分段/)
-  assert.match(await hint('#set-fitMates strong'), /滑鼠移到隊友那一列才出現.*不會說他有沒有那位英雄/)
+  assert.match(await hint('#set-overlaySelect strong'), /AramMeta 的台服陣容資料推估的，不分高低分段/)
+  assert.match(await hint('#set-overlaySelect strong'), /滑鼠移到隊友那一列，看他換誰比較好/)
+  await tab('game')
+  const box = 'input[aria-label="跟著對面換防禦裝"]'
+  assert.equal(await js(`document.querySelector('${box}').checked`), true)
+  saved.length = 0
+  await click(box)
+  await wait(100)
+  assert.deepEqual(saved, [{ foeDamage: false }])
   assert.match(await hint('#set-foeDamage strong'), /不是統計出來的，所以寫的勝率不會變/)
 })
 

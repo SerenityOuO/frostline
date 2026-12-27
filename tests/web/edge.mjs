@@ -1,21 +1,20 @@
 // 網頁測試共用的部分：假資料、假的主程式，加無畫面模式的 Edge（和正式版 WebView2 同一顆引擎）。不連外網，也不碰遊戲客戶端。
-// 用法：node --test --test-concurrency=1 tests/web/select.test.mjs tests/web/live.test.mjs tests/web/data.test.mjs
-import { before, after } from 'node:test'
+// 用法：node tools/test.mjs，和 C# 的一起跑；只想看一個檔就 node --test tests/web/select.test.mjs
+import { before, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
-import { spawn } from 'node:child_process'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { existsSync } from 'node:fs'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { readFile } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { BLOCKED, launch, link } from './browser.mjs'
 
 export const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 const FIX = join(ROOT, 'tests', 'fixtures')
-const EDGE = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe'].find(existsSync)
-const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.mp4': 'video/mp4', '.wav': 'audio/wav' }
-const PICTURE = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#567"/></svg>'
-const STRIP = PICTURE.replace(/width="64" height="64">/, 'width="2688" height="136">')   // 時間軸的小圖：一格 112 寬，24 格
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ttf': 'font/ttf', '.mp4': 'video/mp4', '.wav': 'audio/wav' }
+const PICTURE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAT0lEQVR42u3PQQkAAAgEsCtpBStY3wi+hcEKLNXzWgQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQELgsakyEeisx74AAAAABJRU5ErkJggg==', 'base64')   // 64×64 的灰藍色。不用 SVG：一張就要開一份小文件，一頁一百張很慢
+const STRIP = '<svg xmlns="http://www.w3.org/2000/svg" width="2688" height="136"><rect width="64" height="64" fill="#567"/></svg>'   // 時間軸的小圖：一格 112 寬，24 格
 // 40 秒的假歌：一段小聲、一段大聲輪流，看得出波形
 const SONG = (() => {
   const rate = 8000, n = rate * 40, body = Buffer.alloc(44 + n * 2)
@@ -31,8 +30,8 @@ export const wait = ms => new Promise(r => setTimeout(r, ms))
 /** ratings：打開「隱藏分」這個關掉的功能，下一次 open 才生效 */
 export const view = { live: 'live_cards', give: {}, asked: [], pictures: true, ratings: false }
 export const saved = [], errors = []
-let settings, server, base, edge, profile, ws, seq = 0
-const waiting = new Map()
+let opened = 0, settings, server, base, own, browser, context, page
+const here = new AsyncLocalStorage(), spare = []   // spread 用的：現在在哪個視窗、多開的那幾個
 
 // 只有高分段的樣本有完整的一位英雄（157），所以先找高分段那份，沒有才用全部分段的
 function fileOf(path) {
@@ -60,7 +59,8 @@ function part(req, res, body, type = '.mp4') {
 }
 async function answer(req, res) {
   const path = decodeURIComponent(new URL(req.url, 'http://x').pathname)
-  const send = (type, body) => { res.writeHead(200, { 'Content-Type': TYPES[type] }); res.end(body) }
+  const KEEP = { 'Cache-Control': 'max-age=3600' }   // 每一頁都用同一批程式、樣式和圖，不用每次重拿
+  const send = (type, body, more) => { res.writeHead(200, { 'Content-Type': TYPES[type], ...more }); res.end(body) }
   try {
     if (path === '/api/settings') {
       let body = ''
@@ -69,16 +69,17 @@ async function answer(req, res) {
       return send('.json', JSON.stringify(settings))
     }
     if (path.startsWith('/api/')) view.asked.push(path.slice(5))
-    if (/^\/api\/(img|splash)\//.test(path) && view.pictures) return send('.svg', PICTURE)
+    if (/^\/api\/(img|splash)\//.test(path) && view.pictures) return send('.png', PICTURE, KEEP)
     const clip = path.match(/^\/api\/clips\/[^/]+\/(wide|tall|poster|strip)$/)?.[1]
-    if (clip === 'poster' || clip === 'strip') return send('.svg', clip === 'strip' ? STRIP : PICTURE)
+    if (clip === 'poster') return send('.png', PICTURE)
+    if (clip === 'strip') return send('.svg', STRIP)
     if (clip && view.pictures) return part(req, res, await readFile(join(FIX, `ui/clip_${clip}.mp4`)))
     if (path.startsWith('/api/songs/')) return part(req, res, path.includes('壞掉') ? Buffer.from('壞掉') : SONG, '.wav')
     const given = view.give[path.slice(5)]
     if (given) return send('.json', JSON.stringify(given))
     if (given !== null && path.startsWith('/api/avg/')) return send('.json', JSON.stringify(await average(path)))
     if (path.startsWith('/api/')) return send('.json', await readFile(join(FIX, given === null ? '' : fileOf(path))))
-    send(extname(path) || '.html', await readFile(join(ROOT, 'web', path === '/' ? 'index.html' : path)))
+    send(extname(path) || '.html', await readFile(join(ROOT, 'web', path === '/' ? 'index.html' : path)), KEEP)
   } catch { res.writeHead(404, { 'Content-Type': TYPES['.json'] }); res.end('{}') }
 }
 
@@ -90,25 +91,26 @@ export const sent = () => js('chrome.webview.sent')
 /** 記下頁面送了什麼出去（讀 asked），主程式的回答照 view.give */
 export const watch = () => js(`window.asked = []; { const old = fetch; window.fetch = (u, o) => { if (o?.method === 'POST') asked.push([u.slice(5), JSON.parse(o.body)]); return old(u, o) } } void 0`)
 
-const cdp = (method, params = {}) => new Promise((ok, bad) => { waiting.set(++seq, { ok, bad }); ws.send(JSON.stringify({ id: seq, method, params })) })
+const cdp = (method, params) => (here.getStore() ?? page)(method, params)
 export async function js(expression) {
   const r = await cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
   if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text)
   return r.result.value
 }
 export async function until(expression, what) {
-  for (let i = 0; i < 100; i++) { if (await js(expression)) return; await wait(50) }
-  assert.fail(`等不到：${what}`)
+  for (const from = performance.now(); performance.now() - from < 20e3; await wait(50)) if (await js(expression)) return   // 正常都在一秒內，留很多是給電腦很忙的時候
+  assert.fail(`等不到：${what}（停在 ${await js('location.href')}）`)
 }
 export const size = (width, height = 900) => cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
 /** 系統有沒有開「減少動畫」 */
 export const calm = on => cdp('Emulation.setEmulatedMedia', { features: on ? [{ name: 'prefers-reduced-motion', value: 'reduce' }] : [] })
 export async function open(path, ready, change = {}) {
-  settings = { bracket: 'all', theme: 'dark', version: 'latest', motion: 'off', tierNames: 'words', overlaySelect: true, fitMine: true, fitMates: true, foeDamage: true, clips: false, clipStreak: 2, clipFolders: [], clipSounds: ['League of Legends'], clipMic: false, clipHeight: 1080, clipLimit: 20, ...change }
+  settings = { bracket: 'all', theme: 'dark', version: 'latest', motion: 'off', tierNames: 'words', overlaySelect: true, foeDamage: true, clips: false, clipStreak: 2, clipFolders: [], clipSounds: ['League of Legends'], clipMic: false, clipHeight: 1080, clipLimit: 20, ...change }
   saved.length = 0
-  await cdp('Page.navigate', { url: 'about:blank' })   // 只換 # 後面的話，頁面不會重新載入
-  await cdp('Page.navigate', { url: base + (view.ratings ? path.replace('#', '?ratings#') : path) })
-  await until(`!!document.querySelector(${JSON.stringify(ready)})`, `${path} 的 ${ready}`)
+  if (!view.pictures) { await cdp('Network.enable'); await cdp('Network.setCacheDisabled', { cacheDisabled: true }) }   // 圖要真的拿不到，不可以用先前記著的
+  const n = ++opened   // 每次多一個號碼：只換 # 後面的話，頁面不會重新載入；也才分得出舊的那一頁走了沒
+  await cdp('Page.navigate', { url: `${base}?${view.ratings ? 'ratings&' : ''}n=${n}${path}` })
+  await until(`location.search.endsWith('n=${n}') && !!document.querySelector(${JSON.stringify(ready)})`, `${path} 的 ${ready}`)
   if (path.startsWith('#/settings')) await js(`(() => { const b = document.querySelector(${JSON.stringify(ready)}).closest('.block:not(.on)'); if (b) document.querySelector('#tab-' + b.id).click() })()`)   // 設定頁一次只看一類，先切到要看的那一類
 }
 /** 設定頁：換到哪一類 */
@@ -207,52 +209,61 @@ export const squeezed = () => js(`${LANDED}.then(${look})`)
 const LANDED = `(async () => { while (document.getAnimations().some(a => a instanceof CSSTransition && a.playState === 'running')) await new Promise(requestAnimationFrame) })()`
 // 比小視窗的下限（380）再窄一點到大螢幕，加上版面會換的界線（420、900、1200、全螢幕的 1700 和 1870）兩邊和大視窗的下限 960
 export const WIDTHS = [360, 380, 400, 420, 460, 899, 900, 960, 1199, 1200, 1280, 1699, 1700, 1869, 1870, 1920, 2194]
+/** 這幾件事分給幾個視窗同時做。open、size、js 都只動自己那個視窗，但 view 是大家共用的，做到一半不可以改 */
+export async function spread(list, work, many = 3) {
+  while (spare.length < Math.min(many, list.length) - 1) spare.push(await openWindow())
+  const left = [...list], run = async () => { while (left.length) await work(left.shift()) }
+  const ends = await Promise.allSettled([run(), ...spare.slice(0, many - 1).map(w => here.run(w, run))])
+  for (const e of ends) if (e.status === 'rejected') throw e.reason
+}
 /** 每一頁在每一種寬度都打開一次，不可以擠破 */
 export async function fits(pages, widths = WIDTHS) {
   const bad = []
   try {
-    for (const width of widths) {
-      await size(width)
-      for (const [name, path, ready] of pages) {
-        view.live = name
+    for (const [name, path, ready] of pages) {
+      view.live = name
+      await spread(widths, async width => {
+        await size(width)
         await open(path, ready)
         for (const b of await squeezed()) bad.push(`${width} 寬的 ${path} ${b}`)
-      }
+      })
     }
   } finally { await size(1240) }
   assert.deepEqual(bad, [])
 }
 
-before(async () => {
-  server = http.createServer(answer)
-  await new Promise(r => server.listen(0, '127.0.0.1', r))
-  base = `http://127.0.0.1:${server.address().port}/`
-  profile = await mkdtemp(join(tmpdir(), 'frostline-web-'))
-  // Edge 會自己在背景抓元件更新，所以除了本機一律連不出去
-  edge = spawn(EDGE, ['--headless=new', '--mute-audio', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--disable-sync', '--disable-background-networking', '--disable-component-update', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
-  const url = await new Promise((ok, bad) => {
-    let log = ''
-    edge.stderr.on('data', d => { log += d; const m = log.match(/ws:\/\/\S+/); if (m) ok(m[0]) })
-    setTimeout(() => bad(new Error('Edge 沒有啟動')), 15000).unref()
-  })
-  // Edge 有時會自己先跳一頁「同步瀏覽資料」的說明，連到那一頁就會一直等下去，所以要認明是我們開的
-  let target = null
-  for (let i = 0; !target && i < 100; i++) { if (i) await wait(100); target = (await (await fetch(`http://127.0.0.1:${new URL(url).port}/json`)).json()).find(t => t.type === 'page' && t.url === 'about:blank') }
-  assert.ok(target, 'Edge 沒有打開空白頁')
-  ws = new WebSocket(target.webSocketDebuggerUrl)
-  await new Promise(r => (ws.onopen = r))
-  ws.onmessage = e => {
-    const m = JSON.parse(e.data)
-    if (m.id) { const w = waiting.get(m.id); waiting.delete(m.id); m.error ? w.bad(new Error(m.error.message)) : w.ok(m.result) }
-    else if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text)
+async function openWindow() {
+  const { targetId } = await browser('Target.createTarget', { url: 'about:blank', browserContextId: context, newWindow: true })
+  const send = await link(`ws://${new URL(own?.url ?? process.env.FROSTLINE_EDGE).host}/devtools/page/${targetId}`, m => {
+    if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text)
     else if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(m.params.type)) errors.push(m.params.args.map(a => a.value ?? a.description).join(' '))
-  }
-  await Promise.all([cdp('Page.enable'), cdp('Runtime.enable'), cdp('Page.addScriptToEvaluateOnNewDocument', { source: SHELL })])
+  })
+  await Promise.all([send('Page.enable'), send('Runtime.enable'), send('Page.addScriptToEvaluateOnNewDocument', { source: SHELL }), send('Emulation.setFocusEmulationEnabled', { enabled: true })])
+  return send
+}
+
+before(async () => {
+  do {
+    server?.close()
+    server = http.createServer(answer)
+    await new Promise(r => server.listen(0, '127.0.0.1', r))
+  } while (BLOCKED.has(server.address().port))
+  base = `http://127.0.0.1:${server.address().port}/`
+  own = process.env.FROSTLINE_EDGE ? null : await launch()
+  browser = await link(own?.url ?? process.env.FROSTLINE_EDGE)
+  context = (await browser('Target.createBrowserContext', { disposeOnDetach: true })).browserContextId   // 斷線時，這個檔開的視窗會跟著收掉
+  page = await openWindow()
   await size(1240)
 })
+// 每一項都從一樣的地方開始，前面跑過誰都沒差：tools/test.mjs 會把一個檔拆成幾份，每次拆的都不一樣
+beforeEach(async () => {
+  Object.assign(view, { live: 'live_cards', give: {}, pictures: true, ratings: false })
+  view.asked.length = saved.length = 0
+  await js(`try { localStorage.clear(); sessionStorage.clear() } catch { }`)   // 還沒開過頁的時候沒有東西可以清
+  await Promise.all([size(1240), calm(false), cdp('Network.disable'), cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 })])
+})
 after(async () => {
-  await cdp('Browser.close').catch(() => {})
-  ws.close(); edge.kill(); server.closeAllConnections(); server.close()
-  await wait(500)
-  await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }).catch(() => {})
+  for (const send of [page, ...spare, browser]) send?.close()
+  server.closeAllConnections(); server.close()
+  await own?.close()
 })

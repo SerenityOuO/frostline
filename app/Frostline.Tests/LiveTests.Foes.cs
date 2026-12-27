@@ -141,17 +141,17 @@ public static partial class LiveTests
     [Test("配隊友：選定後從候補席加手上這位挑最配的，說得出隊友缺什麼；換到手上之後就是手上這位；候補席變了跟著變")]
     public static async Task PairBench()
     {
-        await using var rig = await Rig.StartAsync(s => s with { FitMates = false });
+        await using var rig = await Rig.StartAsync();
         Pairing(rig);
         await rig.PushAsync(Picked(100, 20, 10, 30));
         await rig.PassAsync(200);
-        Check.Equal("20 10*＋ 30｜100｜0 0 0 0 0｜magic,frontline", Pairs(rig), "勝率最低的坦克最配");
+        Check.Equal("20 10*＋ 30｜100｜0 30 20 0 0｜magic,frontline", Pairs(rig), "勝率最低的坦克最配");
         await rig.PushAsync(Picked(10, 20, 100, 30));
         await rig.PassAsync(200);
-        Check.Equal("20 100 30｜10*＋｜0 0 0 0 0｜magic,frontline", Pairs(rig), "換過去了");
+        Check.Equal("20 100 30｜10*＋｜0 30 20 0 0｜magic,frontline", Pairs(rig), "換過去了");
         await rig.PushAsync(Picked(100, 20, 30));
         await rig.PassAsync(200);
-        Check.Equal("20 30*＋｜100｜0 0 0 0 0｜magic,frontline", Pairs(rig), "坦克被隊友拿走");
+        Check.Equal("20 30*＋｜100｜0 20 0 0 0｜magic,frontline", Pairs(rig), "坦克被隊友拿走");
         await rig.PushAsync(Picked(100, 77));
         await rig.PassAsync(200);
         Check.Equal("77｜100*＋｜0 0 0 0 0｜magic,frontline", Pairs(rig), "候補席只有沒資料的");
@@ -160,29 +160,26 @@ public static partial class LiveTests
         Check.True(rig.Live.Current is { Lacks.Count: 0 } && rig.Live.Current.Teams.SelectMany(t => t.Players).All(p => p.Swap is null && p.Champion is null), "載入後都收掉");
     }
 
-    [Test("配隊友：看自己、看隊友是兩個開關，預設都開；改了馬上變，不用等下一局；不必換的隊友也說得出來")]
+    [Test("配隊友：和選角評級同一個開關，預設開；改了馬上變，不用等下一局；不必換的隊友也說得出來")]
     public static async Task PairSettings()
     {
         await using var rig = await Rig.StartAsync();
         Pairing(rig);
         await rig.PushAsync(Picked(100, 20, 10, 30));
-        async Task<string> With(bool mine, bool mates)
+        async Task<string> With(bool on)
         {
-            rig.Settings.Update(s => s with { FitMine = mine, FitMates = mates });
+            rig.Settings.Update(s => s with { OverlaySelect = on });
             await rig.PassAsync(200);
             return Pairs(rig);
         }
         // 手上這位就最配，不必換的隊友
         string Stays() => string.Join(' ', rig.Live.Current.Teams[0].Players.Select(p => p.Champion is { Fits: true } ? 1 : 0));
         await rig.PassAsync(200);
-        Check.Equal((true, true), (rig.Settings.Current.FitMine, rig.Settings.Current.FitMates), "預設");
-        Check.Equal(("20 10*＋ 30｜100｜0 30 20 0 0｜magic,frontline", "0 0 0 1 1"), (Pairs(rig), Stays()), "兩個都開：自己先拿坦克，隊友再拿勝率高的，剩下的不必換");
-        Check.Equal(("20 10 30*｜100｜0 30 20 0 0｜", "0 0 0 1 1"), (await With(false, true), Stays()), "只看隊友：自己的退回只看勝率，隊友不拿勝率比手上低的坦克");
-        Check.Equal(("20 10 30*｜100｜0 0 0 0 0｜", "0 0 0 0 0"), (await With(false, false), Stays()), "都關：和以前一樣");
-        Check.Equal(("20 10*＋ 30｜100｜0 0 0 0 0｜magic,frontline", "0 0 0 0 0"), (await With(true, false), Stays()), "只看自己");
+        Check.True(rig.Settings.Current.OverlaySelect, "預設");
+        Check.Equal(("20 10*＋ 30｜100｜0 30 20 0 0｜magic,frontline", "0 0 0 1 1"), (Pairs(rig), Stays()), "自己先拿坦克，隊友再拿勝率高的，剩下的不必換");
+        Check.Equal(("20 10 30*｜100｜0 0 0 0 0｜", "0 0 0 0 0"), (await With(false), Stays()), "關掉：只看勝率");
+        Check.Equal("20 10*＋ 30｜100｜0 30 20 0 0｜magic,frontline", await With(true), "打開又回來");
 
-        rig.Settings.Update(s => s with { FitMates = true });
-        await rig.PassAsync(200);
         var shown = JsonSerializer.SerializeToElement(rig.Live.Current, Json.Options);
         Check.Equal((true, """["magic","frontline"]"""), (shown.GetProperty("bench")[1].GetProperty("fits").GetBoolean(), shown.GetProperty("lacks").GetRawText()), "網頁看到的欄位");
         Check.Equal("""{"id":30,"name":"英雄30","tier":"T3","winRate":0.535,"rank":30,"best":false,"fits":false}""", shown.GetProperty("teams")[0].GetProperty("players")[1].GetProperty("swap").GetRawText());

@@ -733,7 +733,7 @@ public sealed class LiveCoordinator : IAsyncDisposable
     {
         if (Features.Ratings && round is { NeedsRating: true, Supported: true, Members.Count: > 0 }) Rate(round);
         round?.Suit(now.Worn, settings.Current.FoeDamage);
-        round?.Pair(now, settings.Current.FitMine, settings.Current.FitMates);
+        round?.Pair(now, settings.Current.OverlaySelect);
         foreach (var item in round?.Fit?.Unknown(now.Worn).Where(round.Unknown.Add) ?? []) Log.Info($"身上有統計裡沒有的裝備：{item}");
         var next = LiveView.Compose(now, round) with { Covered = windowMode == WindowMode.FullScreen && settings.Current.OverlayAugments };
         var bytes = Bytes(next);

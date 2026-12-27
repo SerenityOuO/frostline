@@ -56,10 +56,11 @@ public sealed partial class StatsSource : IStatsSource, IDisposable
     long _pressed; // 使用者什麼時候按了「更新數據」。在那之前十分鐘內問過的還算問過，沒問成的不算
     readonly ConcurrentDictionary<string, bool> _failed = new(); // 上次沒問到、或給的東西不能用的那幾站（記的是標記檔）
 
-    public StatsSource(ISettingsStore settings, HttpMessageHandler? handler = null)
+    /// <param name="polite">對真的網站要隔一下再問；只有測試的假網路不用</param>
+    public StatsSource(ISettingsStore settings, HttpMessageHandler? handler = null, bool polite = true)
     {
         _settings = settings;
-        _downloader = new Downloader(handler);
+        _downloader = new Downloader(handler, polite);
     }
 
     /// <summary>對局中設為真：下載中的立刻中斷，之後只用存過的檔案，沒有就回 null。</summary>

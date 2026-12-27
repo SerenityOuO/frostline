@@ -1,5 +1,5 @@
 // 小視窗的隊友頭像：選角時標英雄的 T 級，和候補席同一種寫法，指著看得到勝率
-import { hint } from './edge.mjs'
+import { hint, spread } from './edge.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { view, js, open, percent, point, push, size } from './edge.mjs'
@@ -36,7 +36,7 @@ const SWAPS = one => js(`(() => { const box = e => e.getBoundingClientRect(), ov
 test('隊友換成誰會更搭：滑鼠移到他身上才出現，掛在他的頭像角落，不蓋住他是誰，也不碰到旁邊的人和字；移開、不必換、開打後都沒有', async () => {
   ready()
   const mate = RARE.候補席有最配的.state.teams[0].players.findIndex(p => p.swap)
-  for (const [width, one] of [[380, '#crowd .who-is'], [460, '#crowd .who-is'], [880, '#crowd .who-is'], [1200, '.duel-row'], [1280, '.duel-row'], [1920, '.duel-row']]) {
+  await spread([[380, '#crowd .who-is'], [460, '#crowd .who-is'], [880, '#crowd .who-is'], [1200, '.duel-row'], [1280, '.duel-row'], [1920, '.duel-row']], async ([width, one]) => {
     await size(width, 860)
     await open('#/live', '.live')
     const him = `${one}:nth-of-type(${mate + 1})`, other = `${one}:nth-of-type(${mate + 2})`
@@ -58,7 +58,7 @@ test('隊友換成誰會更搭：滑鼠移到他身上才出現，掛在他的�
     assert.match(await words(mate + 1), /最配隊友，不用換/)
     await show('載入')
     assert.deepEqual(await SWAPS(one), [], `${width} 寬：開打之後`)
-  }
+  })
 })
 
 test('隊友的 T 級不會蓋到標題或旁邊的人，最窄的視窗也一樣', async () => {

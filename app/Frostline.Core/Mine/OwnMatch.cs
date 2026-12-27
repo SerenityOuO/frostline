@@ -36,11 +36,21 @@ public sealed record OwnMatch(long Id, int Queue, long At, int Seconds, Outcome 
     /// <summary>不到這麼多秒就結束的算重開。</summary>
     public const int Remade = 300;
 
+    /// <summary>哪個帳號打的，見 <see cref="MyGame.CodeOf"/>。</summary>
+    public string? By { get; init; }
+
     /// <summary>兩隊的人都在。最近幾場的清單裡，每一場只有自己。</summary>
     public bool Full => Fighters.Count > 1;
 
+    /// <summary>兩隊的人都寫了是誰，而且沒有自己。少寫一個就不算，不要猜。</summary>
+    internal static bool Without(JsonElement game, string me)
+    {
+        List<string?> people = [.. game.List("participantIdentities").Select(i => i.At("player").Text("puuid"))];
+        return people.Count > 1 && people.All(p => p is { } puuid && !Roster.IsBlank(puuid) && puuid != me);
+    }
+
     /// <summary>
-    /// 讀客戶端的一場。帳號編號只在這裡用來認出哪一位是自己，不留下來；別人的名字和編號完全不看。
+    /// 讀客戶端的一場。帳號編號只在這裡用來認出哪一位是自己，只留下看不出是誰的代碼；別人的名字和編號完全不看。
     /// 找不到自己、沒寫輸贏的回 null，不要猜。
     /// </summary>
     internal static OwnMatch? Read(JsonElement game, string me)
@@ -64,7 +74,7 @@ public sealed record OwnMatch(long Id, int Queue, long At, int Seconds, Outcome 
             score = score with { TeamKills = team.Sum(f => f.Kills), TeamDamage = team.Sum(f => f.Damage), Best = [.. Best()] };
         }
         var result = stats.Flag("gameEndedInEarlySurrender") || seconds < Remade ? Outcome.Remake : stats.Flag("win") ? Outcome.Win : Outcome.Loss;
-        return new(id, game.Int("queueId"), game.Long("gameCreation"), seconds, result, score, at, fighters);
+        return new(id, game.Int("queueId"), game.Long("gameCreation"), seconds, result, score, at, fighters) { By = MyGame.CodeOf(me) };
 
         IEnumerable<string> Best()
         {

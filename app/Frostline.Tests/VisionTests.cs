@@ -435,23 +435,28 @@ public static partial class VisionTests
     public static async Task NoGdiLeak()
     {
         // 真的去複製螢幕，但內容換成假的選擇畫面，兩種截圖（一條線、標題橫帶）都會跑到
-        var fake = new FakeScreen(1920, 1080);
-        fake.Show("斗內", "閃光俠", "寶石手套");
-        var reader = new AugmentReader(new RealCopy(fake), new CountingOcr().Load, new Clock());
-        for (var i = 0; i < 50; i++) await reader.ReadAsync(1, Known);
-        var (drawing, user) = (GetGuiResources(-1, 0), GetGuiResources(-1, 1));
-        for (var i = 0; i < 1000; i++)
+        // 每看一次都要等螢幕更新，所以分給四個一起看，一人 250 次
+        var screens = Enumerable.Range(0, 4).Select(_ => new FakeScreen(1920, 1080)).ToList();
+        var readers = screens.Select(s => new AugmentReader(new RealCopy(s), new CountingOcr().Load, new Clock())).ToList();
+        async Task LookAsync(int who, int times)
         {
-            if (i % 20 == 0) fake.Hide(); else if (i % 20 == 10) fake.Show(i % 40 == 10 ? "巨像之勇氣" : "斗內", "閃光俠", "寶石手套");
-            await reader.ReadAsync(1, Known);
+            var (fake, reader) = (screens[who], readers[who]);
+            for (var i = 0; i < times; i++)
+            {
+                if (i % 20 == 0) fake.Hide(); else if (i % 20 == 10) fake.Show(i % 40 == 10 ? "巨像之勇氣" : "斗內", "閃光俠", "寶石手套");
+                await reader.ReadAsync(1, Known);
+            }
         }
-        Check.True(fake.Bands >= 50, "標題橫帶也要有截到");
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(who => Task.Run(() => LookAsync(who, 50))));
+        var (drawing, user) = (GetGuiResources(-1, 0), GetGuiResources(-1, 1));
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(who => Task.Run(() => LookAsync(who, 250))));
+        Check.True(screens.Sum(s => s.Bands) >= 50, "標題橫帶也要有截到");
         Check.True(GetGuiResources(-1, 0) <= drawing, $"繪圖物件從 {drawing} 變成 {GetGuiResources(-1, 0)}");
         // 每條用過螢幕的執行緒，系統會替它留一個，執行緒收掉就還；真的有漏的話會多上千個
         Check.True(GetGuiResources(-1, 1) <= user + Environment.ProcessorCount, $"視窗物件從 {user} 變成 {GetGuiResources(-1, 1)}");
     }
 
-    [Test("看一次的時間：真的截圖加真的辨識，4K 畫面，每種情況的中位數都在 60 毫秒內；開著沒變的時候不到 3% 的處理器")]
+    [Test("看一次的時間：真的截圖加真的辨識，4K 畫面，每種情況的中位數都在 60 毫秒內；開著沒變的時候不到 3% 的處理器", Quiet = true)]
     public static async Task CostPerLook()
     {
         var perMs = CyclesPerMs();
@@ -766,7 +771,7 @@ public static partial class VisionTests
     /// <summary>用 GDI 畫字，裁到剛好有字的範圍。</summary>
     sealed unsafe partial record Ink(byte[] Mask, int Width, int Height)
     {
-        static readonly Dictionary<(string, int), Ink> Drawn = [];
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<(string, int), Ink> Drawn = [];   // 可能好幾個一起畫
 
         public static Ink Draw(string text, int size)
         {

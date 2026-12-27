@@ -21,7 +21,7 @@ readonly record struct Cut(double From, double To)
 /// </summary>
 static class Highlights
 {
-    /// <summary>官方的連殺規則：下一殺 10 秒內要接上，第五殺放寬到 30 秒。</summary>
+    /// <summary>官方的連殺規則：下一殺 10 秒內要接上，第五殺放寬到 30 秒，但對面有人復活就提早結束。</summary>
     const double StreakGap = 10, PentaGap = 30;
     /// <summary>兩次擊殺隔 12 秒以內算同一波團戰，剪成一段；但一段最多 40 秒，不然整場都黏在一起。</summary>
     const double SameFight = 12, LongestFight = 40;
@@ -48,22 +48,27 @@ static class Highlights
     static bool Joins(List<Kill> fight, Kill kill)
     {
         var gap = kill.Time - fight[^1].Time;
-        return CurrentStreak(fight) is var now && now is >= 1 and < 5 && gap <= (now == 4 ? PentaGap : StreakGap) // 連殺還沒斷，不能從中間切開
+        return CurrentStreak([.. fight, kill]) > 1 // 連殺還沒斷，不能從中間切開
             || (gap <= SameFight && kill.Time - fight[0].Time <= LongestFight);
     }
 
-    /// <summary>到最後一殺為止連了幾個。第六殺重新起算。</summary>
+    /// <summary>到最後一殺為止連了幾個。遊戲有說就照它的，沒說才自己數。第六殺重新起算。</summary>
     static int CurrentStreak(IEnumerable<Kill> kills) => Streaks(kills).LastOrDefault();
 
     static IEnumerable<int> Streaks(IEnumerable<Kill> kills)
     {
-        var (run, last) = (0, 0.0);
+        var run = new List<Kill>();
         foreach (var kill in kills)
         {
-            run = run is >= 1 and < 5 && kill.Time - last <= (run == 4 ? PentaGap : StreakGap) ? run + 1 : 1;
-            last = kill.Time;
-            yield return run;
+            if (!Follows(run, kill)) run.Clear();
+            run.Add(kill);
+            yield return kill.Told ?? run.Count;
         }
+
+        static bool Follows(List<Kill> run, Kill kill) => run.Count is >= 1 and < 5 && (kill.Told is { } told ? told == run.Count + 1
+            : run[^1].Told is null // 前一殺遊戲有說、這一殺沒說，就是斷了
+                && kill.Time - run[^1].Time <= (run.Count == 4 ? PentaGap : StreakGap)
+                && (run.Count < 4 || kill.Victim == "" || run.All(k => k.Victim != kill.Victim))); // 第五個是剛剛殺過的：他復活過了，不算五殺
     }
 
     static Moment Judge(List<Kill> kills, Match match, Burst? burst)

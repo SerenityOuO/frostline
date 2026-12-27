@@ -90,34 +90,38 @@ export function roll(el, to, format, duration = 420) {
   running.set(el, requestAnimationFrame(step))
 }
 
+// 換頁在動的時候整頁蓋著一層，點不到下面的東西。這時候按下去就直接到位，再把這一下交給真正點到的，不用等它播完。
+// 從按下去就要記著：放開時常常剛好動完，那時才看就會漏掉這一下。拖到別的地方才放開的不算
+const root = document.documentElement
+let playing = null, held = null
+root.addEventListener('pointerdown', e => { held = playing && e.target === root ? e : null; if (held) playing.skipTransition() })
+root.addEventListener('click', async e => {
+  if (!held || !e.isTrusted || e.target !== root || Math.hypot(e.clientX - held.clientX, e.clientY - held.clientY) > 8) return
+  held = null
+  await playing?.finished.catch(() => {})
+  document.elementFromPoint(e.clientX, e.clientY)?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, detail: 1 }))
+})
+
 // 換頁：讓被點的頭像直接長成下一頁的主角，基準線滑到新位置。
 // home：返回時主角要縮回新的這一頁的哪裡，換好頁才問。
 // 回傳的 rest(毫秒)：過這麼久就當作動完了，後面還要接著動的時候用
 let turns = 0
 export async function transition(update, shared, home) {
   if (!document.startViewTransition || still() || document.hidden) return update()
-  const root = document.documentElement, name = el => el.dataset.shared ?? 'portrait', mine = ++turns
+  const name = el => el.dataset.shared ?? 'portrait', mine = ++turns
   // 沒有東西要飛過去的，換快一點（base.css）：按了選單就是要看到那一頁
   if (shared || document.querySelector('#outlet [style*="view-transition-name"]')) delete root.dataset.plain
   else root.dataset.plain = ''
   if (shared) shared.style.viewTransitionName = name(shared)
   let nest = null
-  const vt = document.startViewTransition(async () => {
+  const vt = playing = document.startViewTransition(async () => {
     if (shared) shared.style.viewTransitionName = ''
     await update()
     nest = home?.()
     if (nest) { nest.style.viewTransitionName = name(nest); root.dataset.back = ''; delete root.dataset.plain }
   })
-  // 動的時候整頁蓋著一層，點不到下面的東西。這時候點了就直接到位，再把這一下交給真正點到的，不用等它播完
-  const tap = async e => {
-    if (e.target !== root || !e.isTrusted) return
-    vt.skipTransition()
-    await vt.finished.catch(() => {})
-    document.elementFromPoint(e.clientX, e.clientY)?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, detail: 1 }))
-  }
-  root.addEventListener('click', tap)
   vt.ready.catch(() => {})
-  const done = vt.finished.catch(() => {}).then(() => { root.removeEventListener('click', tap); if (mine === turns) delete root.dataset.plain; if (nest) { nest.style.viewTransitionName = ''; delete root.dataset.back } })
+  const done = vt.finished.catch(() => {}).then(() => { if (playing === vt) playing = null; if (mine === turns) delete root.dataset.plain; if (nest) { nest.style.viewTransitionName = ''; delete root.dataset.back } })
   await vt.updateCallbackDone
   return { rest: ms => new Promise(go => setTimeout(go, ms)).then(() => { vt.skipTransition(); return done }) }
 }

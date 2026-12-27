@@ -203,7 +203,7 @@ async Task Try(string name, Func<Task<string?>> body)
 }
 static void Same<T>(T expected, T actual, string what) { if (!EqualityComparer<T>.Default.Equals(expected, actual)) throw new InvalidOperationException($"{what}：應該是「{expected}」，結果是「{actual}」"); }
 static void True(bool ok, string what) { if (!ok) throw new InvalidOperationException(what); }
-static Match Played(params double[] kills) => new() { Champion = "雷茲", Alias = "Ryze", Kills = [.. kills.Select(t => new Kill(t, false, 0, "Garen"))] };
+static Match Played(params double[] kills) => new() { Champion = "雷茲", Alias = "Ryze", Kills = [.. kills.Select((t, i) => new Kill(t, false, 0, ((string[])["Garen", "Lux", "Ashe", "Jinx", "Vi"])[i % 5]))] };
 static Voice Quiet(List<string?>? problems = null) => new(_ => { }, why => { if (why is not null) problems?.Add(why); }, () => { });
 static async Task<string> RunTool(string program, params string[] arguments)
 {
@@ -332,6 +332,14 @@ await Task.WhenAll(
         Same("5連5殺15分", Look(10, 18, 26, 34, 63), "第五殺放寬到 30 秒");
         Same("4連4殺10分", Look(10, 18, 26, 34, 65), "第五殺超過 30 秒就斷，多的一殺不留");
         Same("5連6殺16分", Look(10, 12, 14, 16, 18, 20), "第六殺重新起算");
+        // 2026-12-26 真的打的一場：四殺後 28 秒，又殺了剛復活的那一個，遊戲沒有算五殺
+        string Who(int? told, params (double Time, string Victim)[] kills) => string.Join(' ', Highlights.Find(new() { Kills = [.. kills.Select((k, i) => new Kill(k.Time, false, 0, k.Victim, told is null ? null : i == 0 || i >= told ? null : i + 1))] }).Select(m => $"{m.Label}{m.Kills.Count}"));
+        (double, string)[] four = [(10, "JarvanIV"), (16.6, "Vladimir"), (24.8, "AurelionSol"), (25.6, "Lillia")];
+        Same("四殺4", Who(null, [.. four, (53.6, "JarvanIV")]), "第五個是復活過的，不算五殺");
+        Same("五殺5", Who(null, [.. four, (53.6, "Garen")]), "第五個是還沒死過的");
+        Same("四殺4", Who(4, [.. four, (53.6, "Garen")]), "遊戲說只到四殺，就照遊戲的");
+        Same("五殺5", Who(5, [.. four, (53.6, "JarvanIV")]), "遊戲說是五殺，就照遊戲的");
+        Same("雙殺3", Who(2, [(10, "Garen"), (15, "Lux"), (24, "Ashe")]), "還在 10 秒內，可是遊戲沒說是三殺；一樣是同一波");
         Same("3連3殺6分 2連2殺3分", Look(10, 12, 16, 60, 65), "兩波分開");
         return null;
     }),
@@ -436,6 +444,8 @@ await Task.WhenAll(
         game.Kill(50, "敵人甲", "隊友"); game.Kill(51, "敵人甲", "隊友"); game.Kill(52, "敵人甲", FakeGame.Me); // 開程式以前就發生的
         game.Kill(101, FakeGame.Me, "敵人甲", "隊友");
         game.Kill(101.5, FakeGame.Me, "敵人乙");
+        game.Multikill(101.5, FakeGame.Me, 2);
+        game.Multikill(101.5, "敵人甲", 5);   // 別人的不算
         game.Ace(101.6, "ORDER");
         game.Ace(101.7, "CHAOS");
         game.Watching = true;
@@ -453,6 +463,7 @@ await Task.WhenAll(
         True(Math.Abs(match.Kills[0].Time - (begun + 1)) < 0.05, $"第一殺的時間差了 {match.Kills[0].Time - begun - 1:0.000} 秒");
         Same((false, 3, "Kayle"), (match.Kills[0].Alone, match.Kills[0].EndedStreak, match.Kills[0].Victim), "第一殺有人幫忙、終結三連殺");
         Same((true, 0, "Garen"), (match.Kills[1].Alone, match.Kills[1].EndedStreak, match.Kills[1].Victim), "第二殺");
+        Same((null, 2), (match.Kills[0].Told, match.Kills[1].Told), "遊戲說的連殺");
         Same((1, 1), (match.Deaths.Count, match.Aces.Count), "死亡和團滅");
         // 暫停 1 秒，之後的時間還是要準
         var stopped = game.Time();

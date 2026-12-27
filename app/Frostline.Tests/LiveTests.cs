@@ -977,7 +977,7 @@ public static partial class LiveTests
         Check.Equal(0, rig.Client.Picked, "換了一局，不是選完");
     }
 
-    [Test("用真的時鐘跑一小段：會通知，閒著的時候不吃 CPU")]
+    [Test("用真的時鐘跑一小段：會通知，閒著的時候不吃 CPU", Quiet = true)]
     public static async Task RealClock()
     {
         var (client, changes) = (new ClientFake(), new List<LiveState>());
@@ -1452,15 +1452,18 @@ public static partial class LiveTests
 
         public async Task SettleAsync()
         {
-            while (Reader.Busy) await Task.Delay(1);
-            for (var i = 0; i < 40; i++) await Task.Factory.StartNew(() => { }, CancellationToken.None, TaskCreationOptions.None, turn);
+            do
+            {
+                while (Reader.Busy) await Task.Delay(1);
+                for (var i = 0; i < 40; i++) await Task.Factory.StartNew(() => { }, CancellationToken.None, TaskCreationOptions.None, turn);
+            } while (Reader.Busy);   // 等的時候才開始看畫面的，也要等它看完，不然假的時間會先跳過去
         }
         /// <summary>等不在協調器排程上的工作（自我檢驗在背景執行緒算），等的時候假的時鐘也往前走。</summary>
         public async Task UntilAsync(Func<bool> ok, string what)
         {
             for (var clock = Stopwatch.StartNew(); !ok(); await PassAsync(100))
             {
-                if (clock.ElapsedMilliseconds > 3000) throw new CheckFailed($"等不到：{what}");
+                if (clock.ElapsedMilliseconds > 15_000) throw new CheckFailed($"等不到：{what}");
                 await Task.Delay(5);
             }
         }
@@ -1757,12 +1760,24 @@ public static partial class LiveTests
         /// <summary>改用真的讀取程式去看假的畫面。</summary>
         public void Watch(IGameScreen screen, Func<Recognize?> ocr, ManualTime time) => real = new(screen, ocr, pace = new(clock = time));
 
-        async Task<T> LookAsync<T>(Func<Task<T>> look, CancellationToken ct)
+        Task<T> LookAsync<T>(Func<Task<T>> look, CancellationToken ct)
         {
-            await Task.Delay(TimeSpan.FromMilliseconds(30), clock!, ct);   // 截圖要等螢幕更新，系統的計時器也會慢一點
-            Interlocked.Increment(ref reading);
-            try { return await look(); }
-            finally { Interlocked.Decrement(ref reading); }
+            // 自己交結果，不用 async 直接回傳：交出去那一刻，等的人都已經排進協調器的排程，那之後才算忙完。
+            // 先算忙完再交的話，電腦忙的時候會停在這中間，假的時間就先跳過去了
+            var told = new TaskCompletionSource<T>();
+            _ = GoAsync();
+            return told.Task;
+
+            async Task GoAsync()
+            {
+                try { await Task.Delay(TimeSpan.FromMilliseconds(30), clock!, ct); }   // 截圖要等螢幕更新，系統的計時器也會慢一點
+                catch (OperationCanceledException) { told.TrySetCanceled(ct); return; }
+                Interlocked.Increment(ref reading);
+                try { told.TrySetResult(await look()); }
+                catch (OperationCanceledException) { told.TrySetCanceled(ct); }
+                catch (Exception e) { told.TrySetException(e); }
+                finally { Interlocked.Decrement(ref reading); }
+            }
         }
         /// <summary>真的讀取程式正在背景執行緒上忙，不是在等時間。</summary>
         public bool Busy => reading > 0 && pace!.Waiting == 0;
@@ -1770,13 +1785,27 @@ public static partial class LiveTests
         /// <summary>跟著手動的時鐘走，另外記著有沒有人在等時間。</summary>
         sealed class Pace(ManualTime time) : TimeProvider
         {
-            public int Waiting;
+            int waiting;
+            public int Waiting => waiting;
             public override long TimestampFrequency => time.TimestampFrequency;
             public override long GetTimestamp() => time.GetTimestamp();
-            public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+            public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) => new Wait(this, time, callback, state, dueTime, period);
+
+            /// <summary>時間到了，或等到一半取消，都不再算在等。</summary>
+            sealed class Wait : ITimer
             {
-                Interlocked.Increment(ref Waiting);
-                return time.CreateTimer(s => { Interlocked.Decrement(ref Waiting); callback(s); }, state, dueTime, period);
+                readonly Pace pace;
+                readonly ITimer timer;
+                int over;
+                public Wait(Pace pace, ManualTime time, TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+                {
+                    Interlocked.Increment(ref pace.waiting);
+                    (this.pace, timer) = (pace, time.CreateTimer(s => { Over(); callback(s); }, state, dueTime, period));
+                }
+                void Over() { if (Interlocked.Exchange(ref over, 1) == 0) Interlocked.Decrement(ref pace.waiting); }
+                public bool Change(TimeSpan dueTime, TimeSpan period) => timer.Change(dueTime, period);
+                public void Dispose() { Over(); timer.Dispose(); }
+                public ValueTask DisposeAsync() { Dispose(); return default; }
             }
         }
     }

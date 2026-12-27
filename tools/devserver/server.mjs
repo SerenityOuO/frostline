@@ -76,7 +76,7 @@ async function taiwan(path) {
 }
 
 // 和 Contracts.cs 的 Settings 一樣
-let settings = { bracket: 'all', theme: 'system', version: 'latest', motion: 'on', font: 'sans', zoom: 100, autoAccept: false, overlaySelect: true, fitMine: true, fitMates: true, foeDamage: true, writeBuilds: true, overlayAugments: true, augmentStyle: 'number', tierNames: 'words', overlayRatings: true, idleFill: false, startWithWindows: false, sleepInGame: true, clips: false, clipStreak: 1, clipFolders: [], clipSounds: ['League of Legends'], clipMic: false, clipHeight: 1080, clipLimit: 20, installDirectory: null, overlayPosition: null }
+let settings = { bracket: 'all', theme: 'system', version: 'latest', motion: 'on', font: 'sans', zoom: 100, autoAccept: false, overlaySelect: true, foeDamage: true, writeBuilds: true, overlayAugments: true, augmentStyle: 'number', tierNames: 'words', overlayRatings: true, idleFill: false, startWithWindows: false, sleepInGame: true, clips: false, clipStreak: 1, clipFolders: [], clipSounds: ['League of Legends'], clipMic: false, clipHeight: 1080, clipLimit: 20, installDirectory: null, overlayPosition: null }
 
 // 影片和聲音要能只拿一段，不然拖不動
 function part(req, res, type, body) {

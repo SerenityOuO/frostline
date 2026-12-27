@@ -212,7 +212,7 @@ public static partial class AppTests
         var window = Overlays().Single();
         Pump(TimeSpan.FromMilliseconds(500));
         var (took, inTurn) = (long.MaxValue, false);
-        for (var i = 1; i <= 5; i++)   // 電腦忙的時候會慢，取最快的一次
+        for (var i = 1; i <= 15 && !(inTurn && took < 380); i++)   // 電腦忙的時候會慢，取最快的一次；夠快了就不用再試
         {
             var next = Cards(true, true, true);
             c.Update(next with { Augments = next.Augments! with { Offers = [.. next.Augments.Offers.Select(o => o with { Id = o.Id + i * 10_000 })] } });
@@ -234,7 +234,7 @@ public static partial class AppTests
         c.Update(Cards(true, true, true));
         var window = Overlays().Single();
         var labels = Labels(window);
-        Pump(TimeSpan.FromMilliseconds(500));
+        Let(500);
         Check.True(labels.Count == 3 && labels.All(l => l.Opacity == 1 && Whole(l)), "三張都出現");
 
         var middle = 0.0;
@@ -249,20 +249,20 @@ public static partial class AppTests
         Check.True(middle is >= .1 and <= .9, "正在淡出");
         c.Update(Cards(true, true, true));
         Check.Near(middle, labels[0].Opacity, .02, "從現在的濃淡折返，不可以先跳到全亮或全暗");
-        Pump(TimeSpan.FromMilliseconds(250));
+        Let(250);
         Check.True(window.IsVisible && labels.All(l => l.Opacity == 1), "先前那次淡出不可以事後才把視窗藏起來");
 
         for (var i = 0; i < 10; i++) { c.Update(Cards(i % 2 == 1, i % 2 == 1, i % 2 == 1)); Pump(TimeSpan.FromMilliseconds(25)); }
-        Pump(TimeSpan.FromMilliseconds(250));
+        Let(250);
         Check.True(Overlays().Single() == window && window.IsVisible && Labels(window).SequenceEqual(labels) && labels.All(l => l.Opacity == 1), "還是同一個視窗、同樣三塊");
 
         c.Update(Cards(false, false, false));
-        Pump(TimeSpan.FromMilliseconds(250));
+        Let(250);
         Check.True(!window.IsVisible && labels.All(l => l.Opacity == 0), "淡完就藏起來");
         c.Update(Cards(true, true, true));
         Check.True(window.IsVisible && Overlays().Single() == window, "再打開用同一個");
         c.Update(Sample(GamePhase.Game));
-        Pump(TimeSpan.FromMilliseconds(250));
+        Let(250);
         Check.True(!window.IsVisible && Overlays().Single() == window, "選完也是先藏起來");
         c.Update(Sample(GamePhase.Ended));
         Check.Equal(0, Overlays().Count, "離開對局才關掉");
@@ -274,7 +274,7 @@ public static partial class AppTests
         try
         {
             c.Update(Cards(true, true, true));
-            Pump(TimeSpan.FromMilliseconds(500));
+            Let(500);
             var before = Overlays().Single();
             var said = Labels(before).Select(Said).ToList();
             var looks = new HashSet<string>();
@@ -282,7 +282,7 @@ public static partial class AppTests
             {
                 Palette.UseFont(font);
                 c.Recast();
-                Pump(TimeSpan.FromMilliseconds(500));
+                Let(500);
                 var now = Overlays().Single(w => w != before);
                 before = now;
                 var labels = Labels(now);
@@ -338,7 +338,7 @@ public static partial class AppTests
         Check.True(Labels(window).Count == 3 && !Labels(window).Contains(middle) && Labels(window)[2].Opacity == 1, "換成新的那張");
     });
 
-    [Test("海克斯標籤：4K 大小真的淡出、淡入要多久、用多少處理器")]
+    [Test("海克斯標籤：4K 大小真的淡出、淡入要多久、用多少處理器", Quiet = true)]
     public static void LabelsFadeTime() => WithLabels(c =>
     {
         LiveState Big(bool here)

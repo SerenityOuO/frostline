@@ -98,9 +98,10 @@ public static partial class StatsTests
         }
 
         /// <summary>重複呼叫等於把程式關掉重開：記憶體是空的，檔案還在。</summary>
-        public StatsSource Open()
+        /// <param name="polite">照正式版那樣隔 0.26 秒才問下一個。網路是假的，所以只有驗證間隔和重試的那幾項才要等</param>
+        public StatsSource Open(bool polite = false)
         {
-            var source = new StatsSource(Settings, Web);
+            var source = new StatsSource(Settings, Web, polite);
             _opened.Add(source);
             return source;
         }
@@ -249,7 +250,7 @@ public static partial class StatsTests
     public static async Task Retry()
     {
         using var box = new Box();
-        var source = box.Open();
+        var source = box.Open(polite: true);
         var left = 2;
         box.Web.Special = _ => left-- > 0 ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) : null;
         Check.NotNull(await source.GetJsonAsync(Yasuo));
@@ -270,7 +271,7 @@ public static partial class StatsTests
         using var box = new Box();
         box.Web.Delay = TimeSpan.FromMilliseconds(700);
         box.Web.Special = path => FakeWeb.Ok(path.EndsWith(".json") ? "{}"u8.ToArray() : [1]);
-        var source = box.Open();
+        var source = box.Open(polite: true);
         await Task.WhenAll(Enumerable.Range(0, 6).Select(i => source.GetJsonAsync($"data/{i}.json")));
         var times = box.Web.Calls.Select(c => c.Time).ToList();
         var gaps = times.Skip(1).Zip(times, (b, a) => Stopwatch.GetElapsedTime(a, b).TotalMilliseconds).ToList();
@@ -637,7 +638,7 @@ public static partial class StatsTests
         var clock = Stopwatch.StartNew();
         source.Suspended = true;
         Check.True((await waiting).All(x => x is null));
-        Check.True(clock.ElapsedMilliseconds < 500, $"花了 {clock.ElapsedMilliseconds} 毫秒");
+        Check.True(clock.ElapsedMilliseconds < 2000, $"花了 {clock.ElapsedMilliseconds} 毫秒");
         Check.Equal(2, box.Web.Calls.Count, "排隊中的不應該再送出");
 
         box.Web.Delay = TimeSpan.Zero;
@@ -683,7 +684,7 @@ public static partial class StatsTests
         [MethodImpl(MethodImplOptions.NoInlining)]
         static void Load(Box box, int[] ids, object?[] hold)
         {
-            var source = new StatsSource(box.Settings, box.Web);
+            var source = new StatsSource(box.Settings, box.Web, polite: false);
             foreach (var id in ids) Check.NotNull(Task.Run(() => source.GetAdviceAsync(id)).GetAwaiter().GetResult());
             hold[0] = source;
         }

@@ -289,7 +289,7 @@ public static partial class LiveTests
         await rig.EnterGameAsync();
         await rig.MomentAsync(new(1, 3, true, true));
         await rig.PassAsync(2000);
-        Check.True(rig.Live.Current.Augments is { Offers: [{ Here: true }, { Here: true }, { Here: true }] }, "一開始三張都有標籤");
+        await rig.UntilAsync(() => rig.Live.Current.Augments is { Offers: [{ Here: true }, { Here: true }, { Here: true }] }, "一開始三張都有標籤");
 
         // 畫面照 curve 變，回報從「剩 seen 這麼多」（打開時看外框）到「每一張標籤都通知要變成 here」過了幾毫秒
         await test(rig, screen, async (curve, seen, here) =>

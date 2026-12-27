@@ -46,7 +46,8 @@ sealed class LiveGame : IDisposable
     }
 
     /// <summary>遊戲寫的是 game_character_displayname_MonkeyKing，只要最後那一段。</summary>
-    static string Alias(JsonNode? player) => player?["rawChampionName"]?.ToString().Split('_')[^1] ?? "";
+    /// <summary>「game_character_displayname_Ryze」的 Ryze。有的英雄後面還多一段「_Name」，不去掉的話頭像會是空的，不同的英雄也會被當成同一個。</summary>
+    static string Alias(JsonNode? player) => player?["rawChampionName"]?.ToString().Split('_') switch { [.., { Length: > 0 } who, "Name"] => who, [.., var last] => last, _ => "" };
 
     /// <summary>同一個人在不同地方會用不同的名字出現，全部都認。</summary>
     static HashSet<string> Names(JsonNode? player)
@@ -129,6 +130,9 @@ sealed class LiveGame : IDisposable
                 match.Deaths.Add(time);
                 match.Health.RemoveAll(h => h.Time >= time);
                 (fell, rises, again) = (time, double.MaxValue, 0);
+                break;
+            case "Multikill" when me.Contains(happened["KillerName"]?.ToString() ?? "") && match.Kills is [.., var latest] && Math.Abs(latest.Time - time) < .5:
+                match.Kills[^1] = latest with { Told = (int)Number(happened["KillStreak"]) };
                 break;
             case "Ace" when happened["AcingTeam"]?.ToString() == team: match.Aces.Add(time); break;
             case "GameEnd": match.Result = happened["Result"]?.ToString() ?? ""; break;

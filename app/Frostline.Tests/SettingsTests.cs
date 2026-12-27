@@ -31,15 +31,15 @@ public static class SettingsTests
         }
     }
 
-    [Test("跟著對面換防禦裝、標自己該換誰、看隊友該換誰預設都開；改了重開還在，型別不對不理")]
+    [Test("跟著對面換防禦裝、選角的評級和最配隊友預設都開；改了重開還在，型別不對不理，以前分開的兩個開關也不理")]
     public static void HelpersSaved()
     {
         var file = NewFile();
         var store = new SettingsStore(file);
-        Check.True(store.Current is { FoeDamage: true, FitMine: true, FitMates: true });
-        store.Patch(Parse("""{"foeDamage":false,"fitMine":false,"fitMates":false}"""));
-        store.Patch(Parse("""{"foeDamage":1,"fitMine":"true","fitMates":null}"""));
-        Check.True(new SettingsStore(file).Current is { FoeDamage: false, FitMine: false, FitMates: false });
+        Check.True(store.Current is { FoeDamage: true, OverlaySelect: true });
+        store.Patch(Parse("""{"foeDamage":false,"overlaySelect":false,"fitMine":true,"fitMates":true}"""));
+        store.Patch(Parse("""{"foeDamage":1,"overlaySelect":"true"}"""));
+        Check.True(new SettingsStore(file).Current is { FoeDamage: false, OverlaySelect: false });
     }
 
     [Test("只改有給的欄位，重開後還在，不留暫存檔")]

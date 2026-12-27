@@ -1,11 +1,11 @@
 using System.Collections.Concurrent;
 using System.Net;
-using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Frostline.App;
 using Frostline.Configuration;
+using Frostline.Mock;
 using Frostline.Update;
 
 namespace Frostline.Tests;
@@ -18,7 +18,7 @@ public static partial class UpdateTests
     /// <summary>假的發行頁。照 GitHub 的樣子回答，也可以故意斷線、給錯檢查碼。</summary>
     sealed class FakeReleases : IDisposable
     {
-        readonly HttpListener listener = new();
+        readonly HttpListener listener;
         public Uri Base { get; }
         public string? Tag = "v0.2.0";
         public byte[] Setup = RandomNumberGenerator.GetBytes(3_000_000);
@@ -32,12 +32,7 @@ public static partial class UpdateTests
 
         public FakeReleases()
         {
-            using var probe = new TcpListener(IPAddress.Loopback, 0);
-            probe.Start();
-            Base = new($"http://127.0.0.1:{((IPEndPoint)probe.LocalEndpoint).Port}/");
-            probe.Stop();
-            listener.Prefixes.Add(Base.AbsoluteUri);
-            listener.Start();
+            (listener, Base) = MockServer.Listen();
             _ = Task.Run(async () => { try { while (true) _ = AnswerAsync(await listener.GetContextAsync()); } catch (Exception) { } });
         }
 
@@ -97,7 +92,7 @@ public static partial class UpdateTests
     static string Installer(string folder, string version = "0.2.0") => Path.Combine(folder, $"Frostline-Setup-{version}.exe");
     static string[] Files(string folder) => Directory.Exists(folder) ? [.. Directory.GetFiles(folder).Select(f => Path.GetFileName(f)!).Order()] : [];
     static async Task<bool> RunAsync(Updater updater, bool asked = false) => await updater.AskAsync(asked) && await updater.FetchAsync(asked);
-    static Task Until(Func<bool> ok, string what) => ClientTests.Wait(ok, what, 10);
+    static Task Until(Func<bool> ok, string what) => ClientTests.Wait(ok, what);
 
     // ───────────── 讀發行頁 ─────────────
 

@@ -12,6 +12,8 @@ namespace Frostline.App.Overlay;
 sealed class OverlayController : IDisposable
 {
     const int HotKeyId = 1;
+    /// <summary>Alt+`，按住不重複。整台電腦只有一份，所以測試一起跑時每個行程會換成自己的。</summary>
+    internal static (uint Modifiers, uint Key) HotKey = (0x4001, 0xC0);
     readonly ISettingsStore settings;
     readonly nint hotKeyWindow;
     readonly Func<PixelRect?> gameArea;
@@ -276,7 +278,7 @@ sealed class OverlayController : IDisposable
     {
         if (on == hotKey || on && hotKeyRefused) return;
         if (!on) { Native.UnregisterHotKey(hotKeyWindow, HotKeyId); hotKey = false; return; }
-        hotKey = Native.RegisterHotKey(hotKeyWindow, HotKeyId, 0x4001 /* Alt，按住不重複 */, 0xC0 /* ` */);
+        hotKey = Native.RegisterHotKey(hotKeyWindow, HotKeyId, HotKey.Modifiers, HotKey.Key);
         if (hotKey) return;
         hotKeyRefused = true; // 記一次就好，不要每次更新都重試、重寫紀錄
         Log.Warn($"Alt+` 被別的程式占用，這次不能用快速鍵叫出浮窗（錯誤 {Marshal.GetLastWin32Error()}）");

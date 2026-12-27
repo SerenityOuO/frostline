@@ -17,7 +17,8 @@
 .form-say { display: grid; grid-template-rows: 1fr auto 1fr; height: 172px; } .form-say h2 { align-self: end; font-size: var(--t-m); color: var(--ink-2); }
 .form-rate { display: flex; align-items: baseline; font: 700 var(--t-hero)/1.1 var(--font-num); letter-spacing: -.01em; } .form-rate b { font: inherit; font-variant-numeric: normal; } .form-rate small { font: 600 .42em/1 var(--font-num); color: var(--ink-2); margin-left: 4px; }
 .form-say p:last-child { display: flex; align-items: baseline; gap: var(--s4); font-size: var(--t-l); line-height: 1.6; white-space: nowrap; } .form.unknown { grid-template-columns: minmax(0, 1fr); } .form.unknown .form-say { display: none; }
-.trail.few { height: 172px; container-type: inline-size; } .trail.few .beat { --face: clamp(22px, 100cqw / var(--few) - 3px, 34px); flex: 1 1 0; min-width: 0; max-width: 78px; }
+.trail.few { height: 172px; container-type: inline-size; } .form .trail { height: 172px; } .form [hidden] { display: none; } .form-say .seg { align-self: end; justify-self: start; margin: 0 0 var(--s1) -11px; } .form-say .seg label { font-size: var(--t-m); }
+.trail.few .beat { --face: clamp(22px, 100cqw / var(--few) - 3px, 34px); flex: 1 1 0; min-width: 0; max-width: 78px; }
 .trail.few .beat-face { left: calc(50% - var(--face) / 2); top: calc(50% - var(--face) / 2 + var(--y)); width: var(--face); height: var(--face); }
 .beat-run { position: absolute; right: 3px; width: calc(var(--n) * 100% - 6px); padding-top: 7px; border-top: 2px solid var(--c); font: 600 var(--t-m)/1.2 var(--font-num); color: var(--ink); text-align: right; white-space: nowrap; pointer-events: none; }
 .beat-run[data-result="loss"] { top: calc(50% + 54px); } .beat-run[data-result="win"] { bottom: calc(50% + 54px); padding: 0 0 7px; border: solid var(--c); border-width: 0 0 2px; }
@@ -57,6 +58,9 @@
 .loadout { display: grid; gap: 5px; } .loadout-augs, .loadout-items { display: flex; flex-wrap: wrap; gap: 4px; } .game .loadout-augs .aug { border-radius: 8px; } .game .loadout-augs img { border-radius: 6px; } .game .loadout-items .missing { width: 30px; height: 30px; }
 .game-time { text-align: right; }
 .game[data-result="remake"] .game-head > :not(.game-over, .game-time) { opacity: .45; }
+/* 認不出是哪個帳號打的，才問一次 */
+.whose { margin: 0 0 var(--s4); font-size: var(--t-m); } .whose-ask { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s5); min-height: 34px; } .whose-all { display: flex; gap: var(--s4); } .whose [hidden] { display: none; }
+.whose .others { margin-top: var(--s2); } .whose .wipe-list { max-height: 308px; overflow-y: auto; } .whose-one { display: flex; gap: var(--s4); }
 .games-none { margin-top: var(--s4); color: var(--ink-2); } .games-none:empty { display: none; } .bare :is(.halves, .games-bar, .records) { display: none; }
 
 /* 點開：先看自己的，再看兩隊 */
@@ -79,7 +83,7 @@
 
 /* 放到最大：海克斯和裝備排成一行，兩隊左右並排 */
 @container games (min-width: 1200px) {
-  .form-say, .trail.few { height: 200px; } .trail.few .beat { --face: 44px; } .beat-run[data-result="loss"] { top: calc(50% + 66px); } .beat-run[data-result="win"] { bottom: calc(50% + 66px); }
+  .form-say, .form .trail { height: 200px; } .trail.few .beat { --face: 44px; } .beat-run[data-result="loss"] { top: calc(50% + 66px); } .beat-run[data-result="win"] { bottom: calc(50% + 66px); }
   .records { gap: var(--s2) var(--s6); } .favs { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); } .halves { column-gap: var(--s7); margin-top: var(--s5); }
   .game-head { grid-template-columns: 72px 50px minmax(90px, 2fr) minmax(130px, 2fr) minmax(130px, 2fr) minmax(200px, 3fr) auto 48px; column-gap: var(--s5); }
   .game-marks { display: flex; flex-wrap: wrap; gap: 2px var(--s4); } .game-head > .loadout { display: flex; align-items: center; gap: var(--s5); } .game-head .loadout-augs { width: 200px; justify-content: flex-end; } .game-head .loadout-items { width: 200px; }
@@ -100,7 +104,7 @@
 /* 小視窗 */
 @container games (max-width: 520px) {
   .records { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4) var(--s3); }
-  .form { grid-template-columns: minmax(0, 1fr); margin-top: var(--s4); } .form-say { grid-template: "many many" "rate total" "rate mean" / auto 1fr; height: auto; column-gap: var(--s4); } .form-say h2 { grid-area: many; } .form-rate { grid-area: rate; } .form-say p:last-child { display: contents; }
+  .form { grid-template-columns: minmax(0, 1fr); margin-top: var(--s4); } .form-say { grid-template: "many many" "rate total" "rate mean" / auto 1fr; height: auto; column-gap: var(--s4); } .form-say :is(h2, .seg) { grid-area: many; } .form-rate { grid-area: rate; } .form-say p:last-child { display: contents; }
   .games-total { grid-area: total; align-self: end; font-size: var(--t-l); line-height: 1.5; } .games-total + .num { grid-area: mean; font-size: var(--t-l); line-height: 1.5; }
   /* 擠不下 20 場：留最近的，前面的往左淡出去。連勝標在上面、連敗標在下面，另一邊不用留位置 */
   .trail.few { margin-top: -16px; } .trail.few:has(.beat-run[data-result="win"]) { margin: 8px 0 -16px; }

@@ -219,7 +219,7 @@ public sealed class Updater : IDisposable
             try
             {
                 var sha = await LoadAsync(release, both.Token);
-                lock (gate) { saved = saved with { Sha = sha }; Save(); }
+                lock (gate) { (saved, progress) = (saved with { Sha = sha }, null); Save(); }   // 一起變，不會看到「準備好了」卻還有進度
                 Log.Info($"新版 {release.Version} 下載好了，檢查碼正確");
                 return true;
             }

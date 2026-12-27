@@ -1,5 +1,6 @@
-// 戰績：自己打過的每一場。最上面是近 20 場贏幾成、排在同一條線上；再來是常玩的英雄、哪張海克斯贏得多；下面一場一列，點開看兩隊。
+// 戰績：自己打過的每一場。最上面是贏幾成、排在同一條線上；再來是常玩的英雄、哪張海克斯贏得多；下面一場一列，點開看兩隊。
 // 按一位英雄或一張海克斯，等於替你把名字打進搜尋框，只看有它的場次；再按一次放開。
+// 「近 20 場」和「全部」按了整頁一起換；只有個人紀錄（最高傷害那幾個）一直看全部。
 import { append, arrange, h, sign } from '../core/dom.js'
 import { api, res } from '../core/data.js'
 import { hear } from '../core/host.js'
@@ -8,9 +9,10 @@ import { big, clock, int, pct, when } from '../core/format.js'
 import { field, segmented } from '../ui/controls.js'
 import { augFace, itemFace } from '../ui/things.js'
 import { tooltip } from '../ui/tooltip.js'
-import { bests, ending, face, kda, marks, myGames, played, score, settling, tally, tell, time, trail } from '../ui/games.js'
+import { bests, ending, face, kda, marks, played, score, settling, tally, tell, time, trail } from '../ui/games.js'
+import { whose } from '../ui/whose.js'
 
-const PAGE = 20, RECENT = 20   // 一次列幾場；最上面算最近幾場
+const PAGE = 20, RECENT = 20   // 一次列幾場；「近 20 場」是幾場
 const ENOUGH = 10              // 同一張海克斯選過這麼多場才寫勝率，不然只寫幾勝幾敗，不把幾場的運氣講成結論
 const MARKS = 3                // 一列最多寫幾個特別的地方，其他的點開看
 const SIGNS = {
@@ -66,16 +68,23 @@ function favorites(title, unit, name, pic, choose) {
 }
 
 export default async function games() {
-  const [champions, augments, items, styles, first] = await Promise.all([res('champions'), res('augments'), res('items'), res('archetypes').catch(() => ({})), myGames()])
-  let all = first, shown = PAGE
+  const [champions, augments, items, styles, first] = await Promise.all([res('champions'), res('augments'), res('items'), res('archetypes').catch(() => ({})), api('games')])
+  let all = first.games, shown = PAGE
   const want = { result: '', text: '' }
   const nodes = new Map(), days = new Map()
   const opened = new Set(), tables = new Map()   // 點開的那幾場；兩隊的數字拿過就不用再拿
 
-  // ── 最上面：近 20 場 ──
+  // ── 看近 20 場還是全部，記得上次選的。打過的還不到那麼多場就不用選 ──
+  let span = localStorage.getItem('games') === 'all' ? 'all' : 'recent'
+  const plenty = () => played(all).length > RECENT
+  const pool = () => span === 'recent' && plenty() ? all.slice(0, all.indexOf(played(all)[RECENT - 1]) + 1) : all
+  const spans = segmented({ label: '看哪些場次', value: span, options: [{ value: 'recent', label: `近 ${RECENT} 場` }, { value: 'all', label: '全部' }], onChange: v => { look(v); again() } })
+  function look(v) { localStorage.setItem('games', span = v); spans.set(v) }
+
+  // ── 最上面：贏幾成 ──
   const rate = h('b', { class: 'num', data: { v: 0 } }), many = h('h2'), total = h('span', { class: 'num games-total' }), mean = h('span', { class: 'num' })
-  const line = trail(champions, styles, g => find(g.id), RECENT)
-  const form = h('section', { class: 'form' }, h('div', { class: 'form-say' }, many, h('p', { class: 'form-rate' }, rate, h('small', null, '%')), h('p', null, total, mean)), line)
+  const line = trail(champions, styles, g => find(g.id), RECENT, true), whole = trail(champions, styles, g => find(g.id), 0, true)   // 全部的那一條放不下，前面的往左淡出去
+  const form = h('section', { class: 'form' }, h('div', { class: 'form-say' }, many, spans, h('p', { class: 'form-rate' }, rate, h('small', null, '%')), h('p', null, total, mean)), line, whole)
 
   // ── 個人紀錄 ──
   const records = h('div', { class: 'records' })
@@ -112,9 +121,15 @@ export default async function games() {
   function free() { want.result = want.text = input.value = ''; seg.set('') }
 
   // ── 一場一列 ──
-  const list = h('div', { class: 'games-list' }), more = h('button', { class: 'btn quiet more', type: 'button', onClick: () => { shown += PAGE; draw() } })
-  const none = h('p', { class: 'games-none' })
-  const el = h('div', { class: 'page games' }, h('header', { class: 'page-head' }, h('h1', null, '戰績'), records), form, h('div', { class: 'halves' }, heroes, augs), bar, none, list, more)
+  const list = h('div', { class: 'games-list' }), more = h('button', { class: 'btn quiet more', type: 'button', onClick: further })
+  function further() {
+    if (pool().length < all.length) { shown = pool().length; look('all') }   // 從近 20 場往更早的看
+    shown += PAGE
+    draw()
+  }
+  const none = h('p', { class: 'games-none' }), ask = whose(champions, take)
+  function take(now) { all = now.games; ask.update(now); draw() }
+  const el = h('div', { class: 'page games' }, h('header', { class: 'page-head' }, h('h1', null, '戰績'), records), ask, form, h('div', { class: 'halves' }, heroes, augs), bar, none, list, more)
 
   const augRow = (ids, size) => h('span', { class: 'loadout-augs' }, ids.filter(id => augments[id]).map(id => augFace(augments, id, size)))   // 有時每個人都多一張來源沒有的，不是自己選的
   const itemRow = (ids, size) => h('span', { class: 'loadout-items' }, ids.map(id => itemFace(items, id, size)))
@@ -213,23 +228,26 @@ export default async function games() {
 
   // ── 畫 ──
   function draw() {
-    const seen = all.filter(fits), recent = played(all).slice(0, RECENT), now = score(recent), average = kda(recent)
+    const some = pool(), few = some.length < all.length, seen = some.filter(fits), counted = played(some), now = score(counted), average = kda(counted)
     el.classList.toggle('bare', !all.length)
     none.textContent = all.length ? seen.length ? '' : '沒有這樣的場次。' : '打完一場，就會記在這條線上。'
-    many.textContent = `近 ${recent.length} 場`
-    form.classList.toggle('unknown', !recent.length)
-    roll(rate, recent.length ? now.won / recent.length * 100 : 0, v => String(Math.round(v)), 900)
+    many.textContent = `近 ${counted.length} 場`
+    many.hidden = plenty(); spans.hidden = !plenty()
+    spans.lastChild.textContent = `全部 ${played(all).length} 場`
+    form.classList.toggle('unknown', !counted.length)
+    roll(rate, counted.length ? now.won / counted.length * 100 : 0, v => String(Math.round(v)), 900)
     total.textContent = tell(now)
     mean.textContent = average == null ? '' : `KDA ${average.toFixed(2)}`
-    line.update(all)
+    whole.hidden = !(line.hidden = plenty() && !few)
+    ;(line.hidden ? whole : line).update(all)
     keep()
-    heroes.update(tally(all, g => champions[g.champion] ? [g.champion] : []).sort((a, b) => b.won + b.lost - a.won - a.lost || b.won - a.won), want.text)
-    const often = Math.max(2, Math.round(played(all).length / 40))   // 只選過一次的不排；打得越多，要選過越多次才排進來
-    augs.update(tally(all, g => g.augments.filter(id => augments[id])).filter(g => g.won + g.lost >= often).sort((a, b) => lucky(b) - lucky(a) || b.won - a.won), want.text)
+    heroes.update(tally(some, g => champions[g.champion] ? [g.champion] : []).sort((a, b) => b.won + b.lost - a.won - a.lost || b.won - a.won), want.text)
+    const often = Math.max(2, Math.round(counted.length / 40))   // 只選過一次的不排；打得越多，要選過越多次才排進來
+    augs.update(tally(some, g => g.augments.filter(id => augments[id])).filter(g => g.won + g.lost >= often).sort((a, b) => lucky(b) - lucky(a) || b.won - a.won), want.text)
     met.textContent = !seen.length || !want.text && !want.result ? '' : want.result ? `${seen.length} 場` : `${seen.length} 場，${tell(score(seen))}`
 
-    const next = []
-    for (const g of seen.slice(0, shown)) {
+    const next = [], room = few ? seen.length : shown
+    for (const g of seen.slice(0, room)) {
       const day = when(g.at)
       if (!days.has(day)) days.set(day, h('h2', { class: 'games-day' }, day))
       if (!next.includes(days.get(day))) next.push(days.get(day))
@@ -249,14 +267,15 @@ export default async function games() {
       next.push(nodes.get(g.id))
     }
     flip(list, () => arrange(list, next))
-    more.hidden = seen.length <= shown
-    more.textContent = `再顯示 ${Math.min(PAGE, seen.length - shown)} 場，還有 ${seen.length - shown} 場`
+    more.hidden = !few && seen.length <= shown
+    more.textContent = few ? `看更早的 ${all.length - some.length} 場` : `再顯示 ${Math.min(PAGE, seen.length - shown)} 場，還有 ${seen.length - shown} 場`
   }
 
   function find(id) {
     if (!all.some(g => g.id === id)) return
+    if (!pool().some(g => g.id === id)) look('all')   // 比近 20 場更早
     if (!all.some(g => g.id === id && fits(g))) free()   // 篩掉了就先放開
-    const at = all.filter(fits).findIndex(g => g.id === id)
+    const at = pool().filter(fits).findIndex(g => g.id === id)
     if (at >= shown) shown = at + PAGE
     draw()
     const node = nodes.get(id)
@@ -265,13 +284,13 @@ export default async function games() {
     play(node.firstChild, [{ background: 'transparent' }, { ...lit, offset: .15 }, { ...lit, offset: .55 }, { background: 'transparent' }], 1700, 280, 'linear')   // 捲到了才亮，停一下再淡掉
   }
 
-  draw()
+  take(first)
   for (const [i, node] of [...list.children].slice(0, 8).entries()) {   // 剛進來：跟在上面那條線後面，一列一列帶出來
     play(node, [{ opacity: 0, transform: 'translateY(20px)' }, { opacity: 1, transform: 'none' }], 460, 260 + i * 50)
     const bar = node.querySelector('.share')
     if (bar) play(bar, [{ clipPath: 'inset(-3px 100% -3px 0)' }, { clipPath: 'inset(-3px 0 -3px 0)' }], 700, 420 + i * 50)
   }
-  const off = hear('games', async () => { all = await myGames(); draw() })
+  const off = hear('games', async () => take(await api('games')))
   const entered = () => {
     const focus = Number(history.state?.focus)
     if (!focus) return

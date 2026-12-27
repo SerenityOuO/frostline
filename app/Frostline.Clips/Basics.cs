@@ -117,10 +117,13 @@ static unsafe class Children
     /// <returns>顯示卡有沒有真的讓遊戲先用</returns>
     public static Task<bool> Add(Process process)
     {
-        AssignProcessToJobObject(job, process.Handle);
+        Tie(process);
         SetPriorityClass(process.Handle, 0x4000 /* 比一般低一級 */);
         return GraphicsCard.YieldAsync(process);
     }
+
+    /// <summary>這邊一結束，它和它再開的程式全部跟著關。</summary>
+    public static void Tie(Process process) => AssignProcessToJobObject(job, process.Handle);
 
     static nint Create()
     {

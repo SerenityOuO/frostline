@@ -124,10 +124,11 @@ public static partial class MyGamesTests
         public OwnMatch[]? Recent;
         public OwnMatch[] Known = [];
         readonly List<string> _asked = [];
+        public int Count { get { lock (_asked) return _asked.Count; } }
         /// <summary>上次看過以後又問了什麼：清單是 list，單局是編號。</summary>
         public string Asked() { lock (_asked) { var all = string.Join(',', _asked); _asked.Clear(); return all; } }
         public Task<IReadOnlyList<OwnMatch>?> RecentAsync(CancellationToken ct = default) { lock (_asked) _asked.Add("list"); return Task.FromResult<IReadOnlyList<OwnMatch>?>(Recent); }
-        public Task<OwnMatch?> GetAsync(long id, CancellationToken ct = default) { lock (_asked) _asked.Add($"{id}"); return Task.FromResult(Known.FirstOrDefault(m => m.Id == id)); }
+        public Task<OwnAnswer> GetAsync(long id, CancellationToken ct = default) { lock (_asked) _asked.Add($"{id}"); return Task.FromResult(new OwnAnswer(Known.FirstOrDefault(m => m.Id == id))); }
     }
 
     [Test("記過、但已經被擠出最近 20 場的：照編號一樣補得回來；連編號都問不到的只問一次，重新連上客戶端才再試；清單還問不到時先不問")]
@@ -143,9 +144,16 @@ public static partial class MyGamesTests
         var shelf = new Shelf { Known = [Match(1), Match(3, Outcome.Loss)] };
         await using var up = new CatchUp(shelf, games) { Waits = [.. Enumerable.Repeat(.1, 30)], Gap = TimeSpan.Zero };
         GameSnapshot idle = new() { Phase = GamePhase.Idle, MyPuuid = Me }, loading = idle with { Phase = GamePhase.Loading }, offline = new() { Phase = GamePhase.Offline };
-        async Task<string> After(GameSnapshot now) { up.Follow(now); await Task.Delay(700); return shelf.Asked(); }
+        // 至少會問幾次的，等到問了再多看一下，確定沒有多問
+        async Task<string> After(GameSnapshot now, int least = 0)
+        {
+            up.Follow(now);
+            await ClientTests.Wait(() => shelf.Count >= least, "去問了");
+            await Task.Delay(500);
+            return shelf.Asked();
+        }
 
-        var early = await After(idle);
+        var early = await After(idle, 3);
         Check.True(early.Split(',') is { Length: > 2 } tries && tries.All(a => a == "list"), $"客戶端還沒準備好，只問清單：{early}");
         shelf.Recent = [Match(3, Outcome.Loss, people: 1)];
         await ClientTests.Wait(() => games.Lacking([1, 3]).Count == 0, "補好了");
@@ -153,9 +161,9 @@ public static partial class MyGamesTests
         Check.True(shelf.Asked().EndsWith("list,3,2,1"), "清單上的先問，再問更早的；都問過就停");
         Check.Equal("Loss, ,Win", string.Join(',', games.All.Select(g => $"{g.Result?.ToString() ?? " "}")), "查得到的補好了，查不到的留空");
         await After(loading);
-        Check.Equal("list", await After(idle), "又打完一場，查不到的不再問");
+        Check.Equal("list", await After(idle, 1), "又打完一場，查不到的不再問");
         await After(offline);
-        Check.Equal("list,2", await After(idle), "重新連上，再試一次");
+        Check.Equal("list,2", await After(idle, 2), "重新連上，再試一次");
     }
 
     [Test("一進對局就停下來，對局中一次都不問；打完再補，連上一場沒補到的一起")]
@@ -175,7 +183,7 @@ public static partial class MyGamesTests
         var asked = desk.Read().Count;
         await Task.Delay(1500);
         Check.Equal(asked, desk.Read().Count, "對局中");
-        Check.True(await desk.Client.Own.RecentAsync() is null && await desk.Client.Own.GetAsync(Id) is null && desk.Read().Count == asked, "有人來要也不問");
+        Check.True(await desk.Client.Own.RecentAsync() is null && await desk.Client.Own.GetAsync(Id) == default && desk.Read().Count == asked, "有人來要也不問");
         await desk.EndAsync("Win", 900);
         mock.Filed = true;
         await ClientTests.Wait(() => desk.Games.Lacking([Id, .. Before]).Count == 0, "打完都補好");
@@ -216,7 +224,7 @@ public static partial class MyGamesTests
         File.WriteAllText(folder, "同名的檔案擋著，資料夾建不起來");
         games.Learn([Match(1)]);
         Check.Equal((Outcome.Win, null, 1), (games.All[0].Result!.Value, games.All[0].Score!.TeamDamage, games.Lacking([1]).Count), "自己的先有");
-        File.Delete(folder);
+        await ClientTests.Wait(() => { try { File.Delete(folder); return true; } catch (IOException) { return false; } }, "刪得掉，防毒可能還在掃");
         games.Learn([Match(1), Match(2)]);
         Check.Equal((500, 0), (games.All[1].Score!.TeamDamage!.Value, games.Lacking([1, 2]).Count), "補好了");
         File.WriteAllText(Path.Combine(folder, "1.json"), "{\"me\":0,");

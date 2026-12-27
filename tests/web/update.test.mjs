@@ -1,7 +1,7 @@
 // 霜線自己的更新：標題列、點開的卡片、換檔的畫面、設定那兩列。什麼時候下載、什麼時候換是主程式的事，這裡只看畫面和送出去的要求。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { view, saved, errors, js, until, open, click, type, press, wait, size, tell, sent, hint, fits, tab } from './edge.mjs'
+import { view, saved, errors, js, until, open, click, type, press, wait, size, tell, sent, hint, fits, tab, spread } from './edge.mjs'
 
 const CHANGES = [{ name: '自動剪片', about: '打完自動剪好。' }, { name: '小本子', about: null }]
 const say = more => ({ state: 'ready', version: '0.1.1', from: '0.1.1', to: '0.2.0', progress: 0, changes: CHANGES, problem: null, seen: false, busy: null, show: false, arriving: null, ...more })
@@ -223,12 +223,14 @@ test('搜尋「自動更新」「檢查更新」：直接到那一列，返回�
 })
 
 test('標題列多了更新也不會擠：字不折行，關閉鈕都在畫面裡', async () => {
-  for (const more of [{}, { state: 'downloading', progress: .999 }, { state: 'done' }, { state: 'failed', problem: '新版打不開' }]) for (const width of [380, 400, 420, 460, 480, 899, 900, 1280]) {
+  for (const more of [{}, { state: 'downloading', progress: .999 }, { state: 'done' }, { state: 'failed', problem: '新版打不開' }]) {
     now(more)
-    await size(width)
-    await visit('#/live')
-    const bad = await js(`[...document.querySelectorAll('#titlebar > *, #titlebar .win button')].filter(e => e.checkVisibility()).map(e => [e.className || e.ariaLabel, e.getBoundingClientRect(), [...e.childNodes].some(c => c.nodeType === 3 || c.matches?.('span')) && (() => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().height })()]).filter(([, r, tall]) => r.right > innerWidth + .5 || r.left < 0 || tall > 30).map(([n, r, tall]) => n + ' ' + Math.round(r.right) + ' ' + tall)`)
-    assert.deepEqual(bad, [], `${width} ${JSON.stringify(more)}`)
+    await spread([380, 400, 420, 460, 480, 899, 900, 1280], async width => {
+      await size(width)
+      await visit('#/live')
+      const bad = await js(`[...document.querySelectorAll('#titlebar > *, #titlebar .win button')].filter(e => e.checkVisibility()).map(e => [e.className || e.ariaLabel, e.getBoundingClientRect(), [...e.childNodes].some(c => c.nodeType === 3 || c.matches?.('span')) && (() => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().height })()]).filter(([, r, tall]) => r.right > innerWidth + .5 || r.left < 0 || tall > 30).map(([n, r, tall]) => n + ' ' + Math.round(r.right) + ' ' + tall)`)
+      assert.deepEqual(bad, [], `${width} ${JSON.stringify(more)}`)
+    })
   }
   await size(1240)
 })

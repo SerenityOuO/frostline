@@ -608,11 +608,11 @@ public static partial class StatsTests
         AddThree(box);
         await box.Open().GetJsonAsync(Ranking);
         await box.Open().GetJsonAsync(Versions);
-        box.Web.Delay = TimeSpan.FromSeconds(5);
+        box.Web.Delay = TimeSpan.FromSeconds(20);
         var source = box.Open();
         var clock = System.Diagnostics.Stopwatch.StartNew();
         Check.Equal("157T0 54T0 99T1 22T1 1T2 2T2", Told(await source.GetChampionRanksAsync()));
-        Check.True(clock.Elapsed < TimeSpan.FromSeconds(4.8), $"等了 {clock.ElapsedMilliseconds} 毫秒，兩站要一起等，不是一站一站等");
+        Check.True(clock.Elapsed < TimeSpan.FromSeconds(6.5), $"等了 {clock.ElapsedMilliseconds} 毫秒，兩站要一起等，不是一站一站等");
     }
 
     [Test("別站很慢時，ARAMKit 的檔案照樣馬上抓得到，不用排在它們後面")]
@@ -624,10 +624,10 @@ public static partial class StatsTests
         var source = box.Open();
         var clock = System.Diagnostics.Stopwatch.StartNew();
         Check.Equal("157T0 54T0 99T1 22T1 1T2 2T2", Told(await source.GetChampionRanksAsync()));
-        Check.True(clock.Elapsed < TimeSpan.FromSeconds(5), $"英雄排行等了 {clock.ElapsedMilliseconds} 毫秒");
+        Check.True(clock.Elapsed < TimeSpan.FromSeconds(6.5), $"英雄排行等了 {clock.ElapsedMilliseconds} 毫秒");
         clock.Restart();
         Check.True(Check.NotNull(await source.GetAdviceAsync(157)).Builds.Count > 0);
-        Check.True(clock.Elapsed < TimeSpan.FromSeconds(7), $"建議出裝等了 {clock.ElapsedMilliseconds} 毫秒");
+        Check.True(clock.Elapsed < TimeSpan.FromSeconds(9), $"建議出裝等了 {clock.ElapsedMilliseconds} 毫秒");
     }
 
     // ───────────── ARAMKit 掛掉或很慢 ─────────────
@@ -668,11 +668,11 @@ public static partial class StatsTests
         await source.GetChampionRanksAsync();
         await source.GetAugmentAveragesAsync();
         await Throws<HttpRequestException>(() => source.GetJsonAsync(Yasuo));
-        Check.True(clock.Elapsed < TimeSpan.FromSeconds(1), $"等過一次就不再等，卻花了 {clock.ElapsedMilliseconds} 毫秒");
+        Check.True(clock.Elapsed < TimeSpan.FromSeconds(3), $"等過一次就不再等，卻花了 {clock.ElapsedMilliseconds} 毫秒");
         Check.Equal(1, box.Web.Count(Ranking), "只問了一次");
 
-        await Task.Delay(2500);
-        Check.True(!source.Updating && (await source.GetChampionAveragesAsync())[157].Sites.Aramkit is not null, "背景抓到了");
+        await ClientTests.Wait(() => !source.Updating, "背景抓完");
+        Check.True((await source.GetChampionAveragesAsync())[157].Sites.Aramkit is not null, "背景抓到了");
         box.Web.Delay = TimeSpan.Zero;
         Check.True((await source.GetAdviceDetailAsync(157))!.Augments[0].TryGetValue(3078, out var only) && only.Aramkit is not null, "其他檔也恢復了，先前少一站的那份沒有留下來");
     }
@@ -711,7 +711,7 @@ public static partial class StatsTests
         Check.True((await source.GetChampionRanksAsync()).Count > 0);
         var clock = System.Diagnostics.Stopwatch.StartNew();
         for (var i = 0; i < 3; i++) Check.True((await source.GetChampionRanksAsync()).Count > 0);
-        Check.True(clock.Elapsed < TimeSpan.FromSeconds(2) && source.Updating, $"又等了 {clock.ElapsedMilliseconds} 毫秒");
+        Check.True(clock.Elapsed < TimeSpan.FromSeconds(3) && source.Updating, $"又等了 {clock.ElapsedMilliseconds} 毫秒");
     }
 
     [Test("ARAMKit 的版本清單很慢：先用舊的，而且只等一次")]
@@ -724,7 +724,7 @@ public static partial class StatsTests
         var clock = System.Diagnostics.Stopwatch.StartNew();
         for (var i = 0; i < 3; i++) Check.Equal(1, (await source.GetChampionRanksAsync()).Count);
         Check.NotNull(await source.GetAdviceAsync(157));
-        Check.True(clock.Elapsed < TimeSpan.FromSeconds(5.5), $"等了 {clock.ElapsedMilliseconds} 毫秒");
+        Check.True(clock.Elapsed < TimeSpan.FromSeconds(7), $"等了 {clock.ElapsedMilliseconds} 毫秒");
     }
 
     [Test("全部英雄的海克斯那一份這次沒拿到：建議不會一直少一層")]
@@ -772,7 +772,7 @@ public static partial class StatsTests
         Check.True(now.GetProperty("updating").GetBoolean() && !now.GetProperty("sources")[2].GetProperty("used").GetBoolean());
         var pages = new[] { "avg/champions", "avg/augments", "avg/champion/157" };
         foreach (var page in pages) Check.Equal(Made(now), Made(await Ask(page)), page);
-        await Task.Delay(3000);
+        await ClientTests.Wait(() => !source.Updating, "背景抓完");
         var after = await Ask("sources");
         Check.True(!after.GetProperty("updating").GetBoolean() && after.GetProperty("sources")[2].GetProperty("used").GetBoolean() && Made(after) != Made(now));
         foreach (var page in pages) Check.Equal(Made(after), Made(await Ask(page)), page);

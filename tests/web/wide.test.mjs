@@ -1,13 +1,13 @@
 // 全螢幕的版面（web/css/wide.css）：寬到 1700 才換，平常大小一點都不能變
 import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { errors, hint, js, open, size, type, until, wait } from './edge.mjs'
+import { click, errors, hint, js, open, size, type, until, wait, calm } from './edge.mjs'
 import { STATES, ready, show } from './states.mjs'
 
 const q = JSON.stringify
-/** 等畫面排好：關掉動畫時每個變化仍有 1 毫秒的過場，電腦忙的時候會晚一點到位 */
-const settle = () => js(`(async () => { do await new Promise(done => setTimeout(done, 100)); while (document.getAnimations().some(a => a.playState === 'running')) })()`)
-const resize = async (width, height) => { await size(width, height); await until(`innerWidth === ${width}`, `${width} 寬`); await settle() }
+/** 等程式照現在的樣子排過一次 */
+const drawn = () => js('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))')
+const resize = async (width, height) => { await size(width, height); await until(`innerWidth === ${width}`, `${width} 寬`); await drawn() }
 const spot = selector => js(`(() => { const r = document.querySelector(${q(selector)}).getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom) } })()`)
 /** 排行表：看得到幾個表頭、每一直欄有幾列、是不是照名次先往下再往右、基準線有沒有對準自己那個表頭的「五成」 */
 const TABLE = `(() => {
@@ -41,7 +41,7 @@ test('找到只剩一個時，右半邊不會留一個空的表頭，左半邊�
   const head = await spot('.rt-head')
   await type('.field input', '犽宿')
   await until(`document.querySelectorAll('.rt-row').length === 1`, '只剩一位')
-  await settle()
+  await drawn()
   assert.deepEqual(await js(TABLE), { heads: 1, sides: [1], inOrder: true, aligned: true })
   assert.deepEqual(await spot('.rt-head'), head)
   await js(`(() => { const i = document.querySelector('.field input'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
@@ -49,17 +49,17 @@ test('找到只剩一個時，右半邊不會留一個空的表頭，左半邊�
   assert.equal((await js(TABLE)).heads, 2)
 })
 
-test('設定頁：平常一次一類，全螢幕全部攤開、分成左右兩邊', async () => {
+test('設定頁：小視窗、大視窗、放到最大都一樣，一次一類', async () => {
   await open('#/settings', '#tools')
   const seen = () => js(`[...document.querySelectorAll('.settings .block')].filter(e => e.checkVisibility()).map(e => e.id)`)
   assert.deepEqual(await seen(), ['tools'])
-  await resize(1920, 1040)
-  const [game, right] = [await spot('#pick'), await spot('#tools')]
-  assert.ok(right.top === game.top && right.left > game.left + 600, '全螢幕在右邊，和左邊一樣高')
-  assert.equal((await seen()).length, 7)
-  assert.equal(await js(`document.querySelector('.tabs').checkVisibility()`), false, '全部都看得到，不用分類')
-  await resize(1262, 890)
-  assert.deepEqual(await seen(), ['tools'], '縮回來還在原本那一類')
+  for (const [width, height] of [[1920, 1040], [2194, 1186], [460, 860], [1262, 890]]) {
+    await resize(width, height)
+    assert.deepEqual([await seen(), await js(`document.querySelector('.tabs').checkVisibility()`)], [['tools'], true], `${width} 寬還在原本那一類`)
+    await click('#tab-look')
+    assert.deepEqual(await seen(), ['look'], `${width} 寬換得過去`)
+    await click('#tab-tools')
+  }
 })
 
 test('對局頁：全螢幕時英雄在左邊、其他在右邊而且放大；平常大小不放大', async () => {
@@ -71,6 +71,19 @@ test('對局頁：全螢幕時英雄在左邊、其他在右邊而且放大；�
     if (much === 1) continue
     const hero = await js(`(() => { const r = document.querySelector('#lead').getBoundingClientRect(); return Math.round(r.right) })()`)
     for (const id of ['#bench', '#mates', '#kit']) assert.ok((await spot(id)).left > hero, `${width} 寬：${id} 在英雄右邊`)
+  }
+})
+
+test('動畫關掉時，換視窗大小一格就到位；不會一層一層慢慢傳下去，那時候點東西會點到旁邊', async () => {
+  for (const [who, motion, reduce] of [['設定關掉', 'off', false], ['系統關掉', 'on', true]]) {
+    await calm(reduce)
+    await size(1920, 1040)
+    await open('#/live', '.live', { motion })
+    await show('對局')
+    const [moving] = await Promise.all([js(`new Promise(done => addEventListener('resize', () => {
+      const seen = []; (function look() { seen.push(document.getAnimations().filter(a => a instanceof CSSTransition).length); seen.length < 6 ? requestAnimationFrame(look) : done(seen) })()
+    }, { once: true }))`), size(1190, 890)])
+    assert.deepEqual(moving, [0, 0, 0, 0, 0, 0], who)
   }
 })
 
@@ -108,7 +121,7 @@ test('提示框跟著它指的那一塊一起放大，貼在旁邊、不超出�
       await show(name)
       await wait(300)   // 隊友晚一點才排進來，會把候補席往上推
       await hint(it)
-      await settle()
+      await drawn()
       assert.deepEqual(await near(it), { much, gap: 10, beside: true, inside: true }, `${width} 寬「${name}」的 ${it}`)
     }
   }
@@ -116,7 +129,7 @@ test('提示框跟著它指的那一塊一起放大，貼在旁邊、不超出�
   await until(`!!document.querySelector('.path a')`, '英雄頁')
   await wait(300)
   await hint('.path a')
-  await settle()
+  await drawn()
   assert.deepEqual(await near('.path a'), { much: 1, gap: 10, beside: true, inside: true })
 })
 

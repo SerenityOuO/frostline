@@ -62,7 +62,7 @@ public static class EndToEndTests
             await using var mock = new MockServer { Password = "SECRET-PASSWORD", Token = "SECRET-TOKEN", Worn = [], Filed = false };
             var settings = new SettingsStore(Paths.SettingsFile);
             settings.Update(s => s with { AutoAccept = true });
-            using var stats = new StatsSource(settings, web);
+            using var stats = new StatsSource(settings, web, polite: false);
             var button = new ClientTests.FakeButton(mock);
             var client = new GameClient(settings, mock.Options, button);
             var ratings = new RatingService(Paths.RatingsFile, stats);
@@ -78,7 +78,7 @@ public static class EndToEndTests
             live.Changed += states.Enqueue;
             live.RatingsChanged += () => ratingsChanged++;
 
-            Task Until(Func<LiveState, bool> ok, string what, double seconds = 10) => ClientTests.Wait(() => ok(live.Current), what, seconds);
+            Task Until(Func<LiveState, bool> ok, string what, double seconds = 25) => ClientTests.Wait(() => ok(live.Current), what, seconds);
             (int, int) Sent() => (mock.Requests.Count(r => r.Path.Contains(Server) || r.Path.Contains(ClientMatches)), web.Calls.Count);
             async Task PickMiddleAsync()
             {
@@ -130,7 +130,8 @@ public static class EndToEndTests
             await PickMiddleAsync();
             await Until(s => s.Augments is null, "第二次選完");
             (mock.Game, mock.Result) = ((8, false, 350), "Win");
-            await Task.Delay(1500);
+            await ClientTests.Wait(() => client.Current.Over?.Won is not null, "聽到贏了");
+            await Task.Delay(500);
             var atEnd = Sent();
 
             foreach (var phase in (string[])["WaitingForStats", "PreEndOfGame", "EndOfGame"]) await mock.SetPhaseAsync(phase);
@@ -157,7 +158,7 @@ public static class EndToEndTests
         finally { (Paths.Data, Log.Echo) = (before, echo); }
     }
 
-    [Test("整場：階段順序正確，十個人最後的狀態都對")]
+    [Test("整場：階段順序正確，十個人最後的狀態都對", Together = "整場")]
     public static async Task TenPlayers()
     {
         var round = await OneRound.Value;
@@ -177,7 +178,7 @@ public static class EndToEndTests
         Check.Equal(1, round.Accepts, "只接受一次");
     }
 
-    [Test("整場：隱藏的玩家從頭到尾沒有名字與分數，也沒有被查或被存")]
+    [Test("整場：隱藏的玩家從頭到尾沒有名字與分數，也沒有被查或被存", Together = "整場")]
     public static async Task HiddenPlayer()
     {
         var round = await OneRound.Value;
@@ -194,7 +195,7 @@ public static class EndToEndTests
         Check.True(round.Database.Contains(Me), "資料庫裡看得到其他人，上面的檢查才算數");
     }
 
-    [Test("整場：對局中零戰績請求、零統計請求；進行中的補查停掉")]
+    [Test("整場：對局中零戰績請求、零統計請求；進行中的補查停掉", Together = "整場")]
     public static async Task SilentInGame()
     {
         var round = await OneRound.Value;
@@ -205,7 +206,7 @@ public static class EndToEndTests
         Check.True(further < 8, $"第二輪應該還沒查完就停了，結果查了 {further} 人，這樣驗不到「停下來」");
     }
 
-    [Test("整場：出裝只換自己的那一份，開打前寫一次，寫之前有備份")]
+    [Test("整場：出裝只換自己的那一份，開打前寫一次，寫之前有備份", Together = "整場")]
     public static async Task Build()
     {
         var round = await OneRound.Value;
@@ -230,7 +231,7 @@ public static class EndToEndTests
         Check.Equal(Dump(last.Items), Dump(Check.NotNull(played[^1].Ways).Single(w => w.Key == last.Key).Items), "各流派裡有現在推的那一套");
     }
 
-    [Test("整場：海克斯標籤用對第幾次的資料，評價和英雄頁一致；引擎用完就放掉")]
+    [Test("整場：海克斯標籤用對第幾次的資料，評價和英雄頁一致；引擎用完就放掉", Together = "整場")]
     public static async Task Augments()
     {
         var round = await OneRound.Value;
@@ -265,7 +266,7 @@ public static class EndToEndTests
         Check.Equal("準備 釋放", round.ReaderLife);
     }
 
-    [Test("整場：打完的這一場存進資料庫，網頁會收到通知，每人的戰績都算進去")]
+    [Test("整場：打完的這一場存進資料庫，網頁會收到通知，每人的戰績都算進去", Together = "整場")]
     public static async Task Stored()
     {
         var round = await OneRound.Value;
@@ -279,7 +280,7 @@ public static class EndToEndTests
         Check.True(round.RatingsChanged > 2, "資料有更新要通知");
     }
 
-    [Test("整場：自己的小本子記到兩次海克斯、裝備和輸贏，打完再照對戰紀錄改成準的；檔案裡沒有任何人的名字")]
+    [Test("整場：自己的小本子記到兩次海克斯、裝備和輸贏，打完再照對戰紀錄改成準的；檔案裡沒有任何人的名字", Together = "整場")]
     public static async Task Notebook()
     {
         var round = await OneRound.Value;
@@ -289,12 +290,12 @@ public static class EndToEndTests
         Check.True(mine.Score is null, "還沒讀到對戰紀錄");
         Check.Equal((1082, Outcome.Loss, "1180,1323,3085,3063", 175422), (round.Proven.Length!.Value, round.Proven.Result!.Value, string.Join(',', round.Proven.Augments), round.Proven.Score!.TeamDamage!.Value), "素材那一場寫的，和上面演的不一樣，以它為準");
         var file = JsonDocument.Parse(round.MineFile).RootElement;
-        Check.Equal("games,gone", string.Join(',', file.EnumerateObject().Select(p => p.Name)), "檔案");
-        Check.Equal("id,at,champion,length,result,style,augments,items,bought,score", string.Join(',', file.GetProperty("games")[0].EnumerateObject().Select(p => p.Name)), "只有這些欄位");
+        Check.Equal("games,gone,me", string.Join(',', file.EnumerateObject().Select(p => p.Name)), "檔案");
+        Check.Equal("id,at,champion,length,result,style,augments,items,bought,score,by", string.Join(',', file.GetProperty("games")[0].EnumerateObject().Select(p => p.Name)), "只有這些欄位");
         Check.True(round.MineFile.All(char.IsAscii), "沒有任何人的名字");
     }
 
-    [Test("整場：紀錄檔沒有權杖、密碼、玩家編號與任何人的名字")]
+    [Test("整場：紀錄檔沒有權杖、密碼、玩家編號與任何人的名字", Together = "整場")]
     public static async Task CleanLog()
     {
         var round = await OneRound.Value;

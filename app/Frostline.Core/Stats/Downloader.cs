@@ -14,14 +14,17 @@ sealed class Downloader : IDisposable
     // 來源的條款是至少 250 毫秒；多留 10 毫秒給計時誤差
     static readonly TimeSpan Gap = TimeSpan.FromMilliseconds(260);
 
+    readonly bool _polite;
     readonly HttpClient _http;
     readonly SemaphoreSlim _imageSlots = new(6), _pace = new(1);
     readonly ConcurrentDictionary<string, SemaphoreSlim> _jsonSlots = new(); // 每個來源各有兩個名額，某一站很慢才不會占住別站的
     long _lastJson;
     volatile CancellationTokenSource _online = new();
 
-    public Downloader(HttpMessageHandler? handler)
+    /// <param name="polite">兩次下載之間隔一下、重試之前等一下。只有測試的假網路不用</param>
+    public Downloader(HttpMessageHandler? handler, bool polite = true)
     {
+        _polite = polite;
         _http = new HttpClient(handler ?? new SocketsHttpHandler
         {
             AutomaticDecompression = DecompressionMethods.All,
@@ -55,7 +58,7 @@ sealed class Downloader : IDisposable
             {
                 try { return await TryAsync(url, file, image, etag, online); }
                 catch (HttpRequestException e) when (attempt < Retries && e.StatusCode is null or HttpStatusCode.TooManyRequests or >= HttpStatusCode.InternalServerError) { }
-                await Task.Delay(400 << attempt, online);
+                await Task.Delay(_polite ? 400 << attempt : 0, online);
             }
         }
         catch (OperationCanceledException) when (online.IsCancellationRequested) { return (Answer.Paused, ""); }
@@ -92,7 +95,7 @@ sealed class Downloader : IDisposable
         await _pace.WaitAsync(online);
         try
         {
-            if (_lastJson != 0 && Gap - Stopwatch.GetElapsedTime(_lastJson) is { Ticks: > 0 } wait) await Task.Delay(wait, online);
+            if (_polite && _lastJson != 0 && Gap - Stopwatch.GetElapsedTime(_lastJson) is { Ticks: > 0 } wait) await Task.Delay(wait, online);
             _lastJson = Stopwatch.GetTimestamp();
         }
         finally { _pace.Release(); }

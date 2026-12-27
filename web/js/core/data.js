@@ -1,6 +1,7 @@
 // 資料入口。只負責拿資料與記住目前的版本、分段；畫面怎麼算、怎麼畫由各頁決定。
 import { hear } from './host.js'
 import { h, $ } from './dom.js'
+import { fixRoles } from './roles.js'
 
 const cache = new Map()
 const listeners = new Set()
@@ -137,5 +138,5 @@ export function whenNewer(el, ...used) {
 }
 export const res = file => {
   const p = `ak/${state.info.resourcePath}/zh-TW/resources/${file}.json`
-  return once(p, () => api(p))
+  return once(p, () => file === 'champions' ? api(p).then(fixRoles) : api(p))
 }

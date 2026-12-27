@@ -3,7 +3,7 @@ import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { ROOT, WIDTHS, read, view, saved, errors, js, until, open, click, type, press, push, tell, sent, size, calm, wait, hint, percent, squeezed, spot, hold, drop, tab } from './edge.mjs'
+import { ROOT, WIDTHS, read, view, saved, errors, js, until, open, click, type, press, push, tell, sent, size, calm, wait, hint, percent, squeezed, spot, hold, drop, tab, spread } from './edge.mjs'
 import { STATES, RARE, ready, scores, show, want } from './states.mjs'
 
 const ALL = { ...STATES, ...RARE }
@@ -257,11 +257,11 @@ test('搜尋裡每一個設定，設定頁都找得到那一項', async () => {
 
 test('每一種狀態從 360 寬到大螢幕都不擠破', async () => {
   const bad = []
-  await open('#/live', '.live')
-  for (const width of WIDTHS) {
+  await spread(WIDTHS, async width => {
     await size(width, 860)
+    await open('#/live', '.live')
     for (const name of Object.keys(ALL)) { await show(name); for (const b of await squeezed()) bad.push(`${width} 寬「${name}」${b}`) }
-  }
+  })
   assert.deepEqual(bad, [])
 })
 
@@ -290,7 +290,7 @@ test('換英雄、換卡片會動；系統或設定關掉動畫時一個都不�
       await open('#/live', '.live', { motion })
       await push(STATES.待機.state)
       for (const name of Object.keys(ALL)) assert.equal(await moves(name), 0, `「${name}」不可以動`)
-      assert.equal(await js(`getComputedStyle(document.querySelector('.who-float') ?? document.querySelector('.seat-face')).transitionDuration`), '0.001s')
+      assert.equal(await js(`getComputedStyle(document.querySelector('.who-float') ?? document.querySelector('.seat-face')).transitionDuration`), '0s')
     }
   } finally { await calm(false) }
 })
@@ -308,7 +308,7 @@ test('畫面上有 AramMeta 的數字就點得到它，沒有就不放', async (
   await open('#/live', '.live')
   await click('.live-foot .credit')
   assert.equal(await text('.live-foot .credit'), 'Data: AramMeta')
-  assert.deepEqual((await sent()).at(-1), { type: 'open', data: { url: 'https://arammeta.com/?ref=frostline' } })
+  assert.deepEqual((await sent()).filter(m => m.type === 'open').at(-1), { type: 'open', data: { url: 'https://arammeta.com/?ref=frostline' } })
   const all = await read('ui/avg_champions.json')
   view.give['avg/champions'] = { champions: all.champions.map(c => ({ ...c, sites: { aramkit: c.sites.aramkit } })) }
   await open('#/live', '.live')
@@ -390,6 +390,22 @@ test('圖片全都拿不到時，畫面上一張破圖都沒有', async () => {
 })
 
 test('整輪下來頁面沒有出錯', () => assert.deepEqual(errors, []))
+
+test('換頁還在動的時候按下去也算：不用等它動完；放開時剛好動完也不會漏掉；拖到別的地方才放開的不算', async () => {
+  await size(460)
+  await open('#/live', '.live', { motion: 'on' })
+  await rested()
+  await js(`document.head.insertAdjacentHTML('beforeend', '<style>:root::view-transition-group(*), :root::view-transition-old(*), :root::view-transition-new(*) { animation-duration: 6s !important }</style>')`)
+  const gear = await spot('#titlebar .at-settings'), brand = await spot('#titlebar .brand'), moving = () => until('document.getAnimations().length', '換頁在動')
+  await click('#titlebar .at-settings'); await at('#/settings'); await moving()
+  await click('#titlebar .brand')
+  await at('#/live', '整下都在動的時候'); await moving()
+  await hold(gear, gear); await rested(); await drop(gear)
+  await at('#/settings', '按下去時在動，放開時已經動完'); await moving()
+  const away = { x: brand.x + 40, y: brand.y + 300 }
+  await hold(away, brand); await drop(brand); await wait(300)
+  await at('#/settings', '從別的地方拖過來才放開')
+})
 
 test('換頁不等慢的資料：回對局頁先用上次的平均，設定頁先畫上次的聲音清單；換大小不走換頁的動畫', async () => {
   await size(460)

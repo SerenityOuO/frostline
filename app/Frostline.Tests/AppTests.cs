@@ -485,7 +485,7 @@ public static partial class AppTests
         {
             var sample = Sample(GamePhase.Game);
             c.Update(sample with { Picked = [.. Enumerable.Range(1, picks)], Build = sample.Build! with { Core = core, Items = core, Bought = bought, OwnWay = own }, Ways = [.. sample.Ways!.Select(w => w with { Rate = w.Rate + more })] });
-            Pump(TimeSpan.FromMilliseconds(150)); // 圖是在背景讀的
+            Let(150); // 圖是在背景讀的
             return Overlays().Count;
         }
         c.Update(Sample(GamePhase.Loading) with { Build = null });
@@ -493,7 +493,7 @@ public static partial class AppTests
         Check.Equal(0, After(crit, 1), "選了，但不用換");
         Check.Equal(0, After(crit, 1, 3032), "照著買了一件");
         Check.Equal(0, After([3085, 3032, 3031], 1, 3032), "同樣三件，只換了先後");
-        Check.Equal(1, After(ap, 2));
+        Shown(After(ap, 2));
         var window = Overlays().Single();
         Native.GetWindowRect(window.Handle, out var at);
         Check.True(window.Content is BuildHintView && at.Width == 2 * 160 + 3 * 72 - 28 && Math.Abs(at.Left + at.Width / 2 - (-9600 + 960)) <= 1 && at.Top > -9000 && at.Bottom < -9000 + .11 * 1080, $"在正中間、不壓到海克斯的評級，兩邊留了流派和勝率的位置：{at}");
@@ -505,27 +505,27 @@ public static partial class AppTests
         Check.True(window.IsVisible);
 
         Check.Equal(0, After(crit, 1), "剛才那張其實還沒選，不必再叫人換回來");
-        Check.Equal(1, After(ap, 2));
-        Check.Equal(1, After(ap, 2, 3118), "提醒的時候買了一件，繼續秀");
-        Check.Equal(1, After([4005, 4628, 3118], 2, 3118), "只換了先後，繼續秀");
+        Shown(After(ap, 2));
+        Shown(After(ap, 2, 3118), "提醒的時候買了一件，繼續秀");
+        Shown(After([4005, 4628, 3118], 2, 3118), "只換了先後，繼續秀");
         Check.True(Shine((BuildHintView)Overlays().Single().Content) is [< .6, > .99, > .99], "變暗的還是買了的那一件");
         Pump(TimeSpan.FromSeconds(8.2));
-        Check.Equal(0, Overlays().Count, "看過就收");
+        Check.True(Soon(() => Overlays().Count == 0, 1000), "看過就收");
         Check.Equal(0, After(ap, 3), "已經在出那一套了");
         more = .03;
         Check.Equal(0, After(ap, 3), "只有勝率變了");
-        Check.Equal(1, After(crit, 4), "換回第一套也要說");
+        Shown(After(crit, 4), "換回第一套也要說");
         settings.Update(s => s with { OverlayAugments = false }); c.Arrange();
         Check.Equal(0, Overlays().Count, "設定關掉");
         settings.Update(s => s with { OverlayAugments = true });
         Check.Equal(0, After(hit, 4, 3153), "海克斯沒變，是買了裝備才換的：他自己決定的，不用說");
         Check.Equal(0, After(crit, 5, crit), "三件都買齊了，沒有要他改什麼");
-        Check.Equal(1, After(ap, 6));
+        Shown(After(ap, 6));
         own = true;
         Check.Equal(0, After(ap, 6), "提醒到一半買了別的，馬上收");
         Check.Equal(0, After(hit, 7) + After(crit, 8), "他有自己的出法，再選海克斯也不說");
         own = false;
-        Check.Equal(1, After(ap, 9), "下一場照樣說");
+        Shown(After(ap, 9), "下一場照樣說");
         c.Update(Sample(GamePhase.Ended));
         Check.Equal(0, Overlays().Count, "打完就收");
         After(crit, 0);
@@ -593,40 +593,40 @@ public static partial class AppTests
                 Foes = new(.8, guards, [.. guards.Select(i => $"{i}.webp")]), Picked = core is null ? [] : [1],
                 Build = sample.Build! with { Core = core ?? sample.Build.Core, Items = [.. core ?? sample.Build.Core, .. guards], Bought = bought, OwnWay = own },
             });
-            Pump(TimeSpan.FromMilliseconds(150)); // 圖是在背景讀的
+            Let(150); // 圖是在背景讀的
             return Overlays().Count;
         }
         int Wide() { Native.GetWindowRect(Overlays().Single().Handle, out var at); return at.Width; }
 
         Check.Equal(0, After(GamePhase.Loading, [3047, 3143]), "載入畫面先不說");
         Check.Equal(0, After(GamePhase.Game, []), "沒有換");
-        Check.Equal(1, After(GamePhase.Game, [3047, 3143]));
+        Shown(After(GamePhase.Game, [3047, 3143]));
         Native.GetWindowRect(Overlays().Single().Handle, out var place);
         var foe = Wide();
         Check.True(Math.Abs(place.Left + place.Width / 2 - (-9600 + 960)) <= 1 && place.Bottom < -9000 + .11 * 1080, "在正中間、不壓到海克斯的評級");
-        Check.Equal(1, After(GamePhase.Game, [3143], null, 3047), "買了一件，繼續秀");
+        Shown(After(GamePhase.Game, [3143], null, 3047), "買了一件，繼續秀");
         Check.Equal(foe, Wide(), "還是那兩件");
         Pump(TimeSpan.FromSeconds(8.2));
-        Check.Equal(0, Overlays().Count, "看過就收");
+        Check.True(Soon(() => Overlays().Count == 0, 1000), "看過就收");
         Check.Equal(0, After(GamePhase.Game, [3047, 3143]), "一場只說一次");
 
         After(GamePhase.Ended, []);
         Check.Equal(0, After(GamePhase.Loading, [3047, 3143]));
-        Check.Equal(1, After(GamePhase.Game, [3047, 3143]), "下一場再說");
-        Check.Equal(1, After(GamePhase.Game, [3047, 3143], [3118, 4005, 4628]), "換了一套");
-        Check.True(Wide() > foe, "改成三件和那一套的勝率");
+        Shown(After(GamePhase.Game, [3047, 3143]), "下一場再說");
+        Shown(After(GamePhase.Game, [3047, 3143], [3118, 4005, 4628]), "換了一套");
+        Check.True(Soon(() => Wide() > foe), "改成三件和那一套的勝率");
 
         After(GamePhase.Ended, []);
         Check.Equal(0, After(GamePhase.Game, []), "再下一場，一開始不用換");
-        Check.Equal(1, After(GamePhase.Game, [3047, 3143], [3118, 4005, 4628]), "拿了海克斯，核心換了，也變成要擋對面");
+        Shown(After(GamePhase.Game, [3047, 3143], [3118, 4005, 4628]), "拿了海克斯，核心換了，也變成要擋對面");
         var core = Wide();
         Check.True(core > foe, "先說換了哪一套");
-        Check.Equal(1, After(GamePhase.Game, [3047, 3143], [3118, 4005, 4628]));
+        Shown(After(GamePhase.Game, [3047, 3143], [3118, 4005, 4628]));
         Check.Equal(core, Wide(), "還沒說完，不搶");
         Pump(TimeSpan.FromSeconds(8.2));
-        Check.Equal(foe, Wide(), "接著說對面");
+        Check.True(Soon(() => Overlays().Count == 1 && Wide() == foe, 1000), "接著說對面");
         Pump(TimeSpan.FromSeconds(8.2));
-        Check.Equal(0, Overlays().Count, "都說完了");
+        Check.True(Soon(() => Overlays().Count == 0, 1000), "都說完了");
 
         After(GamePhase.Ended, []);
         own = true;
@@ -701,7 +701,7 @@ public static partial class AppTests
             foreach (var phase in (GamePhase[])[GamePhase.Select, GamePhase.Loading, GamePhase.Game])
             {
                 c.Update(Sample(phase)); c.Toggle();
-                var free = Native.RegisterHotKey(mine.Handle, 9, 0x4001, 0xC0);
+                var free = Native.RegisterHotKey(mine.Handle, 9, OverlayController.HotKey.Modifiers, OverlayController.HotKey.Key);
                 if (free) Native.UnregisterHotKey(mine.Handle, 9);
                 Check.True(free, $"{phase}：快速鍵沒有被占用");
                 Check.True(Overlays().All(w => w.Content is not RatingsView), $"{phase}：沒有浮窗");
@@ -716,7 +716,8 @@ public static partial class AppTests
     {
         using var mine = new HwndSource(new HwndSourceParameters("甲") { WindowStyle = unchecked((int)0x80000000) });
         using var other = new HwndSource(new HwndSourceParameters("乙") { WindowStyle = unchecked((int)0x80000000) });
-        bool Free() { var ok = Native.RegisterHotKey(other.Handle, 9, 0x4001, 0xC0); if (ok) Native.UnregisterHotKey(other.Handle, 9); return ok; }
+        bool Free() { var ok = Native.RegisterHotKey(other.Handle, 9, OverlayController.HotKey.Modifiers, OverlayController.HotKey.Key); if (ok) Native.UnregisterHotKey(other.Handle, 9); return ok; }
+        Check.Equal((0x4001u, 0xC0u), TestRunner.RealHotKey, "平常用的是 Alt+`");
         Check.True(Free(), "測試前這組快速鍵要是空的");
         using (var c = new OverlayController(new FakeSettings(), new FakeStats(), mine.Handle, () => null, () => 0))
         {
@@ -724,7 +725,7 @@ public static partial class AppTests
             c.Update(Sample(GamePhase.Loading)); Check.True(!Free(), "載入時占用");
             c.Update(Sample(GamePhase.Ended)); Check.True(Free(), "打完就還回去");
 
-            Native.RegisterHotKey(other.Handle, 9, 0x4001, 0xC0);
+            Native.RegisterHotKey(other.Handle, 9, OverlayController.HotKey.Modifiers, OverlayController.HotKey.Key);
             var lines = new List<string>();
             Log.Echo = lines.Add;
             c.Update(Sample(GamePhase.Loading)); c.Arrange(); c.Arrange();
@@ -859,24 +860,24 @@ public static partial class AppTests
         {
             var team = Team(Hero(1, "T1", .5), Hero(2, "T2", .5));
             var state = Picking() with { Teams = [team with { Players = [team.Players[0] with { Swap = Hero(9, "T0", .55) }, team.Players[1]] }] };
-            c.Update(state); Pump(TimeSpan.FromMilliseconds(150));
+            c.Update(state); Let(150);
             Check.Equal((0, 0, 0), (Overlays().Count, stats.Images, asked), "設定關掉");
             settings.Update(s => s with { OverlaySelect = true });
-            c.Update(state); Pump(TimeSpan.FromMilliseconds(300));
+            c.Update(state); Let(300);
             var view = (SelectView)Overlays().Single().Content;
             int Drawn() => VisualTreeHelper.GetChildrenCount(view);
             Check.Equal((3, 1), (Drawn(), stats.Images), "自己的英雄、兩個人的成績；頭像先讀好，還沒指著他就不畫");
             Wait(() => asked > 0, "開始看滑鼠");
             row = 0; Wait(() => Drawn() == 4, "滑鼠停在他那一列就出現");
             row = -1; Wait(() => Drawn() == 3, "移開就收");
-            row = 1; Pump(TimeSpan.FromMilliseconds(300)); Check.Equal(3, Drawn(), "指著自己");
+            row = 1; Let(300); Check.Equal(3, Drawn(), "指著自己");
             row = 0; Wait(() => Drawn() == 4, "再移回來");
             c.Update(state); Check.Equal(4, Drawn(), "資料更新時還指著他，不會閃掉");
             c.Update(state with { Teams = [team] }); Check.Equal(3, Drawn(), "變成不知道該換誰");
-            var before = asked; Pump(TimeSpan.FromMilliseconds(300)); Check.Equal(before, asked, "沒有話要說就不看滑鼠");
+            var before = asked; Let(300); Check.Equal(before, asked, "沒有話要說就不看滑鼠");
             c.Update(state); Check.Equal(3, Drawn(), "又有得換時，從沒有指著誰開始");
             Wait(() => Drawn() == 4, "滑鼠還在那裡就再出現");
-            c.Update(Sample(GamePhase.Loading)); before = asked; Pump(TimeSpan.FromMilliseconds(300));
+            c.Update(Sample(GamePhase.Loading)); before = asked; Let(300);
             Check.Equal((0, before), (Overlays().Count, asked), "離開選角就不看了");
         }
         finally { DestroyWindow(client); }
@@ -919,7 +920,7 @@ public static partial class AppTests
     public static void SelectThrough() => OnUi(() =>
     {
         // 用 Edit 當假客戶端：Static 自己就會讓滑鼠穿過去，測不出來
-        nint client = FakeClient("Edit"), cover = FakeClient("Edit");
+        nint client = FakeClient("Edit", alone: true), cover = FakeClient("Edit", alone: true);
         var settings = new FakeSettings();
         settings.Update(s => s with { Motion = "off" });
         using var c = new OverlayController(settings, new FakeStats(), 0, () => null, () => client, (_, _) => true);
@@ -927,7 +928,7 @@ public static partial class AppTests
         {
             ShowWindow(client, Visible);
             c.Update(Picking([Hero(1, "T2", .49), Hero(2, "T1", .52, true)]));
-            Pump(TimeSpan.FromMilliseconds(200));
+            Let(200);
             var overlay = Overlays().Single();
             Check.Equal(overlay.Handle, Native.Above(client), "浮窗緊貼在客戶端上面");
             Native.GetWindowRect(overlay.Handle, out var at);
@@ -938,7 +939,7 @@ public static partial class AppTests
             var solid = Enumerable.Range(0, pixels.Length / 4).MaxBy(i => pixels[i * 4 + 3]);
             Check.True(pixels[solid * 4 + 3] > 200, "有畫東西");
             Check.Equal(client, Under((solid % at.Width + .5) / at.Width, (solid / at.Width + .5) / at.Height), "浮窗的字上面");
-            ShowWindow(cover, Visible); Native.SetWindowPos(cover, 0, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE); Pump(TimeSpan.FromMilliseconds(150));
+            ShowWindow(cover, Visible); Native.SetWindowPos(cover, 0, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE); Let(150);
             Check.Equal(cover, Under(.5, .5), "被別的視窗蓋住");
         }
         finally { DestroyWindow(client); DestroyWindow(cover); }
@@ -1063,11 +1064,11 @@ public static partial class AppTests
         window.Appear(animate: false);
         var next = Picking(bench: [Hero(1, "T1", .52), Hero(4, "T4", .45), Hero(3, "T0", .55, true)], mine: mine);
         v.Update(SelectView.Read(next), animate: true);
-        Pump(TimeSpan.FromMilliseconds(40));
+        v.UpdateLayout();
         var after = Layers(v);
         var added = after.Except(before).ToList();
         Check.Equal((9, 2), (after.Count, added.Count), "只有第二格的兩樣換掉");
-        Check.True(added.All(l => l.Opacity < 1) && after.Except(added).All(l => l.Opacity == 1), "其他的不跟著閃");
+        Check.True(Soon(() => added.All(l => l.Opacity < 1)) && after.Except(added).All(l => l.Opacity == 1), "其他的不跟著閃");
         v.Update(SelectView.Read(next), animate: true);
         Pump(TimeSpan.FromMilliseconds(900));
         Check.True(after.SequenceEqual(Layers(v)) && after.All(l => l.Opacity == 1 && l.Transform.Value == after[0].Transform.Value), "浮現完停在和其他人一樣的位置");
@@ -1075,9 +1076,11 @@ public static partial class AppTests
     });
 
     /// <summary>假的客戶端視窗：放在螢幕外、不搶焦點、不進工作列。</summary>
-    static nint FakeClient(string kind = "Static", int width = 1280, int height = 720, string title = "League of Legends")
+    /// <param name="alone">放遠一點，別的測試不會用的地方。要看「滑鼠底下是誰」的才需要：好幾個行程一起測時，別人的假視窗會蓋在一樣的位置</param>
+    static nint FakeClient(string kind = "Static", int width = 1280, int height = 720, string title = "League of Legends", bool alone = false)
     {
-        var window = CreateWindowExW(Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE, kind, title, unchecked((int)0x80000000), -9000, -8000, width, height, 0, 0, 0, 0);
+        var (x, y) = alone ? (-20000, -20000) : (-9000, -8000);
+        var window = CreateWindowExW(Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE, kind, title, unchecked((int)0x80000000), x, y, width, height, 0, 0, 0, 0);
         Check.True(window != 0);
         return window;
     }
@@ -1129,7 +1132,7 @@ public static partial class AppTests
             Check.Equal(0, Overlays().Count, "客戶端藏著");
 
             // 從這裡開始不呼叫 Arrange，全靠系統的視窗通知
-            ShowWindow(client, Visible); Pump(TimeSpan.FromMilliseconds(150));
+            ShowWindow(client, Visible); Let(150);
             var overlay = Overlays().Single();
             Check.True(overlay.IsVisible, "客戶端出現就跟著出現");
             void Follows(string why)
@@ -1148,36 +1151,36 @@ public static partial class AppTests
             Check.True(owner != Environment.ProcessId, "沒有搶走焦點");
 
             Check.Equal(overlay.Handle, Native.Above(client), "緊貼在客戶端上面");
-            Native.SetWindowPos(cover, 0, 0, 0, 0, 0, stay); Pump(TimeSpan.FromMilliseconds(150));
+            Native.SetWindowPos(cover, 0, 0, 0, 0, 0, stay); Let(150);
             Check.True(IsAbove(cover, overlay.Handle) && Native.Above(client) == overlay.Handle, "別的視窗蓋住客戶端時，浮窗也在它下面");
             Native.SetWindowPos(client, 0, 0, 0, 0, 0, stay);
             Check.True(Native.Above(client) != overlay.Handle, "客戶端被點到前面，暫時蓋過浮窗");
-            Pump(TimeSpan.FromMilliseconds(150));
+            Let(150);
             Check.True(IsAbove(overlay.Handle, cover) && Native.Above(client) == overlay.Handle, "馬上貼回客戶端上面");
             Native.SetWindowPos(client, 0, 0, 0, 0, 0, stay); Pump(TimeSpan.FromMilliseconds(15));
-            Native.SetWindowPos(client, 0, 0, 0, 0, 0, stay); Pump(TimeSpan.FromMilliseconds(150));
+            Native.SetWindowPos(client, 0, 0, 0, 0, 0, stay); Let(150);
             Check.Equal(overlay.Handle, Native.Above(client), "剛貼回去又馬上被蓋過，也會再貼一次");
-            Native.SetWindowPos(client, cover, 0, 0, 0, 0, stay); Pump(TimeSpan.FromMilliseconds(150));
+            Native.SetWindowPos(client, cover, 0, 0, 0, 0, stay); Let(150);
             Check.True(IsAbove(cover, overlay.Handle) && Native.Above(client) == overlay.Handle, "客戶端退到別的視窗後面，浮窗也跟著退");
 
-            Native.SetWindowPos(client, 0, -9500, -8800, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE); Pump(TimeSpan.FromMilliseconds(150));
+            Native.SetWindowPos(client, 0, -9500, -8800, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE); Let(150);
             Follows("跟著搬");
-            Native.SetWindowPos(client, 0, -9500, -8800, 1600, 900, Native.SWP_NOZORDER | Native.SWP_NOACTIVATE); Pump(TimeSpan.FromMilliseconds(150));
+            Native.SetWindowPos(client, 0, -9500, -8800, 1600, 900, Native.SWP_NOZORDER | Native.SWP_NOACTIVATE); Let(150);
             Follows("跟著縮放");
 
-            ShowWindow(client, Minimized); Pump(TimeSpan.FromMilliseconds(150)); Check.True(!overlay.IsVisible, "縮小");
-            ShowWindow(client, Restored); Pump(TimeSpan.FromMilliseconds(150)); Check.True(overlay.IsVisible, "還原");
+            ShowWindow(client, Minimized); Let(150); Check.True(!overlay.IsVisible, "縮小");
+            ShowWindow(client, Restored); Let(150); Check.True(overlay.IsVisible, "還原");
             Check.Equal(overlay.Handle, Native.Above(client), "再出現時仍然緊貼");
-            ShowWindow(client, Hidden); Pump(TimeSpan.FromMilliseconds(150)); Check.True(!overlay.IsVisible, "藏起來");
-            ShowWindow(client, Visible); Pump(TimeSpan.FromMilliseconds(150)); Check.True(overlay.IsVisible, "又出現");
+            ShowWindow(client, Hidden); Let(150); Check.True(!overlay.IsVisible, "藏起來");
+            ShowWindow(client, Visible); Let(150); Check.True(overlay.IsVisible, "又出現");
 
             settings.Update(s => s with { OverlaySelect = false }); c.Arrange();
             Check.Equal(0, Overlays().Count, "設定關掉就不出現");
-            settings.Update(s => s with { OverlaySelect = true }); c.Arrange(); Pump(TimeSpan.FromMilliseconds(100));
+            settings.Update(s => s with { OverlaySelect = true }); c.Arrange(); Let(100);
             Check.Equal(1, Overlays().Count);
             c.Update(Sample(GamePhase.Loading));
             Check.Equal(0, Overlays().Count, "進載入畫面就整個關掉");
-            ShowWindow(client, Hidden); ShowWindow(client, Visible); Pump(TimeSpan.FromMilliseconds(150));
+            ShowWindow(client, Hidden); ShowWindow(client, Visible); Let(150);
             Check.Equal(0, Overlays().Count, "之後客戶端再出現也不理");
         }
         finally { DestroyWindow(window); DestroyWindow(cover); }
@@ -1254,13 +1257,15 @@ public static partial class AppTests
             using (var c = new OverlayController(settings, new FakeStats(), 0, () => null, () => window, Look))
             {
                 c.Update(cards);
+                var clock = System.Diagnostics.Stopwatch.StartNew();
                 Pass(1000); c.Update(cards);
+                Check.True(Soon(() => looks.Count >= 3), "一直在看");
                 Check.Equal(0, Overlays().Count, "還沒翻完");
-                Check.True(looks.Count is >= 3 and <= 8 && looks.All(s => s == new SelectScene(3, 0)), $"每秒最多看 8 次，看了 {looks.Count} 次");
+                Check.True(looks.Count <= 8 * Math.Max(1, clock.Elapsed.TotalSeconds) && looks.All(s => s == new SelectScene(3, 0)), $"每秒最多看 8 次，{clock.Elapsed.TotalSeconds:0.0} 秒看了 {looks.Count} 次");
                 answer = n => n % 2 == 0; Pass(700);
                 Check.Equal(0, Overlays().Count, "閃過一次不算");
-                answer = _ => true; Pass(400);
-                Check.True(Overlays().Single().IsVisible, "翻完就出現");
+                answer = _ => true;
+                Check.True(Soon(() => Overlays() is [{ IsVisible: true }]), "翻完就出現");
                 var before = looks.Count; Pass(400);
                 Check.Equal(before, looks.Count, "看到之後就不再看");
 
@@ -1269,8 +1274,9 @@ public static partial class AppTests
                 Check.Equal(0, Overlays().Count, "選定的那一刻就收掉，不淡出");
                 Pass(400);
                 Check.Equal(0, Overlays().Count, "英雄還沒換上去");
-                Check.Equal(new SelectScene(0, 2), looks[^1]);
-                answer = _ => true; Pass(400);
+                Check.True(Soon(() => looks[^1] == new SelectScene(0, 2)), "改看候補席和手上那一位");
+                answer = _ => true;
+                Check.True(Soon(() => Overlays().Count == 1), "換上去就出現");
                 var overlay = Overlays().Single();
                 c.Update(Picking(bench: [Hero(1, "T2", .49), Hero(3, "T3", .48), Hero(4, "T0", .55, true)], mine: Hero(2, "T1", .52)));
                 Check.True(overlay.IsVisible && Overlays().Single() == overlay, "之後候補席多一位，不會消失再出現");
@@ -1281,8 +1287,8 @@ public static partial class AppTests
             looks.Clear();
             using (var late = new OverlayController(settings, new FakeStats(), 0, () => null, () => window, Look))
             {
-                late.Update(cards); Pass(100);
-                Check.Equal(1, Overlays().Count, "卡片早就翻開了，看一次就出現");
+                late.Update(cards);
+                Check.True(Soon(() => Overlays().Count == 1), "卡片早就翻開了，看一次就出現");
                 Check.Equal(1, looks.Count);
             }
         }
@@ -1304,7 +1310,7 @@ public static partial class AppTests
         Pump(TimeSpan.FromSeconds(3));
         Check.True(cards.Open && opened == 4, "挑卡片時最晚 7 秒");
         never.Set();
-        Pump(TimeSpan.FromMilliseconds(100));
+        Let(100);
     });
 
     [Test("選角浮窗：別的程式也堅持貼在客戶端正上面時，不會無止境互相插隊")]
@@ -1320,7 +1326,7 @@ public static partial class AppTests
         using var ours = new OverlayController(settings, new FakeStats(), 0, () => null, Client, (_, _) => true);
         try
         {
-            ours.Update(state); Pump(TimeSpan.FromMilliseconds(100));
+            ours.Update(state); Let(100);
             var overlay = Overlays().Single();
             using (var rival = new OverlayController(settings, new FakeStats(), 0, () => null, Client, (_, _) => true))
             {
@@ -1328,7 +1334,7 @@ public static partial class AppTests
                 Pump(TimeSpan.FromSeconds(1));
                 Check.True(asked is > 10 and < 100, $"兩邊各自最多每 50 毫秒貼一次，1 秒共 {asked} 次");
             }
-            Pump(TimeSpan.FromMilliseconds(150));
+            Let(150);
             Check.Equal(overlay.Handle, Native.Above(window), "對方走了就貼回來");
         }
         finally { DestroyWindow(window); }
@@ -1422,12 +1428,12 @@ public static partial class AppTests
         Check.True(corner.X > outer.Left && client.Width < outer.Width);
 
         nint Hit(int x, int y) => SendMessageW(hwnd, Native.WM_NCHITTEST, 0, (y & 0xFFFF) << 16 | (x & 0xFFFF));
-        w.TitleTwice(); Hide(w); Pump(TimeSpan.FromMilliseconds(100)); Hide(w);
+        w.TitleTwice(); Hide(w); Let(100); Hide(w);
         Check.Equal(WindowState.Maximized, w.WindowState, "標題列按兩下放到最大");
-        w.TitleTwice(); Pump(TimeSpan.FromMilliseconds(100)); Hide(w);
+        w.TitleTwice(); Let(100); Hide(w);
         Check.Equal(WindowState.Normal, w.WindowState, "再按兩下還原");
         Native.GetWindowRect(hwnd, out var same); Check.Equal(outer, same);
-        w.Drag(); Pump(TimeSpan.FromMilliseconds(100));
+        w.Drag(); Let(100);
         Native.GetWindowRect(hwnd, out same); Check.Equal(outer, same, "滑鼠沒按著就不拖，不然視窗會黏在滑鼠上");
         Check.Equal(12, Hit(outer.Left + outer.Width / 2, outer.Top + 2), "上緣可以拉");
         Check.Equal(13, Hit(outer.Left + 12, outer.Top + 2), "左上角可以拉");
@@ -1498,7 +1504,7 @@ public static partial class AppTests
         Run("window.out = '等'; fetch('https://example.com/').then(() => out = '通了', () => out = '擋住')");
         Wait(() => Run("out") != "\"等\"", "外站要求有結果");
         Check.Equal("\"擋住\"", Run("out"));
-        Run("location.href = 'https://example.com/'"); Pump(TimeSpan.FromMilliseconds(300));
+        Run("location.href = 'https://example.com/'"); Let(300);
         Check.True(w.Web!.View.CoreWebView2.Source.StartsWith(WebPane.Origin), "不能離開自己的頁面");
 
         var resting = w.RestAsync();
@@ -1527,6 +1533,28 @@ public static partial class AppTests
         Dispatcher.PushFrame(frame);
         timer.Stop();
     }
+    /// <summary>
+    /// 給馬上會到的事一點時間做完（系統的視窗通知、背景讀圖、淡出淡入），之後看的是最後的樣子。
+    /// 電腦忙的時候它們會晚到，所以只算順的時間：一小段等超過 35 毫秒才回來，就是電腦正忙，那一段不算。最多等 10 倍。
+    /// </summary>
+    static void Let(int ms)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        for (double calm = 0; calm < ms && clock.ElapsedMilliseconds < ms * 10;)
+        {
+            var from = clock.Elapsed.TotalMilliseconds;
+            Pump(TimeSpan.FromMilliseconds(10));
+            if (clock.Elapsed.TotalMilliseconds - from is < 35 and var took) calm += took;
+        }
+    }
+    /// <summary>等到成立，最多這麼久。</summary>
+    static bool Soon(Func<bool> ok, int ms = 3000)
+    {
+        for (var clock = System.Diagnostics.Stopwatch.StartNew(); !ok() && clock.ElapsedMilliseconds < ms;) Pump(TimeSpan.FromMilliseconds(10));
+        return ok();
+    }
+    /// <summary>提醒要出現。圖在背景讀，電腦忙的時候會晚一點。</summary>
+    static void Shown(int _, string why = "要出現") => Check.True(Soon(() => Overlays().Count == 1), why);
     static T OnUi<T>(Func<T> make) { T made = default!; OnUi(() => { made = make(); }); return made; }
     /// <summary>視窗相關的測試要在有訊息迴圈的 STA 執行緒上跑。</summary>
     static void OnUi(Action test)

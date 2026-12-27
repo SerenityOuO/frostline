@@ -65,8 +65,8 @@ export const time = ms => new Date(ms).toLocaleTimeString('zh-TW', { hour: '2-di
 export const face = (champions, id, size) => champions[id] ? img(champions[id].icon, size, champions[id].name) : h('span', { class: 'missing' })
 
 /** 那條線。games 由新到舊；最新的在右邊，放不下的往左淡出去。open(一場)：按了頭像。
- *  few：只畫這麼多場，擠一點也要全部放得下，並標出正在連贏或連輸幾場 */
-export function trail(champions, styles, open, few = 0) {
+ *  few：只畫這麼多場，擠一點也要全部放得下。marked：標出正在連贏或連輸幾場 */
+export function trail(champions, styles, open, few = 0, marked = false) {
   const el = h('div', { class: few ? 'trail few' : 'trail', style: few ? { '--few': few } : null }), nodes = new Map()
   const run = h('span', { class: 'beat-run', 'aria-hidden': 'true' })
   let shown = []
@@ -88,7 +88,7 @@ export function trail(champions, styles, open, few = 0) {
     }
     arrange(el, next.map(g => nodes.get(g.id)))
     fit()
-    if (few) mark(games, next)
+    if (marked) mark(games, next)
     if (first) play(el, [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0)' }], 700)
     for (const [i, g] of next.entries()) {
       const node = nodes.get(g.id), was = from.get(g.id), left = node.getBoundingClientRect().left

@@ -5,6 +5,7 @@ namespace Frostline.Mine;
 /// <summary>
 /// 去讀自己的對戰紀錄，把戰績小本子補正確：輸贏和海克斯以那裡寫的為準，沒開霜線時打的也補得回來。
 /// 清單只給最近 20 場；小本子記過的不受這個限制，照編號問得到更早的。
+/// 分帳號以前記的，也在這裡照編號認出是不是現在這個帳號打的。
 /// 登入時讀一次，之後每打完一場讀一次，平常不去問。一進對局就停，打完再繼續。
 /// </summary>
 public sealed class CatchUp(IOwnHistory history, MyGames games) : IAsyncDisposable
@@ -48,7 +49,7 @@ public sealed class CatchUp(IOwnHistory history, MyGames games) : IAsyncDisposab
             for (var tries = 0; tries < Waits.Count; tries++)
             {
                 await Task.Delay(TimeSpan.FromSeconds(Waits[tries]), ct).ConfigureAwait(false);
-                var (found, all) = await ReadAsync(ct).ConfigureAwait(false);
+                var (found, all) = await ReadAsync(tries >= Enough, ct).ConfigureAwait(false);
                 if (found && (all || tries >= Enough)) return;
             }
             Log.Info("自己的對戰紀錄一直查不到，下次再補");
@@ -58,7 +59,8 @@ public sealed class CatchUp(IOwnHistory history, MyGames games) : IAsyncDisposab
     }
 
     /// <returns>問得到，而且剛打完的那一場補好了；其他的也都補好了</returns>
-    async Task<(bool Found, bool All)> ReadAsync(CancellationToken ct)
+    /// <param name="enough">問夠多次了：還不知道是誰打的，就不再問客戶端，改問使用者</param>
+    async Task<(bool Found, bool All)> ReadAsync(bool enough, CancellationToken ct)
     {
         var recent = await history.RecentAsync(ct).ConfigureAwait(false);
         List<OwnMatch> mine = [.. (recent ?? []).Where(m => Modes.IsMayhem(m.Queue) || games.Knows(m.Id))];
@@ -70,13 +72,16 @@ public sealed class CatchUp(IOwnHistory history, MyGames games) : IAsyncDisposab
         long[] listed = [.. last > 0 ? [last] : (long[])[], .. mine.OrderByDescending(m => m.At).Select(m => m.Id)];
         // 連清單都問不到，就先不問更早的
         long[] older = recent is null ? [] : [.. games.All.Select(g => g.Id).Except(listed).Except(lost)];
-        foreach (var id in games.Lacking([.. listed, .. older]))
+        HashSet<long> unasked = recent is null ? [] : [.. games.Unasked.Except(listed)];
+        foreach (var id in games.Lacking([.. listed, .. unasked, .. older]))
         {
-            var match = await history.GetAsync(id, ct).ConfigureAwait(false);
+            var (match, others) = await history.GetAsync(id, ct).ConfigureAwait(false);
             if (match is not null) games.Learn([match]);
+            else if (others && unasked.Contains(id)) games.Deny([id]);
             await Task.Delay(Gap, ct).ConfigureAwait(false); // 剛好開打的話在這裡就停了，不算問不到
-            if (match is null) (older.Contains(id) ? lost : missed).Add(id);
+            if (match is null && !(others && unasked.Contains(id))) (older.Contains(id) ? lost : missed).Add(id);
         }
+        if (enough) games.GiveUp(unasked.Intersect(missed));
         var found = !missed.Contains(last);
         if (found) lock (_gate) if (_last == last) _last = 0;
         return (found && recent is not null, missed.Count == 0);

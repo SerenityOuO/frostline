@@ -49,6 +49,22 @@ test('英雄排行：主要勝率是平均，國服、台服分開列；沒有�
   assert.doesNotMatch(await text('.rt'), /null|undefined|NaN/)
 })
 
+test('英雄的職業照大亂鬥的玩法：挑射手沒有逆命、提摩，挑輔助沒有布蘭德，挑法師沒有索拉卡；沒列在校正表的照來源', async () => {
+  const names = await read('aramkit/res-champions.json'), ranked = new Set((await read('ui/avg_champions.json')).champions.map(r => r.id))
+  const { fixRoles } = await import('../../web/js/core/roles.js')
+  const known = new Set(Object.keys(await read('aramkit/res-roles.json'))), fixed = fixRoles(structuredClone(names))
+  for (const [id, c] of Object.entries(fixed)) assert.ok(c.roles.length && new Set(c.roles).size === c.roles.length && c.roles.every(r => known.has(r)), `${id} ${c.name}：${c.roles}`)
+  assert.deepEqual(fixRoles({ 99999: { roles: ['Tank'] } }), { 99999: { roles: ['Tank'] } }, '新英雄照來源')
+  await open('#/', '.mini')
+  for (const [name, role, yes, no] of [['射手', 'Marksman', [22, 51, 202], [4, 17, 268]], ['輔助', 'Support', [16, 412, 497], [63, 99, 101]], ['法師', 'Mage', [4, 17, 63], [16, 350, 267]], ['坦克', 'Tank', [32, 50, 86], [2, 5, 120]], ['刺客', 'Assassin', [238, 121], [157, 18, 236]], ['鬥士', 'Fighter', [157, 5, 86], [105]]]) {
+    await click(`[aria-label="職業"] input[value=${role}] + label`)
+    const lit = (await js(`[...document.querySelectorAll('.page.home a[aria-label*="勝率"]:not(.dim)')].map(e => Number(e.getAttribute('href').split('/').pop()))`)).sort((a, b) => a - b)
+    assert.deepEqual(lit, Object.keys(fixed).map(Number).filter(id => ranked.has(id) && fixed[id].roles.includes(role)), name)
+    for (const id of yes) assert.ok(lit.includes(id), `${name}要有${names[id].name}`)
+    for (const id of no) assert.ok(!lit.includes(id), `${name}不該有${names[id].name}`)
+  }
+})
+
 test('英雄頁：主要勝率是平均，各站自己的數字也列出來；用全部英雄估的要用找的才看得到', async () => {
   const one = await read('ui/avg_champion_157.json'), names = await read('aramkit/res-augments.json')
   await open('#/champions/157', '.fact')
@@ -291,7 +307,7 @@ test('對局中第一次打開：說明是因為在打，不怪網路；打完�
   await until(`!!document.querySelector('.rt-row')`, '打完自己載入')
 })
 
-test('主程式抓到新資料：開著的頁面換一次新的；已經動過的頁面不換，下次打開才是新的', async () => {
+for (const [touched, name] of [[false, '開著的頁面換一次新的'], [true, '已經動過的頁面不換，下次打開才是新的']]) test(`主程式抓到新資料：${name}`, async () => {
   const { sources } = await read('ui/sources.json'), old = (await read('ui/avg_champions.json')).champions, names = await read('aramkit/res-champions.json')
   const short = { bracket: 'all', updating: true, sources: sources.map((s, i) => i === 1 ? { ...s, version: null, matches: null, used: false, reason: 'missing' } : s) }
   const fewer = { sources: short.sources, champions: old.map(r => ({ ...r, winRate: r.winRate - .05, evidence: 1e4, sites: { ...r.sites, aramhex: null } })) }
@@ -299,23 +315,21 @@ test('主程式抓到新資料：開著的頁面換一次新的；已經動過�
   const renewed = async what => { for (let i = 0; i < 200 && !(await fresh()); i++) await wait(50); assert.ok(await fresh(), what) }
   const asked = () => view.asked.filter(p => p === 'avg/champions').length
   try {
-    for (const touched of [false, true]) {
-      view.give = { sources: short, 'avg/champions': fewer }
-      await open('#/champions', '.rt-row')
-      assert.ok(!(await fresh()), '先用手上的')
-      const before = asked()
-      if (touched) await click('[aria-label="職業"] label:nth-of-type(2)')
-      view.give = {}
-      if (touched) {
-        await wait(6500)
-        assert.equal(asked(), before, '挑好的職業不可以不見')
-        await js(`location.hash = '#/augments'`)
-        await until(`document.querySelector('h1').textContent === '海克斯'`, '換頁')
-        await js(`location.hash = '#/champions'`)
-      }
-      await renewed(touched ? '再打開就是新的' : '自己換成新的')
-      if (!touched) { const now = asked(); assert.equal(now, before + 1, '只換一次'); await wait(5500); assert.equal(asked(), now, '換完就不再換') }
+    view.give = { sources: short, 'avg/champions': fewer }
+    await open('#/champions', '.rt-row')
+    assert.ok(!(await fresh()), '先用手上的')
+    const before = asked()
+    if (touched) await click('[aria-label="職業"] label:nth-of-type(2)')
+    view.give = {}
+    if (touched) {
+      await wait(6500)
+      assert.equal(asked(), before, '挑好的職業不可以不見')
+      await js(`location.hash = '#/augments'`)
+      await until(`document.querySelector('h1').textContent === '海克斯'`, '換頁')
+      await js(`location.hash = '#/champions'`)
     }
+    await renewed(touched ? '再打開就是新的' : '自己換成新的')
+    if (!touched) { const now = asked(); assert.equal(now, before + 1, '只換一次'); await wait(5500); assert.equal(asked(), now, '換完就不再換') }
   } finally { view.give = {} }
 })
 
@@ -344,6 +358,7 @@ test('連著改兩次設定：後改的後存，不會被先改的蓋掉', async
 })
 
 // 程式的視窗最窄就是 380
-test('最窄的視窗到大螢幕都不會擠破', () => fits([['live', '#/', '.mini'], ['live', '#/champions', '.rt-row'], ['live', '#/champions/157', '.fact'], ['live', '#/augments', '.rt-row'], ['live', '#/settings', '.sites'], ['live', '#/rating', '.page h2']], WIDTHS.filter(w => w >= 380)))
+for (const [name, pages] of [['總覽、英雄', [['live', '#/', '.mini'], ['live', '#/champions', '.rt-row'], ['live', '#/champions/157', '.fact']]], ['海克斯、設定、隱藏分', [['live', '#/augments', '.rt-row'], ['live', '#/settings', '.sites'], ['live', '#/rating', '.page h2']]]])
+  test(`最窄的視窗到大螢幕都不會擠破：${name}`, () => fits(pages, WIDTHS.filter(w => w >= 380)))
 
 test('整輪下來頁面沒有出錯', () => assert.deepEqual(errors, []))

@@ -32,9 +32,8 @@
   .page.video { max-width: max(1196px, (100vh - var(--title-h) - 286px) * 16 / 9 + 2 * var(--s6)); } .page.montage.video { max-width: max(1196px, (100vh - var(--title-h) - 380px) * 16 / 9 + 2 * var(--s6)); }
   .clips { --row: 5; gap: 12px; grid-auto-rows: calc((100cqw - 12px * (var(--row) - 1)) / var(--row) * 9 / 16); } .clip-game { grid-template-columns: 172px minmax(0, 1fr); }
 
-  /* 設定：左右兩邊 */
-  .settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 96px; align-items: start; }
-  .settings > * { max-width: none; } .settings > h1 { grid-column: 1 / -1; } .settings > .tabs { display: none; } .half { display: block; } .half > * { max-width: none; }
+  /* 設定：一樣分類，只是寬一點 */
+  .settings > * { max-width: 1040px; }
 
   /* 對局：左邊整片是這位英雄，右邊由上往下是候補席、隊友、出裝、海克斯 */
   .live { --much: 1.25; max-width: none; gap: 0 var(--beside); grid-template: repeat(5, auto) 1fr auto / minmax(560px, 38%) minmax(0, 1fr); }

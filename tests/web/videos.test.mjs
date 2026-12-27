@@ -279,11 +279,78 @@ test('拖一點點就放開會彈回來，也不算點一下；那一邊沒有�
   await drop({ x: a.x + 300, y: a.y })
   await until(home, '彈回來')
   assert.deepEqual(await js(`[${NAME}, ${FILM}.paused]`), ['雷茲四殺', false], '還是同一支，繼續播')
-  await drag(a, { x: a.x - 20, y: a.y + 200 })
-  assert.deepEqual(await js(`[${NAME}, document.querySelectorAll('.screen video').length]`), ['雷茲四殺', 1], '往下拖不算')
+  await drag(a, { x: a.x - 20, y: a.y - 200 })
+  assert.deepEqual(await js(`[${NAME}, document.querySelectorAll('.screen video').length]`), ['雷茲四殺', 1], '往上拖不算')
   await js(`${FILM}.paused && ${FILM}.play()`)
   await flick(a, { x: a.x - 90, y: a.y })
   await until(`${NAME} === '雷茲雙殺' && !${FILM}.paused`, '甩一下就換')
+})
+
+for (const [size1, wide, high] of [['小視窗', 460, 820], ['一般', 1280, 800], ['放到最大', 2194, 1234]]) test(`按住畫面往下拖就回清單：${size1}`, async () => {
+  try {
+    await size(wide, high)
+    await show(FOUR, TWO)
+    await click(`${card(FOUR)} .clip-open`)
+    await until(`${FILM}?.readyState >= 2 && !${FILM}.paused`, '打開')
+    const a = await spot('.screen'), room = await js(`document.querySelector('.screen').clientHeight`), look = `(s => [!!s.style.transform, s.matches('.sinking'), document.querySelector('.film-bar').style.opacity])(document.querySelector('.screen'))`
+    const bars = `(o => o.scrollHeight - o.clientHeight)(document.querySelector('#outlet'))`, before = await js(bars)
+    // 一點點：跟著手走、旁邊淡掉，放開彈回來，繼續播
+    const near1 = { x: a.x + 6, y: a.y + Math.round(room * .12) }
+    await hold(a, near1)
+    const held = await js(look)
+    assert.ok(held[0] && held[1] && Number(held[2]) < 1, `跟著手走：${held}`)
+    await wait(120); await drop(near1)
+    await until(`(s => !s.style.transform && !s.matches('.sinking'))(document.querySelector('.screen'))`, '彈回來')
+    assert.deepEqual(await js(`[${NAME}, ${FILM}.paused, document.querySelector('.film-bar').style.opacity]`), ['雷茲四殺', false, ''])
+    // 夠遠：回清單
+    const far = { x: a.x - 30, y: a.y + Math.round(room * .4) }
+    await hold(a, far)
+    assert.ok(await js(bars) <= before, '不會多出捲軸')
+    await wait(120); await drop(far)
+    await until(`location.hash === '#/videos' && document.querySelectorAll('.clip').length === 2 && !document.querySelector('.film')`, '回清單')
+    // 輕輕往下一甩也算；換過一支再拖也是回清單
+    await click(`${card(FOUR)} .clip-open`)
+    await until(`${FILM}?.readyState >= 2 && !${FILM}.paused`, '再打開')
+    await swipe(-Math.round(wide * .35), '雷茲雙殺')
+    const b = await spot('.screen')
+    await flick(b, { x: b.x + 9, y: b.y + 70 })
+    await until(`location.hash === '#/videos' && !document.querySelector('.film')`, '甩一下就回清單')
+  } finally { await size(1240) }
+})
+
+moving('全螢幕往下拖：先縮回視窗，再縮回自己那一格', async () => {
+  await show(FOUR, TWO)
+  await click(`${card(FOUR)} .clip-open`)
+  await until(`${FILM}?.readyState >= 2 && !${FILM}.paused`, '打開')
+  await wait(700)
+  await press('f', 70)
+  await until(`document.querySelector('.film').matches('.full') && !document.querySelector('.curtain')`, '全螢幕')
+  const a = await spot('.screen'), to = { x: a.x, y: a.y + 330 }
+  await hold(a, to); await wait(120); await drop(to)
+  await until(`location.hash === '#/videos' && !document.querySelector('.film, .curtain') && document.querySelectorAll('.clip').length === 2`, '回清單')
+  assert.equal((await sent()).filter(m => m.type === 'full').at(-1).data, false, '視窗縮回來了')
+})
+
+test('點影片的英雄到戰績那一場，返回是回影片；戰績裡沒有的、合輯只是名字', async () => {
+  const begun = Date.parse(FOUR.at) - 12 * 6e4
+  const game = (id, at, champion) => ({ id, at, length: 1200, champion, style: null, augments: [], items: [], result: 'win', score: null })
+  view.give.games = { games: [game(9001, begun, 13), game(9002, begun - 36e5 * 5, 13), game(9003, begun + 6e4, 22)], ended: 0, unsure: [], asking: 0 }
+  try {
+    await show(FOUR, FIVE)
+    assert.deepEqual(await js(`[...document.querySelectorAll('.clip-game-name')].map(e => [e.tagName, e.textContent.slice(0, 2)])`), [['BUTTON', '雷茲'], ['HEADER', '飛斯']])
+    // 戰績頁一到就把「要看哪一場」用掉，所以在送出去的時候記下來
+    await js(`{ window.went = []; const push = history.pushState.bind(history); history.pushState = (s, ...more) => { if (s.focus) went.push(s.focus); return push(s, ...more) } } void 0`)
+    await click('.clip-game-name.to-game')
+    await until(`location.hash === '#/games' && String(went) === '9001'`, '到戰績那一場')
+    await js('history.back()')
+    await until(`location.hash === '#/videos' && !!document.querySelector('.to-game')`, '回影片')
+    await click(`${card(FOUR)} .clip-open`)
+    await until(`!!document.querySelector('.film-name .to-game')`, '播放頁')
+    await click('.film-name .to-game')
+    await until(`location.hash === '#/games' && String(went) === '9001,9001'`, '播放頁也到得了')
+    await js('history.back()')
+    await until(`decodeURIComponent(location.hash) === '#/videos/${FOUR.id}' && !!document.querySelector('.film')`, '回到剛才那支')
+  } finally { delete view.give.games }
 })
 
 test('正在看直式、全螢幕的，拖過去還是直式、全螢幕；那支沒有直式就看橫式', async () => {
@@ -414,7 +481,7 @@ test('兩端往內拉可以縮短：開頭靠到半秒一格，存好之後就�
   assert.deepEqual(await js(`[document.querySelector('.film-time').textContent, document.querySelector('.film-wrong').textContent, ${FILM}.src.endsWith('/wide?v=b2'), document.querySelector('.reel').matches('.cut')]`), ['0:07 / 0:07', '', true, false])
 
   await drag(await spot('.grip.r'), await spot('.reel-film', .1))
-  assert.equal(await js(`document.querySelector('.film-time').textContent.split(' / ')[1]`), '0:02', '最短兩秒')
+  await until(`document.querySelector('.film-time').textContent.split(' / ')[1] === '0:02'`, '最短兩秒')
   await click('.film-save .quiet')
   assert.equal(await js(`document.querySelector('.reel').matches('.cut')`), false)
 })

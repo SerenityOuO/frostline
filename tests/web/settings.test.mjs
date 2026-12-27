@@ -5,7 +5,7 @@ import { click, errors, fits, js, open, press, saved, size, type, until, view, w
 
 const TABS = { pick: '選角', game: '對局中', clips: '影片', tools: '直播與 ID', look: '外觀', data: '資料', app: '程式' }
 const ROWS = {
-  pick: ['autoAccept', 'overlaySelect', 'fitMine', 'fitMates'], game: ['overlayAugments', 'augmentStyle', 'tierNames', 'foeDamage', 'writeBuilds'],
+  pick: ['autoAccept', 'overlaySelect'], game: ['overlayAugments', 'augmentStyle', 'tierNames', 'foeDamage', 'writeBuilds'],
   clips: ['clips', 'clipStreak', 'clipHeight', 'clipSounds', 'clipFolder', 'clipLimit'], tools: ['live', 'sounds', 'convertId', 'idTwoLines'], look: ['theme', 'font', 'zoom', 'motion'],
   data: ['version', 'bracket', 'renew'], app: ['startWithWindows', 'sleepInGame', 'updates', 'version-now', 'report', 'games'],
 }
