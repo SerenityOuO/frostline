@@ -34,7 +34,7 @@
 
   /* 設定：左右兩邊 */
   .settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 96px; align-items: start; }
-  .settings > * { max-width: none; } .settings > h1 { grid-column: 1 / -1; } .half { display: block; } .half > * { max-width: none; }
+  .settings > * { max-width: none; } .settings > h1 { grid-column: 1 / -1; } .settings > .tabs { display: none; } .half { display: block; } .half > * { max-width: none; }
 
   /* 對局：左邊整片是這位英雄，右邊由上往下是候補席、隊友、出裝、海克斯 */
   .live { --much: 1.25; max-width: none; gap: 0 var(--beside); grid-template: repeat(5, auto) 1fr auto / minmax(560px, 38%) minmax(0, 1fr); }

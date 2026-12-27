@@ -3,7 +3,7 @@ import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { ROOT, WIDTHS, read, view, saved, errors, js, until, open, click, type, press, push, tell, sent, size, calm, wait, hint, percent, squeezed, spot, hold, drop } from './edge.mjs'
+import { ROOT, WIDTHS, read, view, saved, errors, js, until, open, click, type, press, push, tell, sent, size, calm, wait, hint, percent, squeezed, spot, hold, drop, tab } from './edge.mjs'
 import { STATES, RARE, ready, scores, show, want } from './states.mjs'
 
 const ALL = { ...STATES, ...RARE }
@@ -200,7 +200,7 @@ test('從搜尋點功能：直接到那個開關並亮一下，返回是平常�
     await search('看哪些分段的統計')
     await at('#/settings')
     await landed('bracket')
-    assert.ok(await js(`document.querySelector('#outlet').scrollTop > 0`), '那一項在下面，要捲過去')
+    assert.equal(await js(`document.querySelector('.tabs [aria-selected=true]').innerText`), '資料', '換到那一類')
     assert.equal(await js(SEARCHING), false)
     assert.equal(await js('history.state.from'), null, '功能不帶「返回搜尋」')
     await search('自動接受對戰')   // 已經在設定頁，再找另一個
@@ -215,10 +215,11 @@ test('從搜尋點功能：直接到那個開關並亮一下，返回是平常�
 })
 
 test('從搜尋進設定之後，捲到別處改設定，畫面留在原地', async () => {
-  await size(1240, 600)
+  await size(1240, 380)
   await open('#/live', '.live', { motion: 'on' })
   await search('自動接受對戰')
   await landed('autoAccept')
+  await tab('data')
   const top = () => js(`Math.round(document.querySelector('#outlet').scrollTop)`)
   await js(`document.querySelector('#set-bracket').scrollIntoView({ block: 'center' })`)
   await wait(300)

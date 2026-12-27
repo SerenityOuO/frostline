@@ -109,7 +109,10 @@ export async function open(path, ready, change = {}) {
   await cdp('Page.navigate', { url: 'about:blank' })   // 只換 # 後面的話，頁面不會重新載入
   await cdp('Page.navigate', { url: base + (view.ratings ? path.replace('#', '?ratings#') : path) })
   await until(`!!document.querySelector(${JSON.stringify(ready)})`, `${path} 的 ${ready}`)
+  if (path.startsWith('#/settings')) await js(`(() => { const b = document.querySelector(${JSON.stringify(ready)}).closest('.block:not(.on)'); if (b) document.querySelector('#tab-' + b.id).click() })()`)   // 設定頁一次只看一類，先切到要看的那一類
 }
+/** 設定頁：換到哪一類 */
+export const tab = id => js(`document.querySelector('#tab-${id}').click()`)
 export async function click(selector, more = {}) {
   // 剛換好頁的那幾格，資料還在進來、位置還會動：連著三格都停在同一個地方才點，不然會點到旁邊
   const p = await js(`(async () => {

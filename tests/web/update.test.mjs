@@ -1,7 +1,7 @@
 // 霜線自己的更新：標題列、點開的卡片、換檔的畫面、設定那兩列。什麼時候下載、什麼時候換是主程式的事，這裡只看畫面和送出去的要求。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { view, saved, errors, js, until, open, click, type, press, wait, size, tell, sent, hint, fits } from './edge.mjs'
+import { view, saved, errors, js, until, open, click, type, press, wait, size, tell, sent, hint, fits, tab } from './edge.mjs'
 
 const CHANGES = [{ name: '自動剪片', about: '打完自動剪好。' }, { name: '小本子', about: null }]
 const say = more => ({ state: 'ready', version: '0.1.1', from: '0.1.1', to: '0.2.0', progress: 0, changes: CHANGES, problem: null, seen: false, busy: null, show: false, arriving: null, ...more })
@@ -167,6 +167,7 @@ test('設定：預設全自動、改了會存；那一列照狀況變，選角�
   now(NONE)
   await visit('#/settings')
   await until(`document.querySelector('#update')`, '更新那一區')
+  await tab('app')
   assert.deepEqual(await js(`[...document.querySelectorAll('#update .set-row strong')].map(e => e.textContent)`), ['自動更新', '霜線 0.1.1'])
   assert.equal(await js(`document.querySelectorAll('#update p').length`), 0, '不放說明小字')
   assert.deepEqual(await js(`[...document.querySelectorAll('#set-updates label')].map(e => (e.control.checked ? '✓' : '') + e.textContent)`), ['✓全自動', '提醒我', '關'])
@@ -198,6 +199,7 @@ test('設定：預設全自動、改了會存；那一列照狀況變，選角�
   now({ ...NONE, state: 'dev' })
   await visit('#/settings')
   await until(`document.querySelector('#update')`, '更新那一區')
+  await tab('app')
   assert.equal(await js(`document.querySelectorAll('#update .set-row').length`), 1, '開發版沒有東西可以選')
   view.give.update = null
   await open('#/settings', '#data')

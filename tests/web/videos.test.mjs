@@ -718,7 +718,7 @@ test('設定：幾連殺以上才剪、存在哪裡、錄誰的聲音、解析�
   view.give.clips = { ...list(), problem: '硬碟快滿了' }
   await open('#/settings', '#clips')
   const ROWS = `[...document.querySelectorAll('#clips .sounds label')].map(e => (e.querySelector('input').checked ? '✓' : '') + e.textContent)`
-  assert.deepEqual(await js(`[...document.querySelectorAll('#clips .set-row:not([hidden]) strong')].map(e => e.textContent)`), ['打完自動剪出精彩片段', '幾連殺以上才剪', '影片存在哪裡', '錄誰的聲音', '解析度', '最多留多少'])
+  assert.deepEqual(await js(`[...document.querySelectorAll('#clips .set-row:not([hidden]) strong')].map(e => e.textContent)`), ['打完自動剪出精彩片段', '幾連殺以上才剪', '解析度', '錄誰的聲音', '影片存在哪裡', '最多留多少'])
   assert.deepEqual(await js(ROWS), ['✓LOL 遊戲', '麥克風', 'Discord', '影片 - Google Chrome', 'Spotify'])
   assert.deepEqual(await js(`[document.querySelector('#set-clips input').checked, document.querySelector('.set-place span').textContent, document.querySelector('.set-place span').title, document.querySelector('#clips .problem').innerText]`), [false, '影片\\霜線剪片', 'D:\\影片\\霜線剪片', '硬碟快滿了'])
   await click('#set-clips input')

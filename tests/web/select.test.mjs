@@ -1,5 +1,5 @@
 // 選角畫面與英雄評級的網頁測試
-import { hint } from './edge.mjs'
+import { hint, tab } from './edge.mjs'
 import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { read, view, saved, errors, js, until, open, click, push, size, wait, percent } from './edge.mjs'
@@ -185,6 +185,7 @@ test('設定頁：標自己該換誰、隊友換誰比較好、跟著對面換�
   await open('#/settings', '.set-row')
   for (const key of Object.keys(NAMES)) {
     assert.equal(await on(NAMES[key]), true, NAMES[key])
+    if (key === 'foeDamage') await tab('game')
     saved.length = 0
     await click(box(NAMES[key]))
     await wait(100)

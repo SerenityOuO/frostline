@@ -49,13 +49,17 @@ test('找到只剩一個時，右半邊不會留一個空的表頭，左半邊�
   assert.equal((await js(TABLE)).heads, 2)
 })
 
-test('設定頁：平常一路往下排，全螢幕分成左右兩邊', async () => {
+test('設定頁：平常一次一類，全螢幕全部攤開、分成左右兩邊', async () => {
   await open('#/settings', '#tools')
-  const [clips, tools] = [await spot('#clips'), await spot('#tools')]
-  assert.ok(tools.top > clips.bottom && tools.left === clips.left, '平常接在自動剪片下面')
+  const seen = () => js(`[...document.querySelectorAll('.settings .block')].filter(e => e.checkVisibility()).map(e => e.id)`)
+  assert.deepEqual(await seen(), ['tools'])
   await resize(1920, 1040)
-  const [game, right] = [await spot('#game'), await spot('#tools')]
+  const [game, right] = [await spot('#pick'), await spot('#tools')]
   assert.ok(right.top === game.top && right.left > game.left + 600, '全螢幕在右邊，和左邊一樣高')
+  assert.equal((await seen()).length, 7)
+  assert.equal(await js(`document.querySelector('.tabs').checkVisibility()`), false, '全部都看得到，不用分類')
+  await resize(1262, 890)
+  assert.deepEqual(await seen(), ['tools'], '縮回來還在原本那一類')
 })
 
 test('對局頁：全螢幕時英雄在左邊、其他在右邊而且放大；平常大小不放大', async () => {

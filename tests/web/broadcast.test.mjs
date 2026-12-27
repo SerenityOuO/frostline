@@ -8,11 +8,10 @@ const SOUNDS = [sound('chrome', '影片 - Google Chrome', true), sound('notepad'
 const ROWS = `[...document.querySelectorAll('#tools .sounds label')].map(e => (e.querySelector('input').checked ? '✓' : '') + e.textContent)`
 const TITLES = `[...document.querySelectorAll('#tools .set-row:not([hidden]) strong')].map(e => e.textContent)`
 
-test('四列照順序放在「自動剪片」後面，沒有說明小字；勾選的和遊戲在上面，其他開著的程式收起來', async () => {
+test('四列照順序放在「直播與 ID」，沒有說明小字；勾選的和遊戲在上面，其他開著的程式收起來', async () => {
   view.give.broadcast = { running: false, sounds: SOUNDS }
   await open('#/settings', '#tools', { convertId: true, idTwoLines: false })
-  assert.deepEqual(await js(TITLES), ['自動轉換 ID', '名稱和 # 分成兩行', '直播模式（DC 選 720P 也清楚）', '直播帶哪些聲音'])
-  assert.deepEqual((await js(`[...document.querySelectorAll('.settings .block')].map(e => e.id)`)).slice(1, 3), ['clips', 'tools'])
+  assert.deepEqual(await js(TITLES), ['直播模式（DC 選 720P 也清楚）', '直播帶哪些聲音', '自動轉換 ID', '名稱和 # 分成兩行'])
   assert.equal(await js(`document.querySelectorAll('#tools p').length`), 0)
   assert.deepEqual(await js(ROWS), ['✓影片 - Google Chrome', '✓LOL 遊戲（未開啟）', '筆記 (notepad)'])
   assert.deepEqual(await js(`[...document.querySelectorAll('#tools .fold')].map(e => [e.open, e.querySelectorAll('label').length])`), [[false, 1]])
@@ -51,7 +50,7 @@ test('切換會存、會告訴主程式；選單那邊改了，這裡跟著變�
 test('沒有虛擬音效裝置：聲音那一列和清單都不出現', async () => {
   view.give.broadcast = { running: false, sounds: null }
   await open('#/settings', '#tools')
-  assert.deepEqual(await js(TITLES), ['自動轉換 ID', '名稱和 # 分成兩行', '直播模式（DC 選 720P 也清楚）'])
+  assert.deepEqual(await js(TITLES), ['直播模式（DC 選 720P 也清楚）', '自動轉換 ID', '名稱和 # 分成兩行'])
   assert.equal(await js(`['#tools .sounds', '#set-sounds', '#tools .fold'].reduce((sum, s) => sum + document.querySelector(s).offsetHeight, 0)`), 0)
 })
 
@@ -84,7 +83,7 @@ test('窄視窗和很長的標題都不會擠破', async () => {
   view.give.broadcast = { running: false, sounds: [sound('app', '很長的標題'.repeat(12), true), ...SOUNDS] }
   for (const width of [360, 600, 960, 1200]) {
     await size(width)
-    await open('#/settings', '#tools .sounds label')
+    await open('#/settings', '#tools .sounds label', { convertId: true })
     await js(`document.querySelector('#tools .fold').open = true`)
     assert.equal(await js(`[...document.querySelectorAll('#tools .toggle')].every(e => e.getBoundingClientRect().right <= innerWidth && e.offsetWidth === 38)`), true, `${width} 寬`)
   }
