@@ -105,7 +105,7 @@ async function app() {
   if (built.code) { done.push({ name: '建置', error: '沒有成功' }); return }
   const bin = join(ROOT, 'app/Frostline.Tests/bin/Release'), exe = readdirSync(bin).map(d => join(bin, d, 'Frostline.Tests.exe')).filter(existsSync).sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0]
   // 中途被停掉的那幾次，沒有機會清自己的資料夾
-  const data = join(exe, '..', 'test-data')
+  const data = join(ROOT, '.build', 't')
   for (const d of existsSync(data) ? readdirSync(data).map(d => join(data, d)) : []) if (statSync(d).mtimeMs < Date.now() - 30 * 60e3) rm(d, { recursive: true, force: true }).catch(() => { })
   const tests = (await tell(exe, ['--list'])).out.split(/\r?\n/).filter(Boolean).map((l, i) => ({ i, ...JSON.parse(l) }))
   const mine = tests.filter(t => t.name.replace('：', ' ').toLowerCase().includes(want.replace('：', ' ').toLowerCase()))

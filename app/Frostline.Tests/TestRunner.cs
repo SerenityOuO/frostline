@@ -64,8 +64,9 @@ public static class TestRunner
 
         // 更新演練會真的打開霜線。這個行程不管怎麼結束（包括使用者開始排隊，被 tools/test.mjs 停掉），開出來的都跟著關，不會留在背景
         using (var me = Process.GetCurrentProcess()) Clips.Children.Tie(me);
-        // 測試一律用自己的暫存資料夾，不碰使用者的資料
-        var temp = Path.Combine(AppContext.BaseDirectory, "test-data", Guid.NewGuid().ToString("N")[..8]);
+        // 測試一律用自己的暫存資料夾，不碰使用者的資料。放淺一點：更新演練會在裡面裝一整份霜線，
+        // 放在 bin 底下時最長的檔名剛好到 260 個字，Windows 不給搬，看起來像更新壞掉
+        var temp = Path.Combine(Fixtures.Root, ".build", "t", Guid.NewGuid().ToString("N")[..8]);
         Paths.Data = temp;
         Features.Ratings = true;   // 正式版關著；程式還留著，所以照樣測。關著的樣子見「隱藏分關著」那幾項
         // 快速鍵整台電腦只有一份。好幾個行程一起跑時各用各的，才不會互相占用
