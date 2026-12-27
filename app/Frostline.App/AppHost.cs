@@ -27,6 +27,7 @@ sealed partial class AppHost
     readonly LiveCoordinator live;
     readonly MyGames games;
     readonly CatchUp catchUp;
+    readonly Norms norms;
     readonly ApiBridge bridge;
     readonly Broadcast broadcast;
     readonly Updating updates;
@@ -54,11 +55,12 @@ sealed partial class AppHost
         live = new(settings, stats, client, client.History, ratings, new AugmentReader());
         games = new(Path.Combine(Paths.Data, "my-games.json"), () => stats.GetStyleOfAsync());
         catchUp = new(client.Own, games);
+        norms = new(Path.Combine(Paths.Cache, "norms.json"), path => stats.GetJsonAsync(path), () => stats.Suspended);
         broadcast = new(settings);
         updates = Updating.Create(settings, args);
         clips = new(settings, args.SkipWhile(a => a != "--clips-with").ElementAtOrDefault(1) ?? "");
         bridge = new(Path.Combine(AppContext.BaseDirectory, "web"), settings, stats, ratings,
-            new(() => live.Current, () => live.Fill, () => client.Current.MyPuuid, () => ui.Invoke(() => MemoryBytes().Total), broadcast, updates, games, clips));
+            new(() => live.Current, () => live.Fill, () => client.Current.MyPuuid, () => ui.Invoke(() => MemoryBytes().Total), broadcast, updates, games, clips, norms));
 
         tray = new(settings, broadcast);
         tray.Open += () => Reveal();
@@ -82,6 +84,7 @@ sealed partial class AppHost
         client.Changed += catchUp.Follow; // 排在後面：小本子先知道這一場打完了
         live.Changed += games.Follow;
         games.Changed += () => ui.BeginInvoke(() => window?.Web?.Post("games", new { }));
+        norms.Changed += () => ui.BeginInvoke(() => window?.Web?.Post("norms", new { }));
         live.RatingsChanged += () => ui.BeginInvoke(() => window?.Web?.Post("rating", new { }));
         settings.Changed += (old, now) => { var fromPage = ApiBridge.FromPage; ui.BeginInvoke(() => OnSettings(old, now, fromPage)); };
         WireUpdates();

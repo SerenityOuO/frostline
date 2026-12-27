@@ -1,0 +1,15 @@
+{
+  "champions": {
+    "157": {"of": "16.24", "games": 1157000, "length": 1050, "share": 0.22, "join": 0.61, "deaths": 11.2, "taken": 39000, "held": 9, "towers": 2300},
+    "22": {"of": "16.24", "games": 1022000, "length": 1050, "share": 0.23, "join": 0.6, "deaths": 10.4, "taken": 26000, "held": 31, "towers": 2600},
+    "99": {"of": "16.24", "games": 1099000, "length": 1050, "share": 0.24, "join": 0.66, "deaths": 9.8, "taken": 24000, "held": 22, "towers": 900},
+    "54": {"of": "16.24", "games": 1054000, "length": 1050, "share": 0.16, "join": 0.64, "deaths": 10.9, "taken": 52000, "held": 34, "towers": 1100},
+    "238": {"of": "16.24", "games": 1238000, "length": 1050, "share": 0.23, "join": 0.59, "deaths": 11.6, "taken": 31000, "held": 6, "towers": 1500},
+    "103": {"of": "16.24", "games": 1103000, "length": 1050, "share": 0.24, "join": 0.63, "deaths": 10.1, "taken": 25000, "held": 14, "towers": 1200},
+    "86": {"of": "16.24", "games": 1086000, "length": 1050, "share": 0.2, "join": 0.6, "deaths": 11.8, "taken": 47000, "held": 7, "towers": 3100},
+    "412": {"of": "16.24", "games": 1412000, "length": 1050, "share": 0.1, "join": 0.74, "deaths": 11.1, "taken": 41000, "held": 28, "towers": 500},
+    "81": {"of": "16.24", "games": 1081000, "length": 1050, "share": 0.24, "join": 0.64, "deaths": 9.6, "taken": 24000, "held": 5, "towers": 2400},
+    "69": {"of": "16.24", "games": 1069000, "length": 1050, "share": 0.25, "join": 0.62, "deaths": 9.9, "taken": 28000, "held": 19, "towers": 1700}
+  },
+  "busy": false
+}

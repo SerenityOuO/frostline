@@ -50,7 +50,7 @@
 .game-over .num, .game-name span + span, .game-kda > span, .game-time { font-size: var(--t-s); color: var(--ink-2); }
 .game-face { border-radius: 8px; justify-self: start; } .game-face img { scale: 1.08; }
 .game-name { display: grid; line-height: 1.45; } .game-name span:first-child { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.game-kda { display: grid; } .game-kda b { font-size: 20px; line-height: 1.35; white-space: nowrap; } :is(.game-kda, .mate-kda, .team header) i { font-style: normal; font-weight: 400; color: var(--ink-3); margin: 0 5px; }
+.game-kda { display: grid; } .game-kda b { font-size: 20px; line-height: 1.35; white-space: nowrap; } :is(.game-kda, .mate-kda, .team header, .play-card b, .poster .fact b) i { font-style: normal; font-weight: 400; color: var(--ink-3); margin: 0 5px; }
 .game-dealt { display: grid; gap: 7px; } .game-dealt > span { display: flex; align-items: baseline; justify-content: space-between; line-height: 1.35; } .game-dealt b { font-size: var(--t-l); } .game-dealt > span span { color: var(--ink-2); }
 /* 占整隊幾成：滿格是五成，刻度是五個人平分的兩成 */
 .share { position: relative; display: block; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 14%, transparent); } .share::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--p) * 100%); border-radius: 2px; background: var(--ink); } .share::after { content: ""; position: absolute; left: 40%; top: -3px; width: 1.5px; height: 10px; background: var(--ink-3); }

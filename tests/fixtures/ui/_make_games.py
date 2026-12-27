@@ -56,4 +56,10 @@ for g in games:
 
 lines = ',\n'.join('    ' + json.dumps(g, ensure_ascii=False) for g in games)
 rest = ''.join(f',\n  {json.dumps(k)}: {json.dumps(v)}' for k, v in data.items() if k != 'games')
+# 大家的平均（/api/norms），一樣是編的：法師、射手傷害高，坦克扛得多，輔助參團高
+NORMS = {157: (.22, .61, 11.2, 39000, 9, 2300), 22: (.23, .60, 10.4, 26000, 31, 2600), 99: (.24, .66, 9.8, 24000, 22, 900), 54: (.16, .64, 10.9, 52000, 34, 1100), 238: (.23, .59, 11.6, 31000, 6, 1500),
+    103: (.24, .63, 10.1, 25000, 14, 1200), 86: (.20, .60, 11.8, 47000, 7, 3100), 412: (.10, .74, 11.1, 41000, 28, 500), 81: (.24, .64, 9.6, 24000, 5, 2400), 69: (.25, .62, 9.9, 28000, 19, 1700)}
+keys = ['share', 'join', 'deaths', 'taken', 'held', 'towers']
+rows = ',\n'.join(f'    "{id}": ' + json.dumps({'of': '16.24', 'games': 1000000 + id * 1000, 'length': 1050, **dict(zip(keys, values))}) for id, values in NORMS.items())
+(here / 'norms.json').write_text('{\n  "champions": {\n' + rows + '\n  },\n  "busy": false\n}\n', encoding='utf-8', newline='\n')
 (here / 'games.json').write_text('{\n  "games": [\n' + lines + '\n  ]' + rest + '\n}\n', encoding='utf-8', newline='\n')

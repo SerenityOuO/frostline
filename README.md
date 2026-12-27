@@ -70,12 +70,12 @@
 
 ## 戰績
 
-打完自動記好。近 20 場贏幾成、哪張海克斯贏得多，一頁看完。
+打完自動記好。近 20 場贏幾成、哪張海克斯贏得多，一頁看完。按一位英雄，還能看你打得贏過多少人。
 
 <p>
 <picture>
 <source media="(max-width: 640px)" srcset="assets/games-phone.webp">
-<img src="assets/games.webp" alt="霜線的戰績畫面，近 20 場的輸贏排在一條線的上下，下面是常玩的英雄和海克斯勝率" width="100%">
+<img src="assets/games.webp" alt="霜線的戰績畫面，上面是戰績、生涯、成就三個標題，近 20 場的輸贏排在一條線的上下，下面是常玩的英雄和海克斯勝率" width="100%">
 </picture>
 </p>
 
@@ -120,6 +120,7 @@
 | **防裝跟著換** | 對面偏物理或魔法時，換上擋得住的裝備 |
 | **自動剪片** | 把連殺和瞬間爆發剪成一段一段，橫式直式都有，還能接成一支加配樂。要 NVIDIA 顯示卡，看[怎麼打開](docs/自動剪片.md) |
 | **自己的戰績** | 輸贏、KDA、傷害、海克斯自動記好，點開還有兩隊十個人的數字。只讀你自己的對戰紀錄，不留別人的名字 |
+| **生涯和成就** | 每種職業玩了幾成、每位英雄打得贏過多少人，按一位英雄看哪裡強、哪裡不夠；最高傷害、連勝、五殺排成一面牆 |
 | **資料庫** | 英雄、海克斯、裝備、海克斯機率，按 `Ctrl` + `K` 快速搜尋 |
 | **自動接受** | 找到對局約 1 秒後幫你按接受 |
 | **直播模式** | Discord 分享 720P 也清楚，只帶你勾選的程式聲音 |
@@ -223,7 +224,7 @@ Windows 11 測過，Windows 10 還沒有實際測過。為台服的海克斯大�
 
 ## 資料來源
 
-勝率是三個網站的平均，謝謝他們：[ARAMKit](https://aramkit.com/zh-TW)、[AramHex](https://github.com/czgreat/aramhex-data)（[CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)，不可以拿去營利）、[Data: AramMeta](https://arammeta.com/?ref=frostline)。
+勝率是三個網站的平均，謝謝他們：[ARAMKit](https://aramkit.com/zh-TW)、[AramHex](https://github.com/czgreat/aramhex-data)（[CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)，不可以拿去營利）、[Data: AramMeta](https://arammeta.com/?ref=frostline)。「贏過多少人」的算法參考了 AramMeta [公開的研究](https://github.com/Lanternko/arammeta)。
 
 他們和霜線沒有合作關係，也沒有替霜線背書。這個儲存庫不含這些網站的原始資料，霜線在你的電腦上打開時才會去下載。
 

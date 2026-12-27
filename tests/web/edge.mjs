@@ -38,6 +38,7 @@ function fileOf(path) {
   if (path === '/api/live') return `ui/${view.live}.json`
   if (path === '/api/ak/data/versions.json') return 'aramkit/versions.json'
   if (/^\/api\/(sources|about|update|games|games\/\d+|clips|clips\/sounds|avg\/.+|rating\/.+)$/.test(path)) return `ui/${path.slice(5).replaceAll('/', '_')}.json`
+  if (/^\/api\/norms(\/\d+)?$/.test(path)) return 'ui/norms.json'
   const stats = path.match(/^\/api\/ak\/data\/[^/]+\/stats\/all\/(.+)$/), names = path.match(/^\/api\/ak\/.+\/resources\/(.+)$/)
   if (names) return `aramkit/res-${names[1]}`
   const name = stats?.[1].replace('/', '-')
@@ -178,7 +179,7 @@ function look() {
   }
   for (const e of document.querySelectorAll('#titlebar *, #nav *, .page *')) {
     const words = [...e.childNodes].filter(n => n.nodeType === 3 && n.data.trim())
-    if ((!words.length && e.tagName !== 'IMG') || e.closest('svg, .sr, .swarm, .clip-pic, .live.busy > .live-head') || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+    if ((!words.length && e.tagName !== 'IMG') || e.closest('svg, .sr, .swarm, .clip-pic, .trophy-faces, .live.busy > .live-head') || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
     const range = document.createRange(), tall = parseFloat(getComputedStyle(e).lineHeight) || Infinity, area = e.closest('#titlebar, #nav, .live-foot') ?? page, frames = []
     for (let p = words.length ? e : e.parentElement; p !== out && p !== document.body; p = p.parentElement) { const how = getComputedStyle(p).overflowX; if (how !== 'visible') frames.push([p.getBoundingClientRect(), /auto|scroll/.test(how)]) }
     for (const box of words.length ? words.flatMap(n => { range.selectNodeContents(n); return [...range.getClientRects()] }) : [e.getBoundingClientRect()]) {

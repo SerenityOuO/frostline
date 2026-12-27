@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Frostline.Clips;
 using Frostline.Mine;
+using Frostline.Stats;
 
 namespace Frostline.App;
 
@@ -20,7 +21,7 @@ public sealed record ApiReply(int Status, string ContentType, byte[] Body, strin
 }
 
 /// <summary>主程式會變動、又不屬於任何服務的東西，由 AppHost 給。</summary>
-public sealed record ApiSources(Func<LiveState> Live, Func<(bool Running, int Today)> Fill, Func<string?> MyPuuid, Func<long> MemoryBytes, Broadcast? Broadcast = null, Updating? Updates = null, MyGames? Games = null, Clipping? Clips = null);
+public sealed record ApiSources(Func<LiveState> Live, Func<(bool Running, int Today)> Fill, Func<string?> MyPuuid, Func<long> MemoryBytes, Broadcast? Broadcast = null, Updating? Updates = null, MyGames? Games = null, Clipping? Clips = null, Norms? Norms = null);
 
 /// <summary>https://frostline.local/ 的內容：web/ 的檔案，加上 docs/架構.md 第 3 節的 /api。不碰 WebView2，方便測試。</summary>
 public sealed partial class ApiBridge(string webRoot, ISettingsStore settings, IStatsSource stats, IRatingService ratings, ApiSources sources)
@@ -90,6 +91,8 @@ public sealed partial class ApiBridge(string webRoot, ISettingsStore settings, I
                 return await Renew(updates, rest, body);
             case "games" when sources.Games is { } games:
                 return Mine(games, rest, body);
+            case "norms" when sources is { Games: { } games, Norms: { } norms }:
+                return Usual(games, norms, rest);
             case "clips" when sources.Clips is { } clips:
                 return await Film(clips, rest, body, range);
             case "songs" when sources.Clips is { } clips:
@@ -151,6 +154,15 @@ public sealed partial class ApiBridge(string webRoot, ISettingsStore settings, I
         return Ok(new { games = games.All.Select(Shown), games.Ended, unsure = games.Unsure.Select(Shown), asking = games.Unasked.Count });
 
         static object Shown(MyGame g) => new { g.Id, g.At, g.Length, g.Champion, g.Style, g.Augments, g.Items, g.Result, g.Score };
+    }
+
+    /// <summary>自己玩過的英雄，大家平均打成怎樣；玩最多的先拿。後面接編號是正在看的那一位，他排最前面。</summary>
+    static ApiReply Usual(MyGames games, Norms norms, string rest)
+    {
+        var first = 0;
+        if (rest != "" && (!int.TryParse(rest, out first) || first <= 0)) return Problem(400, "編號不正確");
+        var (known, busy) = norms.Look([.. from g in games.All where g.Result is Outcome.Win or Outcome.Loss group g by g.Champion into own orderby own.Key == first descending, own.Count() descending select own.Key]);
+        return Ok(new { champions = known, busy });
     }
 
     /// <summary>霜線自己的更新。一律回最新的狀況；下載在背景繼續，有變化會另外通知網頁。</summary>

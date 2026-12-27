@@ -134,7 +134,7 @@ const server = http.createServer(async (req, res) => {
     if (path === '/api/sources/renew') return json(res, 200, { ...JSON.parse(await readFile(join(SITE, 'tests', 'fixtures', 'ui', 'sources.json'))), asked: true, paused: false })
     if (path.startsWith('/api/')) {
       // 對局與隱藏分在開發時用假資料，檔案放 tests/fixtures/ui/
-      const file = join(SITE, 'tests', 'fixtures', 'ui', path.slice(5).replace(/[^\w-]/g, '_') + '.json')
+      const file = join(SITE, 'tests', 'fixtures', 'ui', path.slice(5).replace(/^norms\/\d+$/, 'norms').replace(/[^\w-]/g, '_') + '.json')
       try { return send(res, 200, TYPES['.json'], await readFile(file)) } catch { return json(res, 404, { error: '開發伺服器沒有這個介面的假資料' }) }
     }
     const rel = normalize(path === '/' ? '/index.html' : path)

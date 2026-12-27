@@ -17,6 +17,8 @@ export const myGames = () => api('games').then(d => d.games)
 export const played = games => games.filter(g => g.result === 'win' || g.result === 'loss')
 export const score = games => ({ won: games.filter(g => g.result === 'win').length, lost: games.filter(g => g.result === 'loss').length })
 export const tell = ({ won, lost }) => `${won} 勝 ${lost} 敗`
+/** 擊殺、陣亡、助攻，中間的斜線淡一點 */
+export const slashed = s => [s.kills, h('i', null, '/'), s.deaths, h('i', null, '/'), s.assists]
 /** 平均 KDA：擊殺加助攻全部加起來，除以陣亡全部加起來。還沒有數字的不算，都沒有是 null */
 export function kda(games) {
   const all = games.map(g => g.score).filter(Boolean), sum = key => all.reduce((n, s) => n + s[key], 0)

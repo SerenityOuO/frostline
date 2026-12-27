@@ -20,6 +20,8 @@ export function append(el, kids) {
   return el
 }
 export const $ = (sel, root = document) => root.querySelector(sel)
+/** 大圖先解好再換頁：第一次拿出來要解一陣子，換到一半才解，畫面會頓一下。太久就先換，圖晚點自己出現 */
+export const decoded = (...urls) => Promise.race([Promise.all(urls.map(src => Object.assign(new Image(), { src }).decode().catch(() => {}))), new Promise(go => setTimeout(go, 250))])
 /** 線條畫的小圖示，跟著字的顏色。每一段是 16×16 裡的一條路徑 */
 export function sign(...paths) {
   const make = tag => document.createElementNS('http://www.w3.org/2000/svg', tag), s = make('svg')

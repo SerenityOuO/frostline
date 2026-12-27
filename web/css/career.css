@@ -1,0 +1,86 @@
+/* 戰績、生涯、成就是同一頁的三個分頁，英雄分析從前兩頁點進去。四頁是同一套：標題同一排、說明在上數字在下、圓角 8、
+   清單裡的英雄是方形的、按得下去的滑過去亮一點。彩色只給輸贏（藍、橘）、稀有度和評級 */
+.page.own { container: own / inline-size; }
+.role-mark { display: inline-block; flex: none; width: 22px; height: 22px; background: currentColor; mask: var(--m) center / contain no-repeat; }
+
+/* 三個大標題，底下那條線滑過去。小視窗只有戰績，看起來就是原本的標題 */
+.kin nav { display: flex; gap: 28px; margin-right: auto; } .kin h1 { margin: 0; }
+.kin-tab { position: relative; font: 600 34px/1.25 var(--font-title); letter-spacing: .02em; color: var(--ink); } a.kin-tab { color: color-mix(in srgb, var(--ink-3) 80%, var(--ground)); transition: color var(--d1); } a.kin-tab:hover { color: var(--ink-2); }
+.kin-line { position: absolute; inset: auto 0 0; height: 3px; border-radius: 2px; background: var(--line); }
+@media (max-width: 899px) { a.kin-tab, .kin-line { display: none; } }
+@media (min-width: 900px) { .page-head.kin { margin-bottom: var(--s4); } .kin-tab { padding-bottom: 6px; } .games .records { display: none; } }
+
+/* ── 生涯 ── 最上面這一塊和戰績頁的那條線一樣高，換分頁時下面的標題停在同一個地方 */
+.overall { display: grid; grid-template-columns: 172px minmax(0, 1.16fr) minmax(0, 1fr); column-gap: var(--s6); height: 172px; }
+.ring { position: relative; } .ring svg { display: block; width: 100%; aspect-ratio: 1; rotate: -90deg; overflow: visible; } .ring circle { fill: none; stroke: var(--tone); transition: opacity var(--d2); } .ring .dim { opacity: .22; } .ring .ring-room { stroke: color-mix(in srgb, var(--ink) 11%, transparent); }
+.ring-say { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; font-size: var(--t-s); line-height: 1.4; color: var(--ink-2); } .ring-say .form-rate { font-size: 44px; color: var(--ink); }
+/* 職業用深淺分，不用彩色：玩最多的最亮 */
+.tone0 { --tone: var(--ink); } .tone1 { --tone: color-mix(in srgb, var(--ink) 70%, var(--ground)); } .tone2 { --tone: color-mix(in srgb, var(--ink) 50%, var(--ground)); } .tone3 { --tone: color-mix(in srgb, var(--ink) 36%, var(--ground)); } .tone4 { --tone: color-mix(in srgb, var(--ink) 26%, var(--ground)); } .tone5 { --tone: color-mix(in srgb, var(--ink) 18%, var(--ground)); }
+.kin-rows { display: grid; grid-auto-rows: 1fr; margin: 0 -8px; }
+.kin-row { display: grid; grid-template-columns: 10px 22px minmax(0, 1fr) 46px 76px 50px; column-gap: 10px; align-items: center; padding: 0 8px; border-radius: 8px; text-align: left; line-height: 1.4; transition: background var(--d1); } .kin-row:not(:disabled):hover { background: var(--raise); } .kin-row[aria-pressed="true"] { background: var(--sink); } .kin-row:disabled { color: var(--ink-3); cursor: default; }
+.swatch { width: 10px; height: 10px; border-radius: 3px; background: var(--tone); } .kin-row:not(:disabled) .role-mark { color: var(--ink-2); }
+.kin-row b { text-align: right; font-size: var(--t-l); } .kin-row .num:not(b) { text-align: right; font-size: var(--t-s); color: var(--ink-2); white-space: nowrap; } .kin-mark { text-align: right; }
+.means { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s5); align-content: space-between; }
+.mean { display: grid; grid-template: "name line" "value line" / max-content minmax(0, 92px); justify-content: space-between; column-gap: var(--s2); align-items: center; } .mean > span:first-child { font-size: var(--t-s); line-height: 1.4; color: var(--ink-2); white-space: nowrap; } .mean b { font-size: var(--t-xl); line-height: 1.25; }
+.spark-box { grid-area: line; position: relative; height: 32px; } .spark { display: block; width: 100%; height: 100%; overflow: visible; } .spark path { fill: none; vector-effect: non-scaling-stroke; } .spark-mid { stroke: color-mix(in srgb, var(--ink) 26%, transparent); stroke-dasharray: 3 3; } .spark-run { stroke: var(--ink-2); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.spark-box i { position: absolute; left: var(--x); top: var(--y); width: 7px; height: 7px; margin: -3.5px; border-radius: 50%; background: currentColor; }
+
+/* 每一位英雄：表頭、列高和其他排行表同一套，每一格的顏色就是贏過多少人 */
+.heats { --cols: minmax(132px, 1.7fr) 40px 52px 62px repeat(6, minmax(0, 1fr)); --cols-few: var(--cols); --cols-half: var(--cols); --cols-half-few: var(--cols); margin-top: calc(var(--s4) - 3px); }
+.rt.pair.heats :is(.rt-head, .rt-row) { column-gap: 6px; } .heats .rt-row { width: calc(100% + 16px); margin: 0 -8px; padding: 0 8px; border-radius: 8px; }
+.heats h2 { font-size: var(--t-m); color: var(--ink); } .heats .rt-sort:not([data-key="games"], [data-key="kda"]) { text-align: center; } .heats .rt-sort:not([data-key="games"], [data-key="kda"])::after { right: calc(50% - 1em); }
+.heat { display: grid; place-items: center; height: 34px; border-radius: 6px; font: 600 15px/1 var(--font-num); font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--h, transparent) var(--m, 0%), color-mix(in srgb, var(--ink) 6%, transparent)); } .heat.aside { background: none; font-weight: 400; color: var(--ink-3); }
+.heat-all { text-align: center; }
+
+/* ── 英雄分析 ── 大圖上直接寫是哪一級，左邊雷達圖 */
+.poster .back { margin-bottom: var(--s3); } .poster-top { display: grid; grid-template-columns: 430px minmax(0, 1fr); column-gap: var(--s5); align-items: end; }
+.poster .splash { right: calc(-1 * (var(--s6) + max(0px, (100vw - 10px - var(--nav-w) - 1180px) / 2))); width: min(920px, 92%); height: calc(520px + var(--title-h)); background-position: 50% 14%; }   /* 貼齊右邊，10px 是捲軸 */
+.poster-say { justify-self: end; padding-bottom: 6px; text-align: right; text-shadow: 0 0 14px color-mix(in srgb, var(--ground) 90%, transparent); } .poster-say h1 { font-size: var(--t-hero); line-height: 1.12; font-weight: 700; letter-spacing: .04em; } .poster-say p { text-shadow: 0 0 10px var(--ground), 0 0 3px var(--ground); }
+.poster-mark { display: flex; align-items: baseline; justify-content: flex-end; gap: var(--s4); min-height: 118px; } .poster-mark .tier { font-size: 104px; line-height: 1.12; text-shadow: none; } .poster-mark > span:last-child { font-size: var(--t-l); white-space: nowrap; } .poster-mark b { font-size: 46px; line-height: 1; }
+.poster .facts { margin-top: var(--s4); } .poster .fact > span { font-size: var(--t-s); } .poster .fact small { display: none; }
+.radar-box { margin: 0 -8px; } .radar { display: block; width: 100%; overflow: visible; }
+.radar-full { fill: color-mix(in srgb, var(--ground) 62%, transparent); stroke: var(--hair); } .radar-spoke { stroke: color-mix(in srgb, var(--ink) 13%, transparent); } .radar-half { fill: none; stroke: var(--line); stroke-width: 1.6; opacity: .9; } .radar-body { fill: color-mix(in srgb, var(--ink) 15%, transparent); }
+.radar-over { fill: color-mix(in srgb, var(--gain) 62%, transparent); } .radar-under { fill: color-mix(in srgb, var(--loss) 52%, transparent); } .radar-edge { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; opacity: .55; } .radar-dot { fill: var(--ink); }
+.radar-name { fill: var(--ink); font-family: var(--font-body); font-weight: 600; } .radar-name.aside { fill: var(--ink-3); font-weight: 400; } .radar-name .num { font-weight: 600; } .radar-mid { fill: var(--ink); font-size: 12px; }
+/* 一場一張：和戰績頁的那一列同樣的顏色、左邊同一條 */
+.play-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 6px; margin-top: var(--s5); }
+.play-card { --c: var(--loss); position: relative; display: grid; gap: 2px; padding: 12px 14px 12px 20px; border-radius: 8px; overflow: hidden; text-align: left; background: color-mix(in srgb, var(--c) 14%, var(--ground)); transition: background var(--d1); } .play-card[data-result="win"] { --c: var(--gain); } .play-card::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--c); } .play-card:hover { background: color-mix(in srgb, var(--c) 22%, var(--ground)); }
+.play-card > .play-mark { height: 34px; } .play-mark .tier { font-size: 26px; } .play-card b { font-size: 20px; line-height: 1.35; } .play-card > span:last-child { display: flex; justify-content: space-between; font-size: var(--t-s); color: var(--ink-2); }
+
+/* ── 成就 ── 一面牆，框是白銀、黃金、稜彩，和海克斯的框同一種 */
+.trophies { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 8px; } .trophies.front { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 0; }
+.trophy { --edge-of: var(--hair); position: relative; height: 172px; border-radius: 8px; overflow: hidden; text-align: left; background: #0E1218; isolation: isolate; } .front .trophy { height: 238px; } .trophy:disabled { cursor: default; } .trophy.silver { --edge-of: var(--silver); } .trophy.gold { --edge-of: var(--gold); } .trophy.prismatic { --edge-of: conic-gradient(from 210deg, #7FD0E8, #B78CF5, #F09CC4, #F4D9A0, #7FD0E8); }
+.trophy::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(transparent 30%, rgb(8 11 16 / .86)); } .trophy::after { content: ""; position: absolute; inset: 0; z-index: 2; padding: 2px; border-radius: inherit; background: var(--edge-of); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; } .trophy.none::after { padding: 1px; opacity: .5; }
+.trophy-art { position: absolute; inset: 0; background: 50% 16% / cover no-repeat; transition: transform var(--d3) var(--ease); } .trophy:not(:disabled):hover .trophy-art { transform: scale(1.07); } .trophy.none .trophy-art { filter: grayscale(1) brightness(.42); }
+/* 底下的圖一律是暗的，淺色主題也用亮的字 */
+.trophy-say { position: absolute; z-index: 3; left: 14px; right: 12px; bottom: 10px; display: grid; color: #F2F5F8; } .trophy-say span { font-size: var(--t-s); line-height: 1.4; color: #B9C4CF; } .trophy-say b { font-size: 27px; line-height: 1.2; white-space: nowrap; } .front .trophy-say { left: 18px; bottom: 14px; } .front .trophy-say span { font-size: var(--t-m); } .front .trophy-say b { font-size: 42px; } .trophy.none .trophy-say { color: #8693A2; }
+.trophy-faces { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(6, 1fr); align-content: start; opacity: .72; } .trophy-faces img { width: 100%; height: auto; } .trophy-roles { position: absolute; inset: 22px 18px auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; justify-items: center; } .trophy-roles .role-mark { width: 34px; height: 34px; color: #3D4753; } .trophy-roles .got { color: #E9EEF3; }
+
+/* 換頁：頭像長成大圖，回來再縮回去；兩頁都有的英雄自己飛過去，不要拉扁 */
+::view-transition-group(art) { overflow: clip; animation-duration: 640ms; } ::view-transition-old(art), ::view-transition-new(art) { width: 100%; height: 100%; object-fit: cover; animation: art-out 640ms linear both; } ::view-transition-new(art) { animation-name: art-in; }
+/* 頭像放大會糊：長大時馬上換成大圖，縮回去快到了才換成頭像 */
+@keyframes art-out { 25%, to { opacity: 0; } } @keyframes art-in { from { opacity: 0; } 25%, to { opacity: 1; } } @keyframes art-stay { 35% { opacity: 1; } 60%, to { opacity: 0; } } @keyframes art-land { from, 35% { opacity: 0; } 60%, to { opacity: 1; } }
+:root[data-back]::view-transition-old(art) { animation-name: art-stay; } :root[data-back]::view-transition-new(art) { animation-name: art-land; }
+::view-transition-old(art):only-child, ::view-transition-old(poster):only-child { animation: vt-out 130ms linear both; } ::view-transition-new(art):only-child, ::view-transition-new(poster):only-child { animation: vt-in 300ms 70ms var(--ease) both; }
+/* 大圖上的字、雷達圖蓋在飛過去的圖上面，不然會先被壓著，飛到了才突然變亮 */
+.poster > .hero { view-transition-name: poster; } ::view-transition-group(poster) { z-index: 1; }
+::view-transition-group(kin-line) { animation-duration: 420ms; } ::view-transition-old(kin-line), ::view-transition-new(kin-line) { width: 100%; height: 100%; object-fit: fill; }
+
+/* 中間大小（視窗縮到最窄、介面放大）：平均排到下面，大圖上的字小一點 */
+@container own (max-width: 860px) {
+  .overall { grid-template: 172px auto / 172px minmax(0, 1fr); height: auto; row-gap: var(--s4); } .means { grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: var(--s3); }
+  .poster-top { grid-template-columns: 360px minmax(0, 1fr); } .poster-mark { min-height: 76px; gap: var(--s3); } .poster-mark .tier { font-size: 60px; } .poster-mark b { font-size: 32px; } .poster-say h1 { font-size: 44px; }
+  .front .trophy-say b { font-size: 34px; } .trophies:not(.front) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+/* 放到最大 */
+@container own (min-width: 1200px) {
+  .overall { grid-template-columns: 200px minmax(0, 500px) minmax(0, 1fr); height: 200px; column-gap: var(--s7); } .ring-say .form-rate { font-size: 52px; }
+  .kin-row { grid-template-columns: 12px 24px minmax(0, 1fr) 60px 100px 62px; column-gap: 14px; } .swatch { width: 12px; height: 12px; }
+  .means { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--s6); } .mean { grid-template-columns: max-content minmax(0, 150px); } .mean b { font-size: 38px; } .spark-box { height: 56px; }
+  .trophies { gap: 12px; margin-top: 12px; } .trophy { height: 272px; } .front .trophy { height: 372px; } .trophy-say { left: 18px; bottom: 14px; } .trophy-say b { font-size: 38px; } .front .trophy-say { left: 24px; bottom: 20px; } .front .trophy-say span { font-size: var(--t-l); } .front .trophy-say b { font-size: 60px; } .trophy-roles { inset: 40px 30px auto; } .trophy-roles .role-mark { width: 54px; height: 54px; }
+}
+@media (min-width: 1700px) {
+  .kin-tab { font-size: 42px; }
+  .poster .splash { right: calc(-1 * (var(--s6) + max(0px, (100vw - 10px - var(--nav-w) - 1776px) / 2))); width: min(1640px, 90%); height: calc(800px + var(--title-h)); }
+  .poster-top { grid-template-columns: 740px minmax(0, 1fr); } .poster-mark { min-height: 166px; } .poster-mark .tier { font-size: 148px; } .poster-mark b { font-size: 64px; } .play-cards { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+}

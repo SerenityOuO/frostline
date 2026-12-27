@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { view, errors, js, until, size, open } from './edge.mjs'
 
-const PAGES = [['#/live', '.live'], ['#/games', '.page'], ['#/videos', '.page'], ['#/', '.mini'], ['#/champions', '.rt-row'], ['#/champions/157', '.splash'], ['#/augments', '.rt-row'], ['#/items', '.page'], ['#/odds', '.page'], ['#/maps', '.page'], ['#/oddities', '.page'], ['#/settings', '#set-font']]
+const PAGES = [['#/live', '.live'], ['#/games', '.page'], ['#/career', '.page'], ['#/feats', '.page'], ['#/mine/157', '.page'], ['#/videos', '.page'], ['#/', '.mini'], ['#/champions', '.rt-row'], ['#/champions/157', '.splash'], ['#/augments', '.rt-row'], ['#/items', '.page'], ['#/odds', '.page'], ['#/maps', '.page'], ['#/oddities', '.page'], ['#/settings', '#set-font']]
 const frosted = selector => js(`getComputedStyle(document.querySelector(${JSON.stringify(selector)})).backdropFilter !== 'none'`)
 
 test('每一頁都沒有永遠停不下來的動畫：視窗放著不動，就不用一直重畫', async () => {

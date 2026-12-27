@@ -1,15 +1,19 @@
 // 戰績：自己打過的每一場。最上面是贏幾成、排在同一條線上；再來是常玩的英雄、哪張海克斯贏得多；下面一場一列，點開看兩隊。
-// 按一位英雄或一張海克斯，等於替你把名字打進搜尋框，只看有它的場次；再按一次放開。
+// 按一張海克斯，等於替你把名字打進搜尋框，只看有它的場次；再按一次放開。按一位英雄去看他的分析，標題旁邊是生涯和成就。
+// 小視窗只有這一頁：按英雄也是只看他的場次，右上角留著四個個人紀錄。
 // 「近 20 場」和「全部」按了整頁一起換；只有個人紀錄（最高傷害那幾個）一直看全部。
 import { append, arrange, h, sign } from '../core/dom.js'
 import { api, res } from '../core/data.js'
+import { small } from '../core/features.js'
 import { hear } from '../core/host.js'
+import { go } from '../core/router.js'
 import { flip, play, roll, still, EASE } from '../core/motion.js'
 import { big, clock, int, pct, when } from '../core/format.js'
 import { field, segmented } from '../ui/controls.js'
 import { augFace, itemFace } from '../ui/things.js'
 import { tooltip } from '../ui/tooltip.js'
-import { bests, ending, face, kda, marks, played, score, settling, tally, tell, time, trail } from '../ui/games.js'
+import { bests, ending, face, kda, marks, played, score, settling, slashed, tally, tell, time, trail } from '../ui/games.js'
+import { afterPoster, badge as portrait, cameFrom, tabs, tie, untie } from '../ui/own.js'
 import { whose } from '../ui/whose.js'
 
 const PAGE = 20, RECENT = 20   // 一次列幾場；「近 20 場」是幾場
@@ -23,13 +27,12 @@ const SIGNS = {
   towers: ['M3.2 2.4v3.8h9.6V2.4M6.4 2.4v1.8M9.6 2.4v1.8', 'M4.8 6.2V13.6M11.2 6.2V13.6M2.8 13.6h10.4'],
   alive: ['M8 13.4S2.4 10.2 2.4 6.3A2.9 2.9 0 0 1 8 5.1a2.9 2.9 0 0 1 5.6 1.2C13.6 10.2 8 13.4 8 13.4z'],
 }
-const slashed = s => [s.kills, h('i', null, '/'), s.deaths, h('i', null, '/'), s.assists]
 
-/** 一排圖示，每一個下面是幾勝幾敗。只放得下一排，其他的按了才展開 */
-function favorites(title, unit, name, pic, choose) {
-  const rows = h('div', { class: 'favs' }), nodes = new Map(), more = h('button', { class: 'btn quiet more', type: 'button', onClick: () => { open = !open; draw() } })
+/** 一排圖示，每一個下面是幾勝幾敗。只放得下一排，其他的按了才展開。away：不在這裡展開，去看全部的那一頁 */
+function favorites(title, unit, name, pic, choose, away = null) {
+  const rows = h('div', { class: 'favs' }), nodes = new Map(), more = h('button', { class: 'btn quiet more', type: 'button', onClick: () => { if (away?.()) return; open = !open; draw() } })
   const el = h('section', { class: 'favs-block' }, h('header', null, h('h2', null, title), more), rows)
-  let groups = [], chosen = null, open = false, room = 5, met = false
+  let groups = [], chosen = null, open = false, room = 5, met = false, many = 0
   new ResizeObserver(() => {
     if (!rows.clientWidth) return
     const now = getComputedStyle(rows).gridTemplateColumns.split(' ').length   // 一排放得下幾個，由 games.css 決定
@@ -44,7 +47,7 @@ function favorites(title, unit, name, pic, choose) {
 
   const one = key => {
     const won = h('i', { class: 'won' }), lost = h('i', { class: 'lost' }), say = h('span', { class: 'num fav-say' })
-    const node = h('button', { class: 'fav', type: 'button', onClick: () => choose(name(key)) }, pic(key), h('span', { class: 'fav-name' }, name(key)), h('span', { class: 'fav-bar' }, won, lost), say)
+    const icon = pic(key), node = h('button', { class: 'fav', type: 'button', onClick: () => choose(name(key), key, icon) }, icon, h('span', { class: 'fav-name' }, name(key)), h('span', { class: 'fav-bar' }, won, lost), say)
     node.set = g => {
       won.style.flexGrow = g.won; lost.style.flexGrow = g.lost
       say.textContent = g.won + g.lost >= ENOUGH ? `${pct(g.won / (g.won + g.lost), 0)}%，${g.won + g.lost} 場` : tell(g)
@@ -58,19 +61,19 @@ function favorites(title, unit, name, pic, choose) {
       nodes.get(g.key).set(g)
       return nodes.get(g.key)
     })))
-    more.hidden = groups.length <= room
-    more.textContent = open ? '收起來' : `全部 ${groups.length} ${unit}`
+    more.hidden = groups.length <= room && many <= room
+    more.textContent = open ? '收起來' : `全部 ${many} ${unit}`
     el.hidden = !groups.length
     el.classList.toggle('chosen', groups.some(g => name(g.key) === chosen))
   }
-  el.update = (found, now) => { groups = found; chosen = now; draw() }
+  el.update = (found, now, all = found.length) => { groups = found; chosen = now; many = all; draw() }
   return el
 }
 
 export default async function games() {
   const [champions, augments, items, styles, first] = await Promise.all([res('champions'), res('augments'), res('items'), res('archetypes').catch(() => ({})), api('games')])
   let all = first.games, shown = PAGE
-  const want = { result: '', text: '' }
+  const want = { result: '', text: '', ...history.state?.want }   // 記在這一頁的紀錄上：看完一位英雄再返回，篩選還在
   const nodes = new Map(), days = new Map()
   const opened = new Set(), tables = new Map()   // 點開的那幾場；兩隊的數字拿過就不用再拿
 
@@ -82,9 +85,9 @@ export default async function games() {
   function look(v) { localStorage.setItem('games', span = v); spans.set(v) }
 
   // ── 最上面：贏幾成 ──
-  const rate = h('b', { class: 'num', data: { v: 0 } }), many = h('h2'), total = h('span', { class: 'num games-total' }), mean = h('span', { class: 'num' })
+  const rate = h('b', { class: 'num', data: afterPoster() ? null : { v: 0 } }), many = h('h2'), total = h('span', { class: 'num games-total' }), mean = h('span', { class: 'num' })
   const line = trail(champions, styles, g => find(g.id), RECENT, true), whole = trail(champions, styles, g => find(g.id), 0, true)   // 全部的那一條放不下，前面的往左淡出去
-  const form = h('section', { class: 'form' }, h('div', { class: 'form-say' }, many, spans, h('p', { class: 'form-rate' }, rate, h('small', null, '%')), h('p', null, total, mean)), line, whole)
+  const form = h('section', { class: 'form' }, h('div', { class: 'form-say' }, many, spans, h('p', { class: 'form-rate won-part' }, rate, h('small', null, '%')), h('p', null, total, mean)), line, whole)
 
   // ── 個人紀錄 ──
   const records = h('div', { class: 'records' })
@@ -105,7 +108,7 @@ export default async function games() {
 
   // ── 中間：英雄、海克斯 ──
   const heroName = id => champions[id]?.name ?? '', augName = id => augments[id]?.name ?? ''
-  const heroes = favorites('常玩的英雄', '位', heroName, id => h('span', { class: 'ico' }, face(champions, id, 44)), pick)
+  const heroes = favorites('常玩的英雄', '位', heroName, id => portrait(champions, id, 44), (name, id, icon) => small() ? pick(name) : go(`/mine/${id}`, { shared: icon }), () => !small() && (go('/career', { instead: true }), true))
   const augs = favorites('海克斯勝率', '張', augName, id => augFace(augments, id, 40), pick)
   const lucky = g => (g.won + 1) / (g.won + g.lost + 2)   // 只贏一場的不要排到贏很多場的前面
 
@@ -113,12 +116,14 @@ export default async function games() {
   const known = new Set([champions, augments].flatMap(Object.values).map(x => x.name))
   const names = g => [heroName(g.champion), ...g.augments.map(augName)]
   const fits = g => (!want.result || g.result === want.result) && (!want.text || names(g).some(n => known.has(want.text) ? n === want.text : n.includes(want.text)))
-  const seg = segmented({ label: '輸贏', value: '', options: [{ value: '', label: '全部' }, { value: 'win', label: '贏的' }, { value: 'loss', label: '輸的' }], onChange: v => { want.result = v; again() } })
+  const seg = segmented({ label: '輸贏', value: want.result, options: [{ value: '', label: '全部' }, { value: 'win', label: '贏的' }, { value: 'loss', label: '輸的' }], onChange: v => { want.result = v; again() } })
   const search = field({ label: '英雄或海克斯', placeholder: '找英雄或海克斯', onInput: v => { want.text = v; again() } }), input = search.querySelector('input')
   const met = h('span', { class: 'games-met' }), bar = h('div', { class: 'bar games-bar' }, seg, met, h('span', { class: 'grow' }), search)
-  function again() { shown = PAGE; draw() }
+  input.value = want.text
+  const note = () => history.replaceState({ ...history.state, want: { ...want } }, '')
+  function again() { shown = PAGE; note(); draw() }
   function pick(name) { input.value = want.text = want.text === name ? '' : name; again() }
-  function free() { want.result = want.text = input.value = ''; seg.set('') }
+  function free() { want.result = want.text = input.value = ''; seg.set(''); note() }
 
   // ── 一場一列 ──
   const list = h('div', { class: 'games-list' }), more = h('button', { class: 'btn quiet more', type: 'button', onClick: further })
@@ -129,7 +134,7 @@ export default async function games() {
   }
   const none = h('p', { class: 'games-none' }), ask = whose(champions, take)
   function take(now) { all = now.games; ask.update(now); draw() }
-  const el = h('div', { class: 'page games' }, h('header', { class: 'page-head' }, h('h1', null, '戰績'), records), ask, form, h('div', { class: 'halves' }, heroes, augs), bar, none, list, more)
+  const el = h('div', { class: 'page games' }, tabs('/games', records), ask, form, h('div', { class: 'halves' }, heroes, augs), bar, none, list, more)
 
   const augRow = (ids, size) => h('span', { class: 'loadout-augs' }, ids.filter(id => augments[id]).map(id => augFace(augments, id, size)))   // 有時每個人都多一張來源沒有的，不是自己選的
   const itemRow = (ids, size) => h('span', { class: 'loadout-items' }, ids.map(id => itemFace(items, id, size)))
@@ -241,7 +246,8 @@ export default async function games() {
     whole.hidden = !(line.hidden = plenty() && !few)
     ;(line.hidden ? whole : line).update(all)
     keep()
-    heroes.update(tally(some, g => champions[g.champion] ? [g.champion] : []).sort((a, b) => b.won + b.lost - a.won - a.lost || b.won - a.won), want.text)
+    const byHero = games => tally(games, g => champions[g.champion] ? [g.champion] : []), used = byHero(some)
+    heroes.update(used.sort((a, b) => b.won + b.lost - a.won - a.lost || b.won - a.won), want.text, small() ? used.length : byHero(all).length)   // 大視窗的「全部」去生涯，那裡是每一場
     const often = Math.max(2, Math.round(counted.length / 40))   // 只選過一次的不排；打得越多，要選過越多次才排進來
     augs.update(tally(some, g => g.augments.filter(id => augments[id])).filter(g => g.won + g.lost >= often).sort((a, b) => lucky(b) - lucky(a) || b.won - a.won), want.text)
     met.textContent = !seen.length || !want.text && !want.result ? '' : want.result ? `${seen.length} 場` : `${seen.length} 場，${tell(score(seen))}`
@@ -291,11 +297,12 @@ export default async function games() {
     if (bar) play(bar, [{ clipPath: 'inset(-3px 100% -3px 0)' }, { clipPath: 'inset(-3px 0 -3px 0)' }], 700, 420 + i * 50)
   }
   const off = hear('games', async () => take(await api('games')))
-  const entered = () => {
+  const entered = moved => {
+    untie(el, moved)
     const focus = Number(history.state?.focus)
     if (!focus) return
     history.replaceState({ ...history.state, focus: null }, '')
     find(focus)
   }
-  return { el, entered, dispose: off }
+  return { el, entered, dispose: off, home: () => cameFrom(el), meet: was => tie(was, el, el.querySelectorAll('.fav .ico[data-h]')) }
 }

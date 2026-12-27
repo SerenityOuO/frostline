@@ -217,7 +217,7 @@ static class DevCommands
         var web = args.SkipWhile(a => a != "--web").ElementAtOrDefault(1) ?? Path.Combine(AppContext.BaseDirectory, "web");
         using var broadcast = new Broadcast(settings);
         using var clips = new Clipping(settings);
-        var bridge = new ApiBridge(web, settings, stats, ratings, new(() => live.Current, () => live.Fill, () => client.Current.MyPuuid, () => Environment.WorkingSet, broadcast, Games: games, Clips: clips));
+        var bridge = new ApiBridge(web, settings, stats, ratings, new(() => live.Current, () => live.Fill, () => client.Current.MyPuuid, () => Environment.WorkingSet, broadcast, Games: games, Clips: clips, Norms: new(Path.Combine(Paths.Cache, "norms.json"), path => stats.GetJsonAsync(path), () => stats.Suspended)));
         using var listener = new HttpListener { Prefixes = { $"http://127.0.0.1:{port}/" } };
         listener.Start();
         Console.WriteLine($"http://127.0.0.1:{port}/　網頁：{web}");

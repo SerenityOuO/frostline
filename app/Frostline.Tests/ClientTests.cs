@@ -1453,8 +1453,8 @@ public static class ClientTests
         var gaps = times.Zip(times.Skip(1), (a, b) => (b - a).TotalMilliseconds).ToList();
         var shown = $"實際間隔（毫秒）：{string.Join('、', gaps.Select(g => g.ToString("0")))}";
         Check.True(gaps[0] >= 1900, "被要求等 2 秒，" + shown);
-        // 假伺服器忙的時候會晚記一點，那一格變長、下一格就變短，所以看平均
-        Check.True(gaps.Skip(1).Average() >= 450 && gaps.All(g => g >= 300), shown);
+        // 假伺服器忙的時候會晚記一點，那一格變長、下一格就變短。所以不看單獨一格，看每一個有沒有比最早可以送的時間還早
+        Check.True(times.Skip(1).Select((at, i) => (at - times[0]).TotalMilliseconds >= 2000 + i * 500 - 200).All(ok => ok), shown);
     }
 
     [Test("戰績：伺服器很慢時，同時最多 2 個請求")]

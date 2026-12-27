@@ -92,14 +92,17 @@ const names = g => [champions[g.champion].name, ...g.augments.map(a => augments[
 const shown = () => js(`[...document.querySelectorAll('.game')].map(e => +e.id.slice(5))`)
 const ids = list => list.map(g => g.id)
 
-test('戰績頁最上面：近 20 場的勝率、平均 KDA、正在幾連勝；個人紀錄從全部場次裡找，按了直接到那一場', async () => {
+test('戰績頁最上面：近 20 場的勝率、平均 KDA、正在幾連勝；小視窗才有個人紀錄，從全部場次裡找，按了直接到那一場', async () => {
   await open('#/games', '.games .game')
   const recent = last20(FULL.games), sum = key => recent.reduce((n, g) => n + (g.score?.[key] ?? 0), 0)
   assert.deepEqual(await texts('.form .seg input:checked + label, .form-rate, .form-say p:last-child span'), ['近 20 場', `${Math.round(won(recent) / 20 * 100)} %`, result(recent), `KDA ${((sum('kills') + sum('assists')) / sum('deaths')).toFixed(2)}`])
   assert.equal(await js(`document.querySelectorAll('.trail .beat').length`), 20)
   const streak = played(FULL.games).findIndex(g => g.result !== FULL.games[0].result)
   assert.equal(await text('.beat-run'), `${streak} 連勝`)
+  assert.deepEqual(await texts('.record'), [], '大視窗的在「成就」')
 
+  await size(460, 860)
+  await open('#/games', '.games .game')
   const best = key => FULL.games.filter(g => g.score && g.result !== 'remake').reduce((a, g) => g.score[key] > a.score[key] ? g : a)
   let run = 0, most = 0
   for (const g of played(FULL.games)) { run = g.result === 'win' ? run + 1 : 0; most = Math.max(most, run) }
@@ -115,6 +118,7 @@ test('戰績頁最上面：近 20 場的勝率、平均 KDA、正在幾連勝；
 })
 
 test('常玩的英雄、海克斯勝率：和紀錄對得上，重開的和不知道輸贏的不算；只選過一次的海克斯不排，不到 10 場不寫勝率', async () => {
+  await size(460, 860)   // 小視窗的「全部」是在原地展開
   await open('#/games', '.games .game')
   await range(2)
   const block = async at => {
@@ -136,6 +140,7 @@ test('常玩的英雄、海克斯勝率：和紀錄對得上，重開的和不�
 })
 
 test('篩選：輸贏、英雄、海克斯都能找，打一部分也可以；按圖示就是替你打字，再按一次放開；一場都沒有會說', async () => {
+  await size(460, 860)   // 大視窗按英雄是去看他的分析（career.test.mjs）
   await open('#/games', '.games .game')
   const [first] = FULL.games, name = champions[first.champion].name, hex = augments[first.augments[0]].name
   const rows = list => ids(list).slice(0, 20)

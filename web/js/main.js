@@ -1,5 +1,5 @@
 import { h, sign, $ } from './core/dom.js'
-import { RATINGS } from './core/features.js'
+import { RATINGS, small } from './core/features.js'
 import { boot, state, set, onChange, warm, ZOOMS } from './core/data.js'
 import { route, start, go, back, hooks, refresh } from './core/router.js'
 import { openSearch, bindSearch, glass } from './ui/search.js'
@@ -22,7 +22,12 @@ route('/odds', { title: '機率', nav: '/odds', parent: '/' }, page('odds'))
 route('/maps', { title: '地圖', nav: '/maps', parent: '/' }, page('maps'))
 route('/oddities', { title: '趣味', nav: '/oddities', parent: '/' }, page('oddities'))
 route('/live', { title: '對局', nav: '/live' }, page('live'))
+// 小視窗只有戰績，沒有生涯、成就和英雄分析。從大視窗按上一頁回到這幾頁，也是看戰績
+const roomy = name => () => page(small() ? 'games' : name)()
 route('/games', { title: '戰績', nav: '/games', parent: '/live' }, page('games'))
+route('/career', { title: '生涯', nav: '/games', parent: '/live' }, roomy('career'))
+route('/feats', { title: '成就', nav: '/games', parent: '/live' }, roomy('feats'))
+route('/mine/:id', { title: '英雄分析', nav: '/games', parent: '/career' }, roomy('mine'))
 if (RATINGS) route('/rating', { title: '隱藏分', nav: '/rating', parent: '/live' }, page('rating'))
 if (RATINGS) route('/rating/:key', { title: '玩家', nav: '/rating', parent: '/rating' }, page('player'))
 route('/videos', { title: '影片', nav: '/videos', parent: '/live' }, page('videos'))
@@ -170,4 +175,5 @@ navigation()
 bindSearch()
 hooks.reopenSearch = q => openSearch(q)
 onChange(patch => { theme(); if ('bracket' in patch || 'version' in patch) refresh() })
+matchMedia('(max-width: 899px)').addEventListener('change', () => { if (/^#\/(career|feats|mine)/.test(location.hash) && !sizing) refresh() })   // 介面放大到裝不下，或縮回來：換成裝得下的那一頁
 start($('#outlet'))

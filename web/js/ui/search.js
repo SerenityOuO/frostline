@@ -1,5 +1,5 @@
 import { h, img, sign, $ } from '../core/dom.js'
-import { RATINGS } from '../core/features.js'
+import { RATINGS, small } from '../core/features.js'
 import { res } from '../core/data.js'
 import { go } from '../core/router.js'
 import { play } from '../core/motion.js'
@@ -11,7 +11,7 @@ const FEATURES = [
   ['總覽', '/', '首頁 分布'], ['英雄排行', '/champions', '勝率 梯隊'], ['海克斯排行', '/augments', '強化符文 增幅'], ['裝備排行', '/items', '出裝'],
   ['海克斯機率', '/odds', '稀有度 白銀 黃金 稜彩 預測'], ['地圖與紅藍方', '/maps', '咆嘯深淵 高辛渡口 屠戮大橋'], ['趣味榜單', '/oddities', '冷門 克制 組合'],
   ['對局', '/live', '選角 即時 小視窗'], ['影片', '/videos', '剪片 精彩 片段 擊殺 錄影 回放 多殺 五殺 接成一支 合輯 合在一起 轉場 配樂 音樂'], ...(RATINGS ? [['隱藏分', '/rating', 'mmr 台服 查詢']] : []), ['設定', '/settings', '選項'],
-  ['戰績', '/games', '紀錄 輸贏 勝敗 常玩 流派 小本子 近 20 場 全部場次'], ['清除戰績', '/settings', '刪除 全部清除 清掉 紀錄', 'games'],
+  ['戰績', '/games', '紀錄 輸贏 勝敗 常玩 流派 小本子 近 20 場 全部場次'], ['生涯', '/career', '數據 分析 英雄分析 職業 類型 鬥士 法師 射手 刺客 輔助 坦克 kda 百分比 評級 比較'], ['成就', '/feats', '最高傷害 最多擊殺 五殺 四殺 連勝 個人紀錄 獎盃 徽章'], ['清除戰績', '/settings', '刪除 全部清除 清掉 紀錄', 'games'],
   ['自動接受對戰', '/settings', '自動接收 接受 準備 對局', 'autoAccept'], ['選角顯示英雄評級和最配隊友', '/settings', 't0 t1 選角 浮窗 候補 標出最配隊友的英雄 陣容 推薦 隊友換誰比較好 該換誰', 'overlaySelect'], ['把出裝放進商店', '/settings', '出裝 配裝', 'writeBuilds'],
   ['選海克斯時顯示評價', '/settings', '浮窗 推薦', 'overlayAugments'], ['跟著對面換防禦裝', '/settings', '物理 魔法 傷害 防禦 出裝', 'foeDamage'], ['評價怎麼顯示', '/settings', '等級 數字', 'augmentStyle'], ['評級叫法', '/settings', '夯 拉完了 s 級', 'tierNames'],
   ...(RATINGS ? [['開局顯示每個人的隱藏分', '/settings', '浮窗 mmr', 'overlayRatings'], ['閒時補資料', '/settings', '補戰績', 'idleFill'], ['清掉存下來的對戰紀錄', '/settings', '刪除 重來', 'wipe']] : []),
@@ -35,11 +35,12 @@ async function build() {
   ]
   return index
 }
+const ROOMY = ['/career', '/feats']   // 小視窗沒有的
 function find(q) {
-  const k = norm(q)
-  if (!k) return index.filter(e => e.kind === '功能' && !e.focus)
+  const k = norm(q), here = small() ? index.filter(e => !ROOMY.includes(e.path)) : index
+  if (!k) return here.filter(e => e.kind === '功能' && !e.focus)
   const hits = []
-  for (const e of index) {
+  for (const e of here) {
     let best = 0
     for (const w of e.keys) best = Math.max(best, w === k ? 4 : w.startsWith(k) ? 3 : w.includes(k) ? 2 : 0)
     if (best) hits.push([best, e])

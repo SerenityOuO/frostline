@@ -73,6 +73,7 @@ async function show(shared, scrollTo, after, instead) {
     document.title = `${view.title ?? target.route.meta.title} · 霜線`
     hooks.onRoute(target)
   }
+  if (!after && current) view.meet?.(current.el)   // 舊的那一頁還在畫面上、還沒拍下來：兩頁都有的東西在這裡取一樣的名字，就會自己飛過去
   // 視窗剛換大小的不走換頁的動畫：那要先把整個畫面拍下來，還會被換大小打斷
   const moved = after ? change() : await transition(change, shared, view.home)
   if (after && !instead) play(view.el, [{ opacity: 0 }, { opacity: 1 }], 140)
