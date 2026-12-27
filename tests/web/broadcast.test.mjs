@@ -1,7 +1,7 @@
-// 設定頁「複製 ID 與直播」和它在搜尋裡的項目
+// 設定頁「複製 ID 與直播」、「回報問題」，和它們在搜尋裡的項目
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { view, saved, errors, js, until, open, click, type, wait, size, tell, watch } from './edge.mjs'
+import { view, saved, errors, js, until, open, click, type, wait, size, tell, watch, sent } from './edge.mjs'
 
 const sound = (name, label, on, more = {}) => ({ name, process: 7, only: false, label, on, open: true, ...more })
 const SOUNDS = [sound('chrome', '影片 - Google Chrome', true), sound('notepad', '筆記 (notepad)', false), sound('League of Legends', 'LOL 遊戲（未開啟）', true, { process: 0, open: false })]
@@ -55,9 +55,15 @@ test('沒有虛擬音效裝置：聲音那一列和清單都不出現', async ()
   assert.equal(await js(`['#tools .sounds', '#set-sounds', '#tools .fold'].reduce((sum, s) => sum + document.querySelector(s).offsetHeight, 0)`), 0)
 })
 
+test('回報問題：按一下就請主程式打開紀錄檔在的資料夾', async () => {
+  await open('#/settings', '#set-report')
+  await click('#set-report .btn')
+  assert.equal((await sent()).filter(m => m.type === 'report').length, 1)
+})
+
 test('搜尋點設定項目：直接到那一列，返回到平常的上一層', async () => {
   view.give.broadcast = { running: false, sounds: SOUNDS }
-  for (const [words, name, id] of [['自動轉換', '自動轉換 ID', 'convertId'], ['分成兩行', '名稱和 # 分成兩行', 'idTwoLines'], ['直播模式', '直播模式', 'live'], ['哪些聲音', '直播帶哪些聲音', 'sounds']]) {
+  for (const [words, name, id] of [['自動轉換', '自動轉換 ID', 'convertId'], ['分成兩行', '名稱和 # 分成兩行', 'idTwoLines'], ['直播模式', '直播模式', 'live'], ['哪些聲音', '直播帶哪些聲音', 'sounds'], ['看不到', '回報問題', 'report']]) {
     await size(1240, 420) // 矮一點，那一列才會在畫面外
     await open('#/champions', '.rt-row')
     await click('.find')

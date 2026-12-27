@@ -2,6 +2,7 @@
 using System.Diagnostics;
 using System.Reflection;
 using System.Text.Json;
+using Frostline.Client;
 using Frostline.Live;
 using Frostline.Vision;
 
@@ -52,6 +53,35 @@ public static partial class LiveTests
             Check.Equal(("", 0, 0, 0, 0, 0), (rig.History.Asked, rig.History.MatchCalls.Count, rig.Rating.Prepared.Count, rig.Rating.Checks.Count, rig.Rating.Added, rig.Rating.Lobbies.Count));
         }
         finally { Features.Ratings = true; }
+    }
+
+    [Test("遊戲開成全螢幕：標籤會被蓋住，要說；改成無邊框就不說。標籤關掉、還不知道遊戲在哪、檔案怪怪的也不說")]
+    public static async Task CoveredByFullScreen()
+    {
+        var folder = Path.Combine(Paths.Data, "game-" + Guid.NewGuid().ToString("N")[..8]);
+        void Write(string mode) { Directory.CreateDirectory(Path.Combine(folder, "Config")); File.WriteAllText(Path.Combine(folder, "Config", "game.cfg"), $"[General]\r\nHeight=1080\r\n{mode}\r\nWaitForVerticalSync=0\r\n"); }
+        Check.True(GameConfig.ModeOf(null) is null && GameConfig.ModeOf(folder) is null, "沒有檔案");
+        foreach (var (text, want) in new (string, WindowMode?)[] { ("WindowMode=0", WindowMode.FullScreen), ("WindowMode=1", WindowMode.Window), ("windowmode = 2", WindowMode.Borderless), ("WindowMode=9", null), ("WindowMode=", null), ("OldWindowMode=0", null) })
+        { Write(text); Check.Equal(want, GameConfig.ModeOf(folder), text); }
+
+        Write("WindowMode=0");
+        await using var rig = await Rig.StartAsync(s => s with { InstallDirectory = folder }, first: Snap(GamePhase.Idle));
+        await rig.PassAsync(200);
+        Check.True(rig.Live.Current.Covered, "一打開就知道");
+        rig.Settings.Update(s => s with { OverlayAugments = false });
+        await rig.PassAsync(200);
+        Check.True(!rig.Live.Current.Covered, "標籤關著就不用提醒");
+        rig.Settings.Update(s => s with { OverlayAugments = true });
+        await rig.PushAsync(Snap(GamePhase.Select, Mine()));
+        await rig.PassAsync(200);
+        Check.True(rig.Live.Current.Covered, "選角時也要說");
+        Write("WindowMode=2");
+        await rig.PushAsync(Snap(GamePhase.Idle));
+        await rig.PassAsync(200);
+        Check.True(!rig.Live.Current.Covered, "改好了就不再說");
+
+        await using var unknown = await Rig.StartAsync(first: Snap(GamePhase.Idle));
+        Check.True(!unknown.Live.Current.Covered, "不知道遊戲在哪");
     }
 
     [Test("查詢次序是自己→我方→對手，同時最多兩個，同一局同一人只查一次")]

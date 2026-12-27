@@ -30,6 +30,19 @@ for (const [kind, box] of [['小視窗', [460, 860]], ['大視窗', [1280, 860]]
     }
   })
 
+test('遊戲開成全螢幕：標題下面說標籤看不到、怎麼改；改好了就收起來，窄的也不會擠破', async () => {
+  for (const width of WIDTHS) {
+    await size(width, 860)
+    await open('#/live', '.live')
+    await push({ phase: 'idle', covered: true })
+    await until(`document.querySelector('.covered').checkVisibility()`, '提醒出現')
+    assert.match(await text('.covered'), /全螢幕看不到海克斯標籤.*無邊框/)
+    assert.equal(await js('document.documentElement.scrollWidth <= innerWidth'), true, `${width} 沒有擠破`)
+    await push({ phase: 'idle', covered: false })
+    await until(`!document.querySelector('.covered').checkVisibility()`, '改好了就收起來')
+  }
+})
+
 test('畫面上只有名稱、評級、數字和能按的東西，不寫說明', async () => {
   // 使用者不要小字。出裝放不進商店是唯一會寫成一句話的
   const NAMES = 'h1, h2, h2 > a, strong, .hex-name, .who-name, .duel-name span, .tier, .seat-tier, .metal, .trial, .seg label, .lane b, .hex-cols span, .live-foot .credit, .missing, .kit-note, .lacks, .lacks b, .deal-card .fits, .foes span'

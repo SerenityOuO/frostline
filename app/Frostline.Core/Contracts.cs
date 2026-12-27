@@ -348,6 +348,8 @@ public sealed record LiveState
     public string Trust { get; init; } = "trial";
     /// <summary>客戶端的版本前兩段，例如 16.24，拿來和統計資料的版本核對；還不知道是 null</summary>
     public string? GameVersion { get; init; }
+    /// <summary>遊戲開成全螢幕，選海克斯的標籤會被蓋住。使用者把標籤關掉時一定是 false</summary>
+    public bool Covered { get; init; }
 }
 /// <summary>選角時的一位英雄。統計還沒拿到或沒有這位時，除了 Id 和 Best 都是 null。</summary>
 /// <param name="Tier">T0～T4</param>

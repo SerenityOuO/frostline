@@ -22,6 +22,7 @@
 .live section > header { display: flex; align-items: baseline; gap: var(--s3); min-height: 28px; } .live section > header h2 { font-size: var(--t-m); white-space: nowrap; }
 .live h2 a { transition: opacity var(--d1); } .live h2 a:hover { opacity: .65; }
 .live [hidden] { display: none; }
+.covered { display: flex; flex-wrap: wrap; gap: 0 var(--s3); margin-top: var(--s3); font-size: var(--t-m); color: var(--ink-2); } .covered strong { color: var(--c1); }
 
 /* 手上這位 */
 .art { position: absolute; inset: 0; z-index: -1; background: 50% 20% / cover no-repeat; }

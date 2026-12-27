@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Frostline.Client;
 
 namespace Frostline.Live;
 
@@ -54,6 +55,7 @@ public sealed class LiveCoordinator : IAsyncDisposable
     bool checkDue = true;         // 有新的對局之後還沒問過要不要重新檢驗
     bool statsDue = true;         // 該看看統計有沒有新的了
     bool readerWarm;
+    WindowMode? windowMode;           // 遊戲上次是用哪一種視窗開的
 
     bool publishing, ratingsChanged;
     long publishedAt;
@@ -93,7 +95,7 @@ public sealed class LiveCoordinator : IAsyncDisposable
         client.Changed += OnSnapshot;
         client.AugmentMomentChanged += OnMoment;
         settings.Changed += OnSettings;
-        Post(Arrange);
+        Post(() => { LookAtWindowMode(); Arrange(); });
         client.Start();
     }
 
@@ -135,8 +137,18 @@ public sealed class LiveCoordinator : IAsyncDisposable
 
     // ───────────────────────── 階段 ─────────────────────────
 
+    /// <summary>全螢幕的遊戲會蓋住標籤，要提醒使用者改。遊戲關掉時才會存檔，所以每換一個階段就重看一次。</summary>
+    void LookAtWindowMode()
+    {
+        var mode = GameConfig.ModeOf(settings.Current.InstallDirectory);
+        if (mode is null || mode == windowMode) return;   // 剛好讀不到就沿用上次的
+        windowMode = mode;
+        Log.Info("遊戲的視窗模式：" + mode switch { WindowMode.FullScreen => "全螢幕，選海克斯的標籤會被蓋住", WindowMode.Window => "視窗", _ => "無邊框" });
+    }
+
     void Enter(GameSnapshot next)
     {
+        if (next.Phase != now.Phase) LookAtWindowMode();
         now = next;
         if (next.Phase == GamePhase.Offline) freshPuuid = null;   // 重連後可能換了帳號，也可能漏了幾場
         if (next.Phase is GamePhase.Offline or GamePhase.Idle) party = [];
@@ -723,7 +735,7 @@ public sealed class LiveCoordinator : IAsyncDisposable
         round?.Suit(now.Worn, settings.Current.FoeDamage);
         round?.Pair(now, settings.Current.FitMine, settings.Current.FitMates);
         foreach (var item in round?.Fit?.Unknown(now.Worn).Where(round.Unknown.Add) ?? []) Log.Info($"身上有統計裡沒有的裝備：{item}");
-        var next = LiveView.Compose(now, round);
+        var next = LiveView.Compose(now, round) with { Covered = windowMode == WindowMode.FullScreen && settings.Current.OverlayAugments };
         var bytes = Bytes(next);
         // 卡片看不看得到不在給網頁的內容裡，要另外比
         var sameCards = (next.Augments?.Offers ?? []).Select(o => o.Here).SequenceEqual((Current.Augments?.Offers ?? []).Select(o => o.Here));

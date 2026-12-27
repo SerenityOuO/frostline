@@ -43,12 +43,12 @@ function hero(champions, ranks) {
 export default async function live() {
   let now = { phase: 'offline' }, result = null
   const [champions, augments, items, ranking] = await Promise.all([res('champions'), res('augments'), res('items'), avg('champions').catch(() => ({ champions: [] }))])
-  const title = h('h1')
+  const title = h('h1'), covered = h('p', { class: 'covered', role: 'status', hidden: true }, h('strong', null, '全螢幕看不到海克斯標籤'), h('span', null, '進遊戲後按 Esc，到「影像」把視窗模式改成「無邊框」'))
   const me = hero(champions, new Map(ranking.champions.map(c => [c.id, c]))), cards = deal(champions), bench = lineup(champions), advice = plan({ items, augments })
   const team = RATINGS ? null : mates(champions), small = RATINGS && crowd(champions), table = RATINGS && duel(champions), mine = RATINGS && rest(champions, r => { result = r; head() }), strong = tops(champions, ranking.champions), lately = recent(champions, r => { if (!RATINGS) { result = r; head() } })
   const credit = twCredit(), ranked = has(ranking.champions, 'arammeta')   // AramMeta 的條款：用到它的數字就要標
   const el = h('div', { class: `page live${RATINGS ? '' : ' plain'}` },
-    h('header', { class: 'live-head' }, title),
+    h('header', { class: 'live-head' }, title, covered),
     h('div', { class: 'live-main' }, me, cards, bench, team, RATINGS && advice.kit, mine, strong, lately), h('div', { class: 'live-side' }, !RATINGS && advice.kit, advice.hexes, small, table), h('footer', { class: 'live-foot' }, credit))
 
   function head() {
@@ -59,6 +59,7 @@ export default async function live() {
     const teams = d.teams ?? [], held = teams.find(t => t.mine)?.players.find(p => p.me), dealt = d.cards ?? []
     const id = d.supported === false || dealt.length || d.phase === 'ended' ? 0 : held?.championId ?? 0
     el.dataset.phase = d.phase
+    covered.hidden = !d.covered
     el.classList.toggle('busy', !!(id || dealt.length))
     me.update(id, held?.champion)
     cards.update(dealt, d.lacks)

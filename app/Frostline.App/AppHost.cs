@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
@@ -36,6 +37,7 @@ sealed partial class AppHost
     MainWindow? window;
     bool inGame, reopen, quitting, broadcasting;
     string? untold; // 對局中出的問題，打完再說
+    bool warned;    // 說過遊戲是全螢幕了，開著的這段時間不再說
 
     /// <summary>對局中不跳任何會搶焦點的視窗。</summary>
     public bool InGame => inGame;
@@ -126,6 +128,11 @@ sealed partial class AppHost
         }
         overlays.Update(state);
         window?.Web?.Post("live", state);
+        if (!warned && state is { Covered: true, Supported: true, Phase: GamePhase.Select }) // 這時桌面還看得到，而且馬上就能進去改
+        {
+            warned = true;
+            tray.Hint("全螢幕看不到海克斯標籤", "進遊戲後按 Esc，到「影像」把視窗模式改成「無邊框」。");
+        }
         FollowUpdates();
     }
 
@@ -222,8 +229,16 @@ sealed partial class AppHost
             case "arrived": drawn.TrySetResult(); break;
             case "song": ui.BeginInvoke(ChooseSong); break;
             case "songsOnline": clips.Songs.Follow(); WebPane.OpenOutside(Songs.Official); break;
+            case "report": ShowLog(); break;
             case "clipFolder": ui.BeginInvoke(ChooseClipFolder); break; // 等網頁這則訊息處理完再開，不然網頁會卡住
         }
+    }
+
+    /// <summary>打開紀錄檔在的資料夾，而且選好它，使用者直接拖去傳就好。</summary>
+    static void ShowLog()
+    {
+        var file = Path.Combine(Paths.Logs, "frostline.log");
+        Process.Start("explorer.exe", File.Exists(file) ? $"/select,\"{file}\"" : $"\"{Paths.Logs}\"")?.Dispose();   // 檔案不在還叫它選，檔案總管會跑去開「文件」
     }
 
     async Task WipeAsync()
