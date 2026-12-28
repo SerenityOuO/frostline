@@ -21,13 +21,16 @@ sealed class Cutter(Ffmpeg ffmpeg, string folder, Match match, Wishes wishes)
     /// <summary>最後一殺有沒有錄到。</summary>
     public bool Has(Moment moment) => match.Segments.Any(s => s.Start <= moment.End && s.End >= moment.End);
 
-    /// <summary>只留真的有錄到的部分。</summary>
-    public Cut? Recorded(Cut cut)
+    /// <summary>只留真的有錄到的部分。中間斷過的話，留有最後一殺（last）的那一截。</summary>
+    public Cut? Recorded(Cut cut, double last)
     {
         var parts = Parts(cut.From, cut.To); // 和這段重疊的小檔
         if (parts.Count == 0) return null;
         var (from, to) = (parts[0].Start, parts[0].End);
-        foreach (var part in parts.Skip(1)) (from, to) = part.Start - to < 0.1 ? (from, part.End) : (part.Start, part.End); // 斷過就只留後面那截，最後一殺比較重要
+        foreach (var part in parts.Skip(1))
+            if (part.Start - to < 0.1) to = part.End;
+            else if (to >= last) break; // 打完才斷的
+            else (from, to) = (part.Start, part.End);
         var usable = new Cut(Math.Max(cut.From, from), Math.Min(cut.To, to - Recorder.Lag));
         return usable.Length >= 2 ? usable : null;
     }

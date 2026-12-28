@@ -358,23 +358,40 @@ await Task.WhenAll(
     Try("算法：前後留幾秒，灰畫面不剪進來", async () =>
     {
         string Look(Match m) => string.Join(' ', Highlights.Find(m).Select(x => Highlights.Around(x, m)).Select(c => $"{c.From:0.#}-{c.To:0.#}"));
-        Same("22-43", Look(Played(30, 38, 40)), "前 8 秒後 3 秒");
-        Same("22-41 92-105", Look(Played(30, 38, 100, 102)), "兩波各自一段");
+        Same("22-47", Look(Played(30, 38, 40)), "前 8 秒，連殺後 7 秒");
+        Same("22-33", string.Join(' ', Highlights.Find(new() { Kills = [new(30, true, 6)], Health = [new(29, .08)] }).Select(x => Highlights.Around(x, new())).Select(c => $"{c.From:0.#}-{c.To:0.#}")), "單殺後 3 秒");
+        // 2026-12-28 真的打的五殺：四殺的大字從 23 秒播到 26.5 秒，才輪到五殺，以前 26.3 秒就收了
+        var penta = Played(8, 14.188, 19.411, 21.5, 23.306);
+        Same("0-30.3", Look(penta), "五殺的大字要看得到");
+        penta.Deaths.Add(24);
+        Same("0-30.3", Look(penta), "五殺完馬上死，也要留到大字出來");
+        Same("22-45 92-109", Look(Played(30, 38, 100, 102)), "兩波各自一段");
         var died = Played(30, 34); died.Deaths.Add(35);
         Same("22-36", Look(died), "死了就收");
         var back = Played(30, 34); back.Greys.Add(new(12, 26.4));
-        Same("26.4-37", Look(back), "剛復活就接戰");
+        Same("26.4-41", Look(back), "剛復活就接戰");
         var after = Played(30, 34); after.Greys.AddRange([new(5, 15), new(29, 45)]);
-        Same("22-37", Look(after), "死後才拿到的擊殺照樣留完整");
+        Same("22-41", Look(after), "死後才拿到的擊殺照樣留完整");
         for (var seed = 0; seed < 300; seed++)
         {
             var random = new Random(seed);
             var match = Played([.. Enumerable.Range(0, random.Next(2, 60)).Select(_ => 20 + random.NextDouble() * 1200)]);
             match.Deaths.AddRange(Enumerable.Range(0, 12).Select(_ => 20 + random.NextDouble() * 1200));
             foreach (var moment in Highlights.Find(match))
-                True(Highlights.Around(moment, match) is var cut && cut.From <= moment.Start && cut.To >= moment.End && cut.Length is > 2 and < 82, "時段不對");
+                True(Highlights.Around(moment, match) is var cut && cut.From <= moment.Start && cut.To >= moment.End && cut.Length is > 2 and < 86, "時段不對");
         }
         return "另外隨機試了 300 場";
+    }),
+    Try("算法：錄影中間斷過，留有最後一殺的那一截", () =>
+    {
+        // 第 18 到 19 秒沒有在錄
+        var match = new Match { Segments = [new("a", 0, 10), new("b", 10, 18), new("c", 19, 30), new("d", 30, 40)] };
+        var cutter = new Cutter(null!, "", match, new([""], []));
+        string Look(double from, double to, double last) => cutter.Recorded(new(from, to), last) is { } c ? $"{c.From:0.#}-{c.To:0.0}" : "沒有";
+        Same("3-18.0", Look(3, 21.5, 14.5), "打完才斷，擊殺要留著");
+        Same("19-27.0", Look(12, 27, 20), "斷了之後才打完");
+        Same("22-35.0", Look(22, 35, 28), "沒有斷");
+        return Task.FromResult<string?>(null);
     }),
     Try("算法：一瞬間打掉很多血，離哪一波擊殺近就算那一波的，都不近就自己一段", async () =>
     {
@@ -382,10 +399,10 @@ await Task.WhenAll(
         Match With(double[] kills, params Burst[] bursts) { var match = Played(kills); match.Bursts = [.. bursts]; return match; }
         Same("爆發（一瞬間打掉 2 個人 1.4 條血）22-34", Look(With([], new Burst(30, 31, 1.4, 2))), "一殺都沒有");
         Same("爆發（擊殺、一瞬間打掉 2 個人 1.2 條血）20-33", Look(With([30], new Burst(28, 29, 1.2, 2))), "普通的一殺本來不留");
-        Same("雙殺（雙殺、一瞬間打掉 4 個人 2.3 條血）14-37", Look(With([30, 34], new Burst(22, 23, 2.3, 4))), "在那一波前面，開頭往前拉");
+        Same("雙殺（雙殺、一瞬間打掉 4 個人 2.3 條血）14-41", Look(With([30, 34], new Burst(22, 23, 2.3, 4))), "在那一波前面，開頭往前拉");
         Same("雙殺（雙殺、一瞬間打掉 3 個人 1.5 條血）22-44", Look(With([30, 34], new Burst(40, 41, 1.5, 3))), "在那一波後面，結尾往後拉");
-        Same("爆發（一瞬間打掉 2 個人 1.3 條血）2-14 雙殺（雙殺）52-67", Look(With([60, 64], new Burst(10, 11, 1.3, 2))), "離得遠，各自一段");
-        Same("雙殺（雙殺、一瞬間打掉 3 個人 1.8 條血）22-37", Look(With([30, 34], new Burst(30, 31, 1.2, 2), new Burst(33, 34, 1.8, 3))), "同一波有兩次，說比較多的那一次");
+        Same("爆發（一瞬間打掉 2 個人 1.3 條血）2-14 雙殺（雙殺）52-71", Look(With([60, 64], new Burst(10, 11, 1.3, 2))), "離得遠，各自一段");
+        Same("雙殺（雙殺、一瞬間打掉 3 個人 1.8 條血）22-41", Look(With([30, 34], new Burst(30, 31, 1.2, 2), new Burst(33, 34, 1.8, 3))), "同一波有兩次，說比較多的那一次");
         var died = With([], new Burst(30, 31, 1.4, 2)); died.Deaths.Add(31.5);
         Same("爆發（一瞬間打掉 2 個人 1.4 條血、同歸於盡）22-32.5", Look(died), "打完就死也留，死了就收");
         Same("爆發", Highlights.Find(With([], new Burst(30, 31, 1.4, 2))).Single().Label, "畫面上寫的字");
@@ -787,7 +804,7 @@ await Task.WhenAll(
         Same(2, changed, "通知了幾次");
         var (last, first) = (all[0], all[1]);
         Same(("Ryze", "雷茲", 2, "Kayle Garen", false), (first.Champion, first.ChampionName, first.Streak, string.Join(' ', first.Kills.Select(k => k.Champion)), first.Star), "資料");
-        True(Math.Abs(first.Length - 14.5) < .15 && Math.Abs(first.Kills[0].At - 8) < .1 && Math.Abs(first.Kills[1].At - 11.5) < .1, $"長度 {first.Length}、擊殺在 {string.Join('、', first.Kills.Select(k => k.At))}");
+        True(first.Length is > 18.4 and < 18.6 or > 14.8 and < 15.1 /* 第 18 秒換視窗：空不到 0.1 秒就接得起來，不然錄到那裡為止 */ && Math.Abs(first.Kills[0].At - 8) < .1 && Math.Abs(first.Kills[1].At - 11.5) < .1, $"長度 {first.Length}、擊殺在 {string.Join('、', first.Kills.Select(k => k.At))}");
         True(Math.Abs((first.At - DateTime.UnixEpoch.ToLocalTime().AddMilliseconds(begin + 11000)).TotalSeconds) < 2, $"時間寫 {first.At}");
         Same("1152x648", await Shape(first.Poster), "封面");
         True(Regex.IsMatch(await Shape(first.Strip), @"^\d{3,4}x136$"), "時間軸的小圖");
@@ -810,8 +827,8 @@ await Task.WhenAll(
         rest.Sounds[rest.Sounds.IndexOf(game1)] = game1 with { Start = game1.Start + cut / (double)Capture.Rate };
         rest.Save(crashed);
         await Task.WhenAll(
-            Try("整場的橫式：長度、對時、聲音、顏色", async () => await Verify(first.Wide, 14.5, [8, 11.5], [9.5, 13], begin + 3000)),
-            Try("整場的直式：長度、對時、聲音，下面是整條技能列", async () => await Verify(first.Tall, 14.5, [8, 11.5], [9.5, 13], begin + 3000)),
+            Try("整場的橫式：長度、對時、聲音、顏色", async () => await Verify(first.Wide, first.Length, [8, 11.5], [9.5, 13], begin + 3000)),
+            Try("整場的直式：長度、對時、聲音，下面是整條技能列", async () => await Verify(first.Tall, first.Length, [8, 11.5], [9.5, 13], begin + 3000)),
             Try("整場的第二段：換視窗之後錄的也對", async () => await Verify(last.Wide, 11, [8], [9.5], begin + 22000)),
             Try("縮短：不重新壓、開頭對齊半秒、橫直一起、原本的進回收筒", async () =>
             {
@@ -843,7 +860,7 @@ await Task.WhenAll(
             {
                 var place = Path.Combine(root, "接起來");
                 var made = await Joiner.JoinAsync(await Ffmpeg.FindAsync(default), new([first, last], ["open"]), place, _ => { }, default);
-                return string.Join("；", await Task.WhenAll(made.Films.Select(f => Verify(f, 24.6, [8, 11.5, 21.6], [9.5, 13, 23.1], begin + 3000))));
+                return string.Join("；", await Task.WhenAll(made.Films.Select(f => Verify(f, first.Length + 10.1, [8, 11.5, first.Length + 7.1], [9.5, 13, first.Length + 8.6], begin + 3000))));
             }),
             Try("同時剪兩段：同一分鐘、連殺一樣也不會撞名，畫面和聲音各是各的，暫存的檔案都清得掉", async () =>
             {
@@ -862,7 +879,8 @@ await Task.WhenAll(
                 Same(2, Match.Load(copy).Made.Count, "兩段都要記下來，下次才不會重剪");
                 await Match.DeleteAsync(copy);
                 True(!Directory.Exists(copy), $"暫存的沒清乾淨：{(Directory.Exists(copy) ? string.Join('、', Directory.GetFiles(copy).Select(Path.GetFileName)) : "")}");
-                return string.Join("；", await Task.WhenAll(Verify(made[0].Wide, 14.5, [8, 11.5], [9.5, 13], begin + 3000), Verify(made[1].Wide, 12, [9], [10.5], begin + 21000)));
+                True(made[1].Length is > 12 and <= 16, $"第二段長度 {made[1].Length}");
+                return string.Join("；", await Task.WhenAll(Verify(made[0].Wide, first.Length, [8, 11.5], [9.5, 13], begin + 3000), Verify(made[1].Wide, made[1].Length, [9], [10.5], begin + 21000)));
             }),
             Try("同時剪兩段：一段的原始畫面壞了，另一段照樣剪好，不留一半的檔案", async () =>
             {

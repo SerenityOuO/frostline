@@ -72,6 +72,7 @@ public static partial class VisionTests
     {
         var matcher = new AugmentNameMatcher(Known.Values);
         MatchVerdict Read(params string[] passes) => AugmentNameMatcher.Combine([.. passes.Select(p => matcher.Match([p]))]).Verdict;
+        Check.Equal(MatchVerdict.Accepted, Read("升級無盡之刀", "升級無盡之刀", "升級無盡之刀"), "刀和刃太像，每次都讀成一樣也要認得");
         Check.Equal(MatchVerdict.Uncertain, Read("大招覺醒", "大招覺醒"), "每次都讀成同一串，可能是名單沒有的新海克斯");
         Check.Equal(MatchVerdict.Accepted, Read("巨像之勇哭", "巨像之勇乞"), "每次錯的字不一樣，就是讀錯");
         Check.Equal(MatchVerdict.None, AugmentNameMatcher.Combine([]).Verdict, "沒有字可讀");

@@ -200,7 +200,7 @@ sealed class Runner(Func<Wishes> wishes, Voice voice, Uri game, Func<(nint Windo
         var stopped = false;
         await Parallel.ForEachAsync(todo, new ParallelOptions { MaxDegreeOfParallelism = together, CancellationToken = ct }, async (moment, _) =>
         {
-            if (cutter.Recorded(Highlights.Around(moment, match)) is not { } cut) return;
+            if (cutter.Recorded(Highlights.Around(moment, match), moment.End) is not { } cut) return;
             if (Playing()) stopped = true; // 只會從 false 變 true，兩段同時問也不會互相蓋掉
             if (stopped) return;
             await cutter.MakeAsync(moment, cut, moments, ct); // 一段做壞了，另一段照樣做完：停在一半會留下沒有資料的影片

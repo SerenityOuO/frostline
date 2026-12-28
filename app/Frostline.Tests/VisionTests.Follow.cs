@@ -144,10 +144,10 @@ public static partial class VisionTests
         desk.Screen.Show(Three);
         await desk.ExpectAsync("剛開", Three);
         desk.Screen.Show("斗內", "", "寶石手套");
-        for (var i = 0; i < 40; i++) Check.True(await desk.LookAsync(.06) is [{ Here: true }, { Here: false }, { Here: true }], "還在翻");
+        for (var i = 0; i < 40; i++) Check.True(await desk.LookAsync(.06) is [{ Here: true, Whole: true }, { Here: false }, { Here: true }], "還在翻");
         desk.Screen.Show("斗內", "溢流", "寶石手套");
         await desk.LookAsync(.06);
-        Check.True(await desk.LookAsync(.06) is [{ Here: true }, { Here: true }], "名單沒有這張，剩兩張");
+        Check.True(await desk.LookAsync(.06) is [{ Here: true, Whole: false }, { Here: true, Whole: false }], "名單沒有這張，剩兩張，而且要說不是整排都認得");
     }
 
     [Test("別的視窗蓋住時都不算看得到，但牌還在；關掉視窗馬上回來，不必重讀")]

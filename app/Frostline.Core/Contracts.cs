@@ -301,7 +301,8 @@ public interface IRatingService : IDisposable
 
 /// <summary>辨識到的一張卡。位置是整張卡片外框，螢幕實際像素。</summary>
 /// <param name="Here">這一刻看不看得到。面板收起來、被別的視窗蓋住、正在重抽時是 false</param>
-public sealed record SeenAugment(int Id, double Confidence, int Left, int Top, int Width, int Height, bool Here = true);
+/// <param name="Whole">同一排的每一張都認出來了。有一張不知道是什麼時是 false，這時不可以說哪張最好</param>
+public sealed record SeenAugment(int Id, double Confidence, int Left, int Top, int Width, int Height, bool Here = true, bool Whole = true);
 
 public interface IAugmentReader
 {

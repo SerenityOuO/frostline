@@ -200,8 +200,9 @@ public sealed class AugmentReader : IAugmentReader
         if (!panel.Told && !panel.Standing && !ButtonStays(area)) return [];
         const double half = AugmentPanelLayout.CardWidth / 2, high = AugmentPanelLayout.CardBottom - AugmentPanelLayout.CardTop;
         int Pixels(double ratio) => (int)Math.Round(ratio * area.Height);
+        var whole = panel.Cards.All(panel.Knows);
         return [.. panel.Cards.Zip(panel.Centers).Where(x => panel.Knows(x.First)).Select(x => new SeenAugment(x.First.Match!.Augment!.Id, x.First.Match.Score,
-            area.Left + (int)Math.Round(x.Second - half * area.Height), area.Top + Pixels(AugmentPanelLayout.CardTop), Pixels(half * 2), Pixels(high), panel.IsHere(x.First)))];
+            area.Left + (int)Math.Round(x.Second - half * area.Height), area.Top + Pixels(AugmentPanelLayout.CardTop), Pixels(half * 2), Pixels(high), panel.IsHere(x.First), whole))];
     }
 
     /// <summary>藍色按鈕還在不在。剛看過在的，先當作還在。</summary>

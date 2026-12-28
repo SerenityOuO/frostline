@@ -58,6 +58,7 @@ public static partial class MyGamesTests
             desk.Mock.Game = (3, false, time);   // 先放好，一進場就問得到，不用多等
             await desk.Mock.SetPhaseAsync("InProgress");
             await desk.Until(s => s is { Phase: GamePhase.Game, GameId: > 0, MyChampionId: > 0 }, "開打");
+            await ClientTests.Wait(() => !desk.Client.Current.Supported || desk.Games.Knows(desk.Client.Current.GameId), "小本子也記下這一場");   // 小本子晚一點才聽到，這之前選的牌會被丟掉
             return desk;
         }
 

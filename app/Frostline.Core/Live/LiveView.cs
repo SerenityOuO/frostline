@@ -127,8 +127,9 @@ static class LiveView
         var stage = round.Advice?.AugmentsByStage.GetValueOrDefault(round.Stage) ?? round.Advice?.Augments ?? new Dictionary<int, AugmentAdvice>();
         var adjust = Adjuster(round, worn, stage.Values);
         var found = round.Seen.Select(s => (Seen: s, Advice: stage.GetValueOrDefault(s.Id) is { } alone ? adjust(alone) : null)).ToList();
-        // 對面偏一種傷害時，擋得住的那張先推、擋錯的往後排。只影響推薦哪一張，寫的數字不變
-        var best = found.Select(f => f.Advice).OfType<AugmentAdvice>().MaxBy(a => a.Value + Fit.Blocks(round.Physical, Guards.GetValueOrDefault(a.Id)));
+        // 對面偏一種傷害時，擋得住的那張先推、擋錯的往後排。只影響推薦哪一張，寫的數字不變。
+        // 有一張沒認出來就都不推薦：說不定那張才是最好的
+        var best = !round.Seen.All(s => s.Whole) ? null : found.Select(f => f.Advice).OfType<AugmentAdvice>().MaxBy(a => a.Value + Fit.Blocks(round.Physical, Guards.GetValueOrDefault(a.Id)));
         return new(round.Stage, [.. found.Select(f => new LiveOffer(
             f.Seen.Id, f.Advice?.Name ?? round.Augments.GetValueOrDefault(f.Seen.Id)?.Name ?? "", f.Advice?.Tier, f.Advice?.Value, f.Advice?.TaiwanGain,
             best is not null && f.Advice == best, f.Seen.Left, f.Seen.Top, f.Seen.Width, f.Seen.Height, f.Seen.Here && round.Folding is null) { Styles = round.Styles(f.Seen.Id) })]);

@@ -29,6 +29,8 @@ static class Highlights
     const int Enough = 3;
     /// <summary>開打前留 8 秒看鋪陳，打完留 3 秒。</summary>
     const double Before = 8, After = 3;
+    /// <summary>連殺要留到「五連殺！」那行大字出來。遊戲一則一則播，一則最久 3.8 秒，前一則播完才輪到這一則（2026-12-28 從真的影片量的）。</summary>
+    const double Shout = 7;
 
     /// <param name="least">幾連殺以上才留；1＝雙殺以上，加上特別精彩的單殺。一瞬間打了一群人的不看這個，一律留</param>
     public static List<Moment> Find(Match match, int least = 1)
@@ -98,13 +100,14 @@ static class Highlights
     public static string Label(int streak) => streak switch { 1 => "擊殺", 2 => "雙殺", 3 => "三殺", 4 => "四殺", _ => "五殺" };
 
     /// <summary>
-    /// 這一段要從哪裡剪到哪裡。剛復活就接戰的話，不把灰畫面剪進來；殺完馬上死的話，死了就收。
+    /// 這一段要從哪裡剪到哪裡。剛復活就接戰的話，不把灰畫面剪進來；殺完馬上死的話，死了就收，三殺以上才留到大字出來。
     /// 橫式和直式剪一樣長，縮短一次兩支才會一起改。
     /// </summary>
     public static Cut Around(Moment moment, Match match)
     {
         var from = moment.Start - Before;
         if (match.Greys.LastOrDefault(g => g.To <= moment.Start) is { } grey) from = Math.Max(from, Math.Min(grey.To, moment.Start - .5));
-        return new(from, Math.Min(moment.End + After, match.Deaths.Where(t => t >= moment.End).Select(t => t + 1).DefaultIfEmpty(double.MaxValue).Min()));
+        var to = Math.Max(moment.End + After, moment.Streak >= 2 ? moment.Kills[^1].Time + Shout : 0);
+        return new(from, moment.Streak >= 3 ? to : Math.Min(to, match.Deaths.Where(t => t >= moment.End).Select(t => t + 1).DefaultIfEmpty(double.MaxValue).Min()));
     }
 }

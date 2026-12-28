@@ -1019,6 +1019,9 @@ public static partial class LiveTests
         Check.Equal("1:0.07*,2:0.03,3:0.02", await ShowAsync(2, [1, 2, 3]), "第二次");
         Check.Equal("1:0.01,7:,3:0.046*", await ShowAsync(4, [1, 7, 3]), "其中一張沒有資料，照樣推薦");
         Check.Equal("1:0.01,2:0.05*,3:0.046", await ShowAsync(1, [1, 2, 3]), "第一次沒有分次資料");
+        rig.Reader.Lacks = true;
+        Check.Equal("2:0.05,3:0.046", await ShowAsync(1, [2, 3]), "有一張沒認出來，就都不推薦");
+        rig.Reader.Lacks = false;
         Check.Equal("7:,8:,9:", await ShowAsync(3, [7, 8, 9]), "都沒有資料");
         Check.True(rig.Live.Current.Augments!.Offers[0] is { Name: "清單上的7", Tier: null, TaiwanGain: null });
     }
@@ -1727,6 +1730,8 @@ public static partial class LiveTests
         /// <summary>第幾張（從 0 算）這一刻看不到。面板收起來就是每一張。</summary>
         public int[] Away { get; set; } = [];
         public int Shift { get; set; }
+        /// <summary>同一排還有一張認不出來。</summary>
+        public bool Lacks { get; set; }
         /// <summary>看一次要多久。電腦忙的時候會變慢。</summary>
         public (ManualTime Time, double Milliseconds)? Slow { get; set; }
         public int Looks { get; private set; }
@@ -1741,7 +1746,7 @@ public static partial class LiveTests
             (Looks, Window) = (Looks + 1, gameWindow);
             if (real is null)
             {
-                SeenAugment[] now = [.. Now.Select((id, i) => new SeenAugment(id, .9, Shift + i * 100, 50, 80, 120, !Away.Contains(i)))];
+                SeenAugment[] now = [.. Now.Select((id, i) => new SeenAugment(id, .9, Shift + i * 100, 50, 80, 120, !Away.Contains(i), !Lacks))];
                 if (Slow is var (time, wait)) await Task.Delay(TimeSpan.FromMilliseconds(wait), time, ct);
                 return now;
             }
